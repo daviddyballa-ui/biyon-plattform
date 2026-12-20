@@ -1,0 +1,543 @@
+// Reels und Beiträge für Instagram über scheduled.so planen (Stories bleiben bei Storrito).
+// Alles läuft über die Edge Function "scheduled-api"; der API-Schlüssel liegt nur dort.
+// Exporte: initPlanen(sb), openPlanen(datumISO?), ladeGeplante(sb, lo, hi), geplanteChips(liste)
+import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.js';
+
+const FN = 'scheduled-api';
+const MAX = 2200;
+const BUCKET = 'geplante-medien';
+const LS_KONTO = 'biyon.gp.konto';
+const MB = 1024 * 1024;
+const TYPEN = {
+  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 500 * MB, hint: 'Ein Video (MP4 oder MOV, bis 500 MB). Hochformat 9:16 passt am besten.' },
+  beitrag: { accept: 'image/jpeg,image/png', mimes: ['image/jpeg', 'image/png'], max: 30 * MB, hint: 'Ein Bild (JPG oder PNG, bis 30 MB). Am sichersten ist JPG.' },
+};
+const STATUS = { draft: 'Entwurf', scheduled: 'geplant', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
+const WEG = new Set(['deleted', 'soft_deleted', 'cancelled', 'canceled']);
+const FEHLER = new Set(['failed', 'validation_failed', 'linkedin_limit_exceeded']);
+
+let sb, dlg;
+let konten = null; // [{id,label,platform,name,instagram}]
+let s = null;      // Zustand des offenen Dialogs
+
+/* ---------- Start ---------- */
+export function initPlanen(client) {
+  sb = client;
+  if (dlg) return;
+  sprite();
+  dlg = document.createElement('dialog');
+  dlg.className = 'gp-dlg';
+  dlg.setAttribute('aria-labelledby', 'gp-title');
+  document.body.appendChild(dlg);
+  dlg.addEventListener('cancel', (e) => { if (s?.busy) e.preventDefault(); });
+  dlg.addEventListener('close', () => { if (s?.preview) URL.revokeObjectURL(s.preview); s = null; dlg.innerHTML = ''; });
+  dlg.addEventListener('click', onClick);
+  dlg.addEventListener('input', onInput);
+  dlg.addEventListener('change', onChange);
+  dlg.addEventListener('dragover', (e) => { if (e.target.closest('.gp-drop')) { e.preventDefault(); e.target.closest('.gp-drop').classList.add('over'); } });
+  dlg.addEventListener('dragleave', (e) => e.target.closest?.('.gp-drop')?.classList.remove('over'));
+  dlg.addEventListener('drop', (e) => {
+    const z = e.target.closest('.gp-drop'); if (!z) return;
+    e.preventDefault(); z.classList.remove('over');
+    const f = e.dataTransfer?.files?.[0]; if (f) waehleDatei(f);
+  });
+  // Chips im Redaktionsplan und "Planen"-Knöpfe überall
+  document.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-gp]');
+    if (chip) { e.preventDefault(); openGeplant(chip.dataset.gp); return; }
+    const neu = e.target.closest('[data-gp-neu]');
+    if (neu) { e.preventDefault(); openPlanen(neu.dataset.gpNeu || undefined); }
+  });
+}
+
+/** Neuen Reel/Beitrag planen, optional mit vorausgewähltem Tag ('JJJJ-MM-TT'). */
+export function openPlanen(datumISO) {
+  if (!dlg) throw new Error('initPlanen(sb) zuerst aufrufen');
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(datumISO || '') ? datumISO : today();
+  s = neuerZustand({ datum: d < today() ? today() : d, zeit: startZeit(d) });
+  zeichne();
+  dlg.showModal();
+  ladeKonten();
+}
+
+/** Vorhandenen Eintrag öffnen (aus geplante_posts). */
+async function openGeplant(id) {
+  if (!dlg) return;
+  const { data: row, error } = await sb.from('geplante_posts').select('*').eq('id', id).maybeSingle();
+  if (error || !row) { toast('Eintrag nicht gefunden'); return; }
+  const t = row.geplant_fuer ? new Date(row.geplant_fuer) : null;
+  s = neuerZustand({
+    row,
+    art: row.art,
+    trial: !!row.trial_reel,
+    caption: row.caption || '',
+    datum: t ? berlinDay(t) : today(),
+    zeit: t ? berlinTime(t) : '18:00',
+    konto: row.daten?.connection?.id || '',
+    kontoLabel: row.daten?.connection?.label || '',
+    medienName: row.daten?.media?.[0]?.name || '',
+  });
+  zeichne();
+  dlg.showModal();
+  if (!istFertig()) ladeKonten();
+}
+
+function neuerZustand(x) {
+  return Object.assign({
+    row: null, art: 'reel', trial: false, caption: '', datum: today(), zeit: '18:00', sofort: false,
+    konto: localStorage.getItem(LS_KONTO) || '', kontoLabel: '', medienName: '',
+    mediaId: null, datei: null, preview: null, upload: null, busy: false, msg: null, loeschen: false,
+    key: crypto.randomUUID(),
+  }, x);
+}
+const istFertig = () => s?.row?.status === 'published';
+const istEntwurf = () => s?.row?.status === 'draft';
+
+/* ---------- Daten für den Redaktionsplan ---------- */
+/** Geplante Reels/Beiträge im Zeitraum (lo/hi als 'JJJJ-MM-TT' oder ISO). Ohne gelöschte. */
+export async function ladeGeplante(client, lo, hi) {
+  const c = client || sb;
+  const { data, error } = await c.from('geplante_posts')
+    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler')
+    .gte('geplant_fuer', lo).lte('geplant_fuer', hi).order('geplant_fuer');
+  if (error) return [];
+  return data.filter((r) => !WEG.has(r.status));
+}
+/** Kurzform für den Redaktionsplan: lädt und gruppiert nach Berliner Kalendertag. */
+export async function renderGeplante(client, lo, hi) {
+  const m = new Map();
+  for (const r of await ladeGeplante(client, lo, hi)) { const d = berlinDay(r.geplant_fuer); if (!m.has(d)) m.set(d, []); m.get(d).push(r); }
+  return m;
+}
+/** HTML-Chips für einen Tag (Liste aus ladeGeplante). Klick öffnet den Dialog. */
+export function geplanteChips(list) {
+  if (!list?.length) return '';
+  return `<div class="ext gp-ext">${list.map((r) => {
+    const name = r.art === 'reel' ? (r.trial_reel ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    const st = STATUS[r.status] || r.status || '';
+    const cls = r.status === 'scheduled' ? 'geplant' : FEHLER.has(r.status) ? 'fehler' : r.status === 'draft' ? 'entwurf' : '';
+    const titel = (r.caption || '').split('\n')[0].slice(0, 90);
+    return `<button type="button" class="x gp-chip ${cls}" data-gp="${esc(r.id)}" title="${esc(titel || name)}${r.fehler ? ' · ' + esc(r.fehler) : ''}">${icon(r.art === 'reel' ? 'reel' : 'bild')}<span>${name} <small>${esc(st)} ${r.geplant_fuer ? berlinTime(r.geplant_fuer) : ''}</small></span></button>`;
+  }).join('')}</div>`;
+}
+
+/* ---------- Server ---------- */
+async function call(action, payload = {}) {
+  try {
+    const { data, error } = await sb.functions.invoke(FN, { body: { action, ...payload } });
+    if (error) {
+      let reason = error.message || 'Unbekannter Fehler';
+      try { const b = await error.context?.json?.(); if (b?.reason) reason = b.reason; } catch { /* egal */ }
+      return { ok: false, reason };
+    }
+    return data || { ok: false, reason: 'Keine Antwort vom Server' };
+  } catch (e) { return { ok: false, reason: e.message || String(e) }; }
+}
+const ohneToken = (r) => /SCHEDULED_API_TOKEN/.test(r?.reason || '');
+
+async function ladeKonten() {
+  if (konten) { zeichneKonten(); return; }
+  const r = await call('connections');
+  if (!s) return;
+  if (!r.ok) {
+    s.msg = ohneToken(r)
+      ? { art: 'info', text: 'Scheduled ist noch nicht verbunden. Sobald der API-Schlüssel in Supabase hinterlegt ist (Secret SCHEDULED_API_TOKEN), könnt ihr hier Reels und Beiträge planen.' }
+      : { art: 'err', text: 'Konten konnten nicht geladen werden: ' + r.reason };
+    s.keinZugang = true;
+    zeichne();
+    return;
+  }
+  konten = r.connections || [];
+  zeichneKonten();
+}
+
+/* ---------- Upload ---------- */
+async function waehleDatei(file) {
+  if (!s || istFertig()) return;
+  const t = TYPEN[s.art];
+  if (!t.mimes.includes(file.type)) { setMsg('err', s.art === 'reel' ? 'Bitte ein Video im Format MP4 oder MOV wählen.' : 'Bitte ein Bild im Format JPG oder PNG wählen.'); return; }
+  if (file.size > t.max) { setMsg('err', `Die Datei ist zu groß (höchstens ${Math.round(t.max / MB)} MB).`); return; }
+  if (s.preview) URL.revokeObjectURL(s.preview);
+  Object.assign(s, { datei: file, preview: URL.createObjectURL(file), mediaId: null, medienName: file.name, upload: { p: 0, text: 'Wird hochgeladen …' }, msg: null, busy: true });
+  zeichneMedium(); zeichneKnoepfe();
+  const meins = s;
+  try {
+    const id = await hochladen(file, (p, text) => { if (s !== meins) return; s.upload = { p, text: text || s.upload?.text }; zeichneFortschritt(); });
+    if (s !== meins) return;
+    s.mediaId = id;
+    s.upload = { p: 1, text: 'Hochgeladen' };
+  } catch (e) {
+    if (s !== meins) return;
+    s.upload = null; s.datei = null; s.medienName = '';
+    setMsg('err', 'Hochladen fehlgeschlagen: ' + (e.message || e));
+  } finally {
+    if (s === meins) { s.busy = false; zeichneMedium(); zeichneKnoepfe(); }
+  }
+}
+
+async function hochladen(file, onP) {
+  const c = await call('media_create', { filename: file.name, mime_type: file.type, size_bytes: file.size });
+  if (!c.ok) throw new Error(c.reason);
+  try {
+    // Direkt in den Speicher von scheduled.so. Nur Content-Type schicken, sonst lehnt der Link ab.
+    await xhr('PUT', c.upload_url, file, { 'Content-Type': file.type }, (p) => onP(p * 0.98));
+  } catch (e) {
+    if (e.status !== 0) throw e;
+    // Status 0 = Browser blockiert (CORS) oder Netz weg: Umweg über Supabase Storage + source_url
+    onP(0, 'Wird über Supabase hochgeladen …');
+    const path = await inStorage(file, (p) => onP(p * 0.9));
+    onP(0.95, 'scheduled.so holt die Datei ab …');
+    const r = await call('media_from_storage', { path, filename: file.name });
+    if (!r.ok) throw new Error(r.reason);
+    return r.media_id;
+  }
+  const st = await call('media_status', { media_id: c.media_id });
+  if (st.ok && /fail|error|reject/i.test(st.status || '')) throw new Error('scheduled.so hat die Datei nicht angenommen (' + st.status + ')');
+  return c.media_id;
+}
+
+function xhr(method, url, body, headers, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open(method, url);
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve(x.responseText) : reject(Object.assign(new Error(`HTTP ${x.status}`), { status: x.status })));
+    x.onerror = () => reject(Object.assign(new Error('Netzwerkfehler'), { status: 0 }));
+    x.send(body);
+  });
+}
+
+async function inStorage(file, onP) {
+  const sauber = file.name.normalize('NFKD').replace(/[^\w.-]+/g, '-').slice(-80);
+  const path = `${today()}/${crypto.randomUUID()}-${sauber}`;
+  const base = sb.storage?.url;
+  const apikey = sb.storage?.headers?.apikey;
+  const { data: { session } } = await sb.auth.getSession();
+  if (base && apikey && session?.access_token) {
+    await xhr('POST', `${base}/object/${BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, file,
+      { Authorization: `Bearer ${session.access_token}`, apikey, 'Content-Type': file.type, 'x-upsert': 'false' }, onP);
+  } else {
+    const { error } = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+    if (error) throw error;
+  }
+  return path;
+}
+
+/* ---------- Absenden ---------- */
+async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
+  if (!s || s.busy) return;
+  const caption = s.caption;
+  if (caption.length > MAX) return setMsg('err', `Der Text ist ${caption.length - MAX} Zeichen zu lang.`);
+  const neu = !s.row;
+  if (neu && !s.konto) return setMsg('err', 'Bitte ein Instagram-Konto wählen.');
+  if (neu && !s.mediaId) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video hochladen.' : 'Bitte zuerst ein Bild hochladen.');
+  let when = null;
+  if (modus === 'planen' && !s.sofort) {
+    if (!s.datum || !s.zeit) return setMsg('err', 'Bitte Datum und Uhrzeit wählen.');
+    when = berlinISO(s.datum, s.zeit);
+    if (Date.parse(when) < Date.now() + 3 * 60e3) return setMsg('err', 'Der Zeitpunkt muss mindestens 3 Minuten in der Zukunft liegen. Für sofort nehmt „Sofort posten“.');
+  }
+  const wunsch = s.datum && s.zeit ? berlinISO(s.datum, s.zeit) : null;
+  s.busy = true; s.msg = null; zeichneKnoepfe(modus); zeichneMsg();
+  try {
+    let r;
+    if (modus === 'retry') {
+      r = await call('post_retry', { id: s.row.id });
+    } else if (neu) {
+      const konto = (konten || []).find((k) => k.id === s.konto);
+      const base = {
+        art: s.art, trial_reel: s.art === 'reel' && s.trial, caption, connection_id: s.konto, connection_label: konto?.label || konto?.name || '',
+        media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }],
+      };
+      if (modus === 'entwurf') Object.assign(base, { draft: true, scheduled_for: wunsch });
+      else if (s.sofort) base.publish_now = true;
+      else base.scheduled_for = when;
+      if (modus === 'planen') {
+        const dry = await call('post_create', { ...base, dry_run: true });
+        if (!dry.ok) throw new Error(dry.reason);
+        if (dry.valid === false) throw new Error(dry.reason || 'scheduled.so lehnt den Beitrag ab' + (dry.code ? ` (${dry.code})` : ''));
+      }
+      r = await call('post_create', { ...base, idempotency_key: s.key });
+      if (!r.ok) s.key = crypto.randomUUID();
+    } else {
+      const upd = { id: s.row.id, caption, trial_reel: s.art === 'reel' ? s.trial : undefined };
+      if (s.mediaId) Object.assign(upd, { media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }] });
+      if (modus === 'planen') { if (s.sofort) upd.publish_now = true; else upd.scheduled_for = when; }
+      r = await call('post_update', upd);
+    }
+    if (!r.ok) throw new Error(r.reason + (r.code ? ` (${r.code})` : ''));
+    if (modus === 'entwurf' && !neu) {
+      // Entwurf bleibt Entwurf; gewünschten Tag lokal merken
+      if (wunsch) await sb.from('geplante_posts').update({ geplant_fuer: wunsch }).eq('id', s.row.id);
+    }
+    const name = s.art === 'reel' ? (s.trial ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    const row = r.row || s.row;
+    const sofort = s.sofort;
+    s.busy = false;
+    dlg.close();
+    if (modus === 'retry') toast(`${name} wird noch einmal versucht`);
+    else if (modus === 'entwurf') toast(`${name} als Entwurf gespeichert`);
+    else if (sofort || row?.status === 'published') toast(`${name} wird jetzt gepostet`);
+    else toast(`${name} ist geplant für ${row?.geplant_fuer ? `${dmy(berlinDay(row.geplant_fuer))}, ${berlinTime(row.geplant_fuer)} Uhr` : 'den gewählten Zeitpunkt'}`);
+    window.dispatchEvent(new CustomEvent('geplant:geaendert'));
+  } catch (e) {
+    if (!s) return;
+    s.busy = false;
+    setMsg('err', e.message || String(e));
+    zeichneKnoepfe();
+  }
+}
+
+async function loeschen() {
+  if (!s?.row || s.busy) return;
+  if (!s.loeschen) { s.loeschen = true; zeichneKnoepfe(); return; }
+  s.busy = true; zeichneKnoepfe('loeschen');
+  const r = await call('post_delete', { id: s.row.id });
+  if (!s) return;
+  s.busy = false;
+  if (!r.ok) { s.loeschen = false; setMsg('err', 'Löschen fehlgeschlagen: ' + r.reason); zeichneKnoepfe(); return; }
+  dlg.close();
+  toast('Gelöscht');
+  window.dispatchEvent(new CustomEvent('geplant:geaendert'));
+}
+
+/* ---------- Ereignisse ---------- */
+function onClick(e) {
+  const b = e.target.closest('button, [data-act]');
+  if (!b || !s) return;
+  if (b.dataset.art && !s.row && !s.busy) {
+    if (s.art !== b.dataset.art) {
+      s.art = b.dataset.art;
+      if (s.art !== 'reel') s.trial = false;
+      if (s.preview) URL.revokeObjectURL(s.preview);
+      Object.assign(s, { mediaId: null, datei: null, preview: null, upload: null, medienName: '' });
+      zeichne();
+    }
+    return;
+  }
+  if (b.dataset.wann) { s.sofort = b.dataset.wann === 'sofort'; zeichneWann(); zeichneKnoepfe(); return; }
+  const act = b.dataset.act;
+  if (act === 'abbrechen') { if (!s.busy) dlg.close(); }
+  else if (act === 'datei') $('#gp-file', dlg)?.click();
+  else if (act === 'entwurf') absenden('entwurf');
+  else if (act === 'planen') absenden('planen');
+  else if (act === 'retry') absenden('retry');
+  else if (act === 'loeschen') loeschen();
+  else if (act === 'nicht-loeschen') { s.loeschen = false; zeichneKnoepfe(); }
+}
+function onInput(e) {
+  if (!s) return;
+  if (e.target.id === 'gp-caption') { s.caption = e.target.value; zeichneZaehler(); }
+}
+function onChange(e) {
+  if (!s) return;
+  const t = e.target;
+  if (t.id === 'gp-konto') { s.konto = t.value; localStorage.setItem(LS_KONTO, t.value); }
+  else if (t.id === 'gp-trial') s.trial = t.checked;
+  else if (t.id === 'gp-datum') s.datum = t.value;
+  else if (t.id === 'gp-zeit') s.zeit = t.value;
+  else if (t.id === 'gp-file' && t.files?.[0]) { waehleDatei(t.files[0]); t.value = ''; }
+}
+function setMsg(art, text) { if (!s) return; s.msg = { art, text }; zeichneMsg(); }
+
+/* ---------- Zeichnen ---------- */
+function zeichne() {
+  if (!s) return;
+  const r = s.row;
+  const fertig = istFertig();
+  const titel = !r ? 'Reel oder Beitrag planen' : fertig ? 'Gepostet' : istEntwurf() ? 'Entwurf bearbeiten' : 'Geplanten Beitrag bearbeiten';
+  dlg.innerHTML = `
+  <form method="dialog" class="gp-form" novalidate>
+    <header class="gp-h">
+      <h2 id="gp-title">${titel}</h2>
+      ${r ? `<span class="chip gp-st ${FEHLER.has(r.status) ? 'fehler' : ''}">${esc(STATUS[r.status] || r.status)}</span>` : ''}
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost icon" data-act="abbrechen" aria-label="Schließen">${icon('x')}</button>
+    </header>
+    <div class="gp-body">
+      <div id="gp-msg" aria-live="polite"></div>
+      ${r?.fehler ? `<div class="note gp-fehler">${icon('info')}<span><b>Fehler bei scheduled.so:</b> ${esc(r.fehler)}</span></div>` : ''}
+      ${fertig ? `<p class="gp-fertig">${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Auf Instagram ansehen ${icon('ext')}</a>` : 'Der Link zum Beitrag kommt, sobald scheduled.so ihn meldet.'}</p>` : ''}
+
+      <div class="gp-row">
+        <label class="gp-l" for="gp-konto">Konto</label>
+        <div id="gp-konto-box">${r ? `<span class="gp-fix">${esc(s.kontoLabel || 'Instagram')}</span>` : s.keinZugang ? '<span class="gp-fix">–</span>' : '<div class="sk" style="height:32px;width:100%">.</div>'}</div>
+      </div>
+
+      <div class="gp-row">
+        <span class="gp-l" id="gp-art-l">Art</span>
+        <div class="seg" role="group" aria-labelledby="gp-art-l">
+          ${['reel', 'beitrag'].map((a) => `<button type="button" data-art="${a}" aria-pressed="${s.art === a}" ${r ? 'disabled' : ''}>${icon(a === 'reel' ? 'reel' : 'bild')}${a === 'reel' ? 'Reel' : 'Beitrag'}</button>`).join('')}
+        </div>
+      </div>
+
+      ${s.art === 'reel' ? `
+      <div class="gp-row">
+        <span class="gp-l"></span>
+        <label class="gp-switch">
+          <input type="checkbox" role="switch" id="gp-trial" ${s.trial ? 'checked' : ''} ${fertig ? 'disabled' : ''} aria-describedby="gp-trial-h">
+          <span class="gp-track" aria-hidden="true"></span>
+          <span><b>Trial-Reel</b><small id="gp-trial-h">Wird zuerst nur Nicht-Followern gezeigt. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.</small></span>
+        </label>
+      </div>` : ''}
+
+      <div class="gp-row gp-top">
+        <span class="gp-l">${s.art === 'reel' ? 'Video' : 'Bild'}</span>
+        <div id="gp-medium"></div>
+      </div>
+
+      <div class="gp-row gp-top">
+        <label class="gp-l" for="gp-caption">Text</label>
+        <div class="gp-cap">
+          <textarea id="gp-caption" class="input" rows="6" maxlength="${MAX + 500}" aria-describedby="gp-count" placeholder="Caption mit Hashtags" ${fertig ? 'readonly' : ''}>${esc(s.caption)}</textarea>
+          <div class="gp-count num" id="gp-count" aria-live="polite"></div>
+        </div>
+      </div>
+
+      ${fertig ? '' : `
+      <div class="gp-row gp-top">
+        <span class="gp-l" id="gp-wann-l">Wann</span>
+        <div id="gp-wann"></div>
+      </div>`}
+    </div>
+    <footer class="gp-f" id="gp-f"></footer>
+  </form>`;
+  zeichneMsg(); zeichneMedium(); zeichneZaehler(); zeichneWann(); zeichneKnoepfe();
+  if (konten && !r) zeichneKonten();
+}
+
+function zeichneKonten() {
+  const box = $('#gp-konto-box', dlg); if (!box || !s || s.row) return;
+  const ig = konten.filter((k) => k.instagram);
+  const list = ig.length ? ig : konten;
+  if (!list.length) { box.innerHTML = '<span class="gp-fix gp-warn">Bei scheduled.so ist noch kein Instagram-Konto verbunden.</span>'; s.keinZugang = true; zeichneKnoepfe(); return; }
+  if (!list.some((k) => k.id === s.konto)) s.konto = list.length === 1 ? list[0].id : '';
+  box.innerHTML = `<select class="select" id="gp-konto">
+    ${list.length > 1 ? `<option value="" ${s.konto ? '' : 'selected'} disabled>Konto wählen</option>` : ''}
+    ${list.map((k) => `<option value="${esc(k.id)}" ${k.id === s.konto ? 'selected' : ''}>${esc(k.name || k.label)}${k.label && k.label !== k.name ? ` (${esc(k.label)})` : ''}</option>`).join('')}
+  </select>${ig.length ? '' : '<small class="gp-hint">Kein Instagram-Konto erkannt, deshalb stehen hier alle Konten.</small>'}`;
+  zeichneKnoepfe();
+}
+
+function zeichneMedium() {
+  const box = $('#gp-medium', dlg); if (!box || !s) return;
+  const t = TYPEN[s.art];
+  const fertig = istFertig();
+  let inhalt;
+  if (s.preview) {
+    inhalt = s.art === 'reel'
+      ? `<video class="gp-pv" src="${esc(s.preview)}" muted playsinline controls preload="metadata"></video>`
+      : `<img class="gp-pv" src="${esc(s.preview)}" alt="Vorschau">`;
+  } else if (s.row) {
+    inhalt = `<div class="gp-vorhanden">${icon(s.art === 'reel' ? 'reel' : 'bild')}<span>${esc(s.medienName || (s.art === 'reel' ? 'Video' : 'Bild'))} ist bei scheduled.so hinterlegt</span></div>`;
+  } else inhalt = '';
+  box.innerHTML = `
+    ${inhalt}
+    ${fertig ? '' : `
+    <div class="gp-drop ${s.preview || s.row ? 'klein' : ''}">
+      <input type="file" id="gp-file" accept="${t.accept}" class="sr" tabindex="-1" aria-hidden="true">
+      <button type="button" class="btn" data-act="datei" ${s.busy || s.keinZugang ? 'disabled' : ''}>${icon('upload')}${s.preview || s.row ? 'Andere Datei wählen' : (s.art === 'reel' ? 'Video wählen' : 'Bild wählen')}</button>
+      <span class="gp-hint">${s.preview || s.row ? '' : 'oder hierher ziehen. '}${t.hint}</span>
+    </div>
+    <div id="gp-prog"></div>
+    ${s.art === 'beitrag' ? '<small class="gp-hint">Karussells (mehrere Bilder in einem Beitrag) gehen hier noch nicht: Die scheduled.so-API beschreibt sie für Instagram bisher nicht.</small>' : ''}`}`;
+  zeichneFortschritt();
+}
+
+function zeichneFortschritt() {
+  const box = $('#gp-prog', dlg); if (!box || !s) return;
+  if (!s.upload) { box.innerHTML = ''; return; }
+  const pct = Math.round((s.upload.p || 0) * 100);
+  const fertig = s.mediaId && !s.busy;
+  box.innerHTML = `<div class="gp-prog ${fertig ? 'ok' : ''}">
+    <div class="gp-bar" role="progressbar" aria-label="Upload" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+    <span class="num">${fertig ? 'Hochgeladen' : `${esc(s.upload.text || '')} ${pct} %`}</span></div>`;
+}
+
+function zeichneZaehler() {
+  const el = $('#gp-count', dlg); if (!el || !s) return;
+  const n = s.caption.length;
+  el.textContent = `${n.toLocaleString('de-DE')} / ${MAX.toLocaleString('de-DE')}`;
+  el.classList.toggle('over', n > MAX);
+  el.classList.toggle('nah', n > MAX - 100 && n <= MAX);
+}
+
+function zeichneWann() {
+  const box = $('#gp-wann', dlg); if (!box || !s) return;
+  box.innerHTML = `
+    <div class="seg" role="group" aria-labelledby="gp-wann-l">
+      <button type="button" data-wann="zeit" aria-pressed="${!s.sofort}">Zeitpunkt</button>
+      <button type="button" data-wann="sofort" aria-pressed="${s.sofort}">Sofort posten</button>
+    </div>
+    ${s.sofort ? '<p class="gp-hint">Geht direkt nach dem Klick auf „Jetzt posten“ raus.</p>' : `
+    <div class="gp-when">
+      <label class="sr" for="gp-datum">Datum</label>
+      <input type="date" class="input num" id="gp-datum" value="${esc(s.datum)}" min="${today()}">
+      <label class="sr" for="gp-zeit">Uhrzeit</label>
+      <input type="time" class="input num" id="gp-zeit" value="${esc(s.zeit)}" step="300">
+      <span class="gp-hint">Uhrzeit in Deutschland</span>
+    </div>`}`;
+}
+
+function zeichneMsg() {
+  const box = $('#gp-msg', dlg); if (!box || !s) return;
+  box.innerHTML = s.msg ? `<div class="note gp-note ${s.msg.art === 'err' ? 'err' : ''}">${icon('info')}<span>${esc(s.msg.text)}</span></div>` : '';
+  if (s.msg) box.scrollIntoView({ block: 'nearest' });
+}
+
+function zeichneKnoepfe(laeuft) {
+  const f = $('#gp-f', dlg); if (!f || !s) return;
+  const r = s.row;
+  const aus = s.busy || s.keinZugang ? 'disabled' : '';
+  const warte = (k, text, normal) => (s.busy && laeuft === k ? text : normal);
+  if (istFertig()) { f.innerHTML = '<span class="spacer"></span><button type="button" class="btn" data-act="abbrechen">Schließen</button>'; return; }
+  const loesch = r ? (s.loeschen
+    ? `<span class="gp-confirm">Wirklich löschen? Das lässt sich nicht rückgängig machen.</span>
+       <button type="button" class="btn gp-danger" data-act="loeschen" ${s.busy ? 'disabled' : ''}>${warte('loeschen', 'Wird gelöscht …', 'Ja, löschen')}</button>
+       <button type="button" class="btn ghost" data-act="nicht-loeschen" ${s.busy ? 'disabled' : ''}>Nein</button>`
+    : `<button type="button" class="btn ghost gp-danger-text" data-act="loeschen" ${s.busy ? 'disabled' : ''}>Löschen</button>`) : '';
+  const retry = r && FEHLER.has(r.status) ? `<button type="button" class="btn" data-act="retry" ${aus}>${warte('retry', 'Wird versucht …', 'Erneut versuchen')}</button>` : '';
+  const entwurf = !r || istEntwurf() ? `<button type="button" class="btn" data-act="entwurf" ${aus}>${warte('entwurf', 'Wird gespeichert …', 'Als Entwurf speichern')}</button>` : '';
+  const planLabel = s.sofort ? 'Jetzt posten' : r && !istEntwurf() ? 'Änderungen speichern' : 'Planen';
+  f.innerHTML = `${loesch}<span class="spacer"></span>
+    ${s.loeschen ? '' : `<button type="button" class="btn ghost" data-act="abbrechen" ${s.busy ? 'disabled' : ''}>Abbrechen</button>${retry}${entwurf}
+    <button type="button" class="btn primary" data-act="planen" ${aus}>${warte('planen', s.sofort ? 'Wird gepostet …' : 'Wird geplant …', planLabel)}</button>`}`;
+}
+
+/* ---------- Helfer ---------- */
+function startZeit(d) {
+  if (d !== today()) return '18:00';
+  const now = new Date();
+  const h = parseInt(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(now), 10);
+  return h >= 17 ? `${String(Math.min(h + 1, 23)).padStart(2, '0')}:00` : '18:00';
+}
+
+/** 'JJJJ-MM-TT' + 'HH:MM' in Berliner Zeit → ISO mit Offset, z. B. 2026-11-20T09:00:00+01:00 */
+export function berlinISO(d, t) {
+  const [y, m, dd] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, dd, h, mi);
+  const off = offsetMin(guess - offsetMin(guess) * 60e3);
+  const sign = off >= 0 ? '+' : '-';
+  const a = Math.abs(off);
+  return `${d}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
+function offsetMin(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(ms).map((x) => [x.type, x.value]));
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ms / 60e3) * 60e3) / 60e3);
+}
+
+function sprite() {
+  if (document.getElementById('i-reel')) return;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-reel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8h18M8 3l3 5M14 3l3 5M10 12v5l4.5-2.5z"/></symbol>
+    <symbol id="i-bild" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </svg>`;
+  document.body.appendChild(wrap.firstElementChild);
+}
+
