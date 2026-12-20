@@ -1,4 +1,4 @@
-// Reels und Beiträge für Instagram über scheduled.so planen (Stories bleiben bei Storrito).
+// Reels und Beiträge für Instagram, TikTok und Facebook über scheduled.so planen (Stories bleiben bei Storrito).
 // Alles läuft über die Edge Function "scheduled-api"; der API-Schlüssel liegt nur dort.
 // Exporte: initPlanen(sb), openPlanen(datumISO?), ladeGeplante(sb, lo, hi), geplanteChips(liste)
 import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.js';
@@ -6,7 +6,16 @@ import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.j
 const FN = 'scheduled-api';
 const MAX = 2200;
 const BUCKET = 'geplante-medien';
-const LS_KONTO = 'biyon.gp.konto';
+const LS_PF = 'biyon.gp.plattformen';
+// Reihenfolge der App-Schalter oben im Dialog
+const PF = {
+  instagram: { name: 'Instagram', svg: '<rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="16.1" cy="7.9" r="1.05" fill="#fff"/>' },
+  tiktok: { name: 'TikTok', svg: '<path fill="#fff" d="M16.4 5.6a4 4 0 0 1-.9-2.6h-2.9v11.6a2.45 2.45 0 1 1-2.45-2.45c.25 0 .5.04.73.1V9.3a5.4 5.4 0 1 0 4.62 5.34V8.83a6.9 6.9 0 0 0 4.05 1.3V7.25a4 4 0 0 1-3.15-1.65z"/>' },
+  facebook: { name: 'Facebook', svg: '<path fill="#fff" d="M13.3 20v-7h2.35l.36-2.75h-2.7V8.5c0-.8.22-1.33 1.36-1.33h1.45V4.72a19 19 0 0 0-2.1-.11c-2.08 0-3.5 1.27-3.5 3.6v2.04H8.15V13h2.37v7z"/>' },
+};
+export const appIcon = (k, cls = '') => PF[k] ? `<span class="gp-app gp-app-${k} ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24">${PF[k].svg}</svg></span>` : '';
+const handle = (k) => (k?.label || '').replace(/^[A-Z]{2}@/, '@') || k?.name || '';
+const kontoFuer = (pf) => (konten || []).find((k) => k.plattform === pf);
 const MB = 1024 * 1024;
 const TYPEN = {
   reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 500 * MB, hint: 'Ein Video (MP4 oder MOV, bis 500 MB). Hochformat 9:16 passt am besten.' },
@@ -17,7 +26,7 @@ const WEG = new Set(['deleted', 'soft_deleted', 'cancelled', 'canceled']);
 const FEHLER = new Set(['failed', 'validation_failed', 'linkedin_limit_exceeded']);
 
 let sb, dlg;
-let konten = null; // [{id,label,platform,name,instagram}]
+let konten = null; // [{id,label,platform,plattform,name,instagram}]
 let s = null;      // Zustand des offenen Dialogs
 
 /* ---------- Start ---------- */
@@ -73,8 +82,7 @@ async function openGeplant(id) {
     caption: row.caption || '',
     datum: t ? berlinDay(t) : today(),
     zeit: t ? berlinTime(t) : '18:00',
-    konto: row.daten?.connection?.id || '',
-    kontoLabel: row.daten?.connection?.label || '',
+    plattformen: (row.daten?.connections || (row.daten?.connection ? [{ ...row.daten.connection, plattform: row.daten.connection.plattform || 'instagram' }] : [])).map((c) => c.plattform).filter(Boolean),
     medienName: row.daten?.media?.[0]?.name || '',
   });
   zeichne();
@@ -85,11 +93,16 @@ async function openGeplant(id) {
 function neuerZustand(x) {
   return Object.assign({
     row: null, art: 'reel', trial: false, caption: '', datum: today(), zeit: '18:00', sofort: false,
-    konto: localStorage.getItem(LS_KONTO) || '', kontoLabel: '', medienName: '',
+    plattformen: gemerkt(), medienName: '',
     mediaId: null, datei: null, preview: null, upload: null, busy: false, msg: null, loeschen: false,
     key: crypto.randomUUID(),
   }, x);
 }
+function gemerkt() {
+  try { const a = JSON.parse(localStorage.getItem(LS_PF) || 'null'); if (Array.isArray(a) && a.length) return a.filter((x) => PF[x]); } catch { /* egal */ }
+  return ['instagram'];
+}
+const mitIG = () => s?.plattformen.includes('instagram');
 const istFertig = () => s?.row?.status === 'published';
 const istEntwurf = () => s?.row?.status === 'draft';
 
@@ -98,7 +111,7 @@ const istEntwurf = () => s?.row?.status === 'draft';
 export async function ladeGeplante(client, lo, hi) {
   const c = client || sb;
   const { data, error } = await c.from('geplante_posts')
-    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler')
+    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,plattformen:daten->connections')
     .gte('geplant_fuer', lo).lte('geplant_fuer', hi).order('geplant_fuer');
   if (error) return [];
   return data.filter((r) => !WEG.has(r.status));
@@ -117,7 +130,8 @@ export function geplanteChips(list) {
     const st = STATUS[r.status] || r.status || '';
     const cls = r.status === 'scheduled' ? 'geplant' : FEHLER.has(r.status) ? 'fehler' : r.status === 'draft' ? 'entwurf' : '';
     const titel = (r.caption || '').split('\n')[0].slice(0, 90);
-    return `<button type="button" class="x gp-chip ${cls}" data-gp="${esc(r.id)}" title="${esc(titel || name)}${r.fehler ? ' · ' + esc(r.fehler) : ''}">${icon(r.art === 'reel' ? 'reel' : 'bild')}<span>${name} <small>${esc(st)} ${r.geplant_fuer ? berlinTime(r.geplant_fuer) : ''}</small></span></button>`;
+    const pfs = Array.isArray(r.plattformen) ? r.plattformen.map((c) => c?.plattform).filter((x) => PF[x]) : [];
+    return `<button type="button" class="x gp-chip ${cls}" data-gp="${esc(r.id)}" title="${esc(titel || name)}${pfs.length ? ' · ' + pfs.map((x) => PF[x].name).join(', ') : ''}${r.fehler ? ' · ' + esc(r.fehler) : ''}">${icon(r.art === 'reel' ? 'reel' : 'bild')}<span>${name} <small>${esc(st)} ${r.geplant_fuer ? berlinTime(r.geplant_fuer) : ''}</small></span>${pfs.length ? `<span class="gp-chip-apps">${pfs.map((x) => appIcon(x, 'mini')).join('')}</span>` : ''}</button>`;
   }).join('')}</div>`;
 }
 
@@ -230,7 +244,8 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   const caption = s.caption;
   if (caption.length > MAX) return setMsg('err', `Der Text ist ${caption.length - MAX} Zeichen zu lang.`);
   const neu = !s.row;
-  if (neu && !s.konto) return setMsg('err', 'Bitte ein Instagram-Konto wählen.');
+  const conns = s.plattformen.map((p) => { const k = kontoFuer(p); return k ? { id: k.id, label: k.label || k.name, plattform: p } : null; }).filter(Boolean);
+  if (neu && !conns.length) return setMsg('err', 'Bitte oben mindestens eine Plattform wählen.');
   if (neu && !s.mediaId) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video hochladen.' : 'Bitte zuerst ein Bild hochladen.');
   let when = null;
   if (modus === 'planen' && !s.sofort) {
@@ -245,9 +260,8 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
     if (modus === 'retry') {
       r = await call('post_retry', { id: s.row.id });
     } else if (neu) {
-      const konto = (konten || []).find((k) => k.id === s.konto);
       const base = {
-        art: s.art, trial_reel: s.art === 'reel' && s.trial, caption, connection_id: s.konto, connection_label: konto?.label || konto?.name || '',
+        art: s.art, trial_reel: s.art === 'reel' && s.trial && mitIG(), caption, connections: conns,
         media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }],
       };
       if (modus === 'entwurf') Object.assign(base, { draft: true, scheduled_for: wunsch });
@@ -261,7 +275,7 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
       r = await call('post_create', { ...base, idempotency_key: s.key });
       if (!r.ok) s.key = crypto.randomUUID();
     } else {
-      const upd = { id: s.row.id, caption, trial_reel: s.art === 'reel' ? s.trial : undefined };
+      const upd = { id: s.row.id, caption, trial_reel: s.art === 'reel' && mitIG() ? s.trial : undefined };
       if (s.mediaId) Object.assign(upd, { media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }] });
       if (modus === 'planen') { if (s.sofort) upd.publish_now = true; else upd.scheduled_for = when; }
       r = await call('post_update', upd);
@@ -271,7 +285,7 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
       // Entwurf bleibt Entwurf; gewünschten Tag lokal merken
       if (wunsch) await sb.from('geplante_posts').update({ geplant_fuer: wunsch }).eq('id', s.row.id);
     }
-    const name = s.art === 'reel' ? (s.trial ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    const name = (s.art === 'reel' ? (s.trial && mitIG() ? 'Trial-Reel' : 'Reel') : 'Beitrag') + (s.plattformen.length > 1 ? ` (${s.plattformen.map((p) => PF[p]?.name).join(', ')})` : '');
     const row = r.row || s.row;
     const sofort = s.sofort;
     s.busy = false;
@@ -316,6 +330,13 @@ function onClick(e) {
     }
     return;
   }
+  if (b.dataset.pf && !s.row && !s.busy) {
+    const p = b.dataset.pf;
+    s.plattformen = s.plattformen.includes(p) ? s.plattformen.filter((x) => x !== p) : Object.keys(PF).filter((x) => x === p || s.plattformen.includes(x));
+    localStorage.setItem(LS_PF, JSON.stringify(s.plattformen));
+    zeichnePlattformen(); zeichneTrial();
+    return;
+  }
   if (b.dataset.wann) { s.sofort = b.dataset.wann === 'sofort'; zeichneWann(); zeichneKnoepfe(); return; }
   const act = b.dataset.act;
   if (act === 'abbrechen') { if (!s.busy) dlg.close(); }
@@ -333,8 +354,7 @@ function onInput(e) {
 function onChange(e) {
   if (!s) return;
   const t = e.target;
-  if (t.id === 'gp-konto') { s.konto = t.value; localStorage.setItem(LS_KONTO, t.value); }
-  else if (t.id === 'gp-trial') s.trial = t.checked;
+  if (t.id === 'gp-trial') s.trial = t.checked;
   else if (t.id === 'gp-datum') s.datum = t.value;
   else if (t.id === 'gp-zeit') s.zeit = t.value;
   else if (t.id === 'gp-file' && t.files?.[0]) { waehleDatei(t.files[0]); t.value = ''; }
@@ -358,11 +378,11 @@ function zeichne() {
     <div class="gp-body">
       <div id="gp-msg" aria-live="polite"></div>
       ${r?.fehler ? `<div class="note gp-fehler">${icon('info')}<span><b>Fehler bei scheduled.so:</b> ${esc(r.fehler)}</span></div>` : ''}
-      ${fertig ? `<p class="gp-fertig">${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Auf Instagram ansehen ${icon('ext')}</a>` : 'Der Link zum Beitrag kommt, sobald scheduled.so ihn meldet.'}</p>` : ''}
+      ${fertig ? `<p class="gp-fertig">${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Beitrag ansehen ${icon('ext')}</a>` : 'Der Link zum Beitrag kommt, sobald scheduled.so ihn meldet.'}</p>` : ''}
 
       <div class="gp-row">
-        <label class="gp-l" for="gp-konto">Konto</label>
-        <div id="gp-konto-box">${r ? `<span class="gp-fix">${esc(s.kontoLabel || 'Instagram')}</span>` : s.keinZugang ? '<span class="gp-fix">–</span>' : '<div class="sk" style="height:32px;width:100%">.</div>'}</div>
+        <span class="gp-l" id="gp-pf-l">Posten auf</span>
+        <div id="gp-pf"></div>
       </div>
 
       <div class="gp-row">
@@ -372,15 +392,7 @@ function zeichne() {
         </div>
       </div>
 
-      ${s.art === 'reel' ? `
-      <div class="gp-row">
-        <span class="gp-l"></span>
-        <label class="gp-switch">
-          <input type="checkbox" role="switch" id="gp-trial" ${s.trial ? 'checked' : ''} ${fertig ? 'disabled' : ''} aria-describedby="gp-trial-h">
-          <span class="gp-track" aria-hidden="true"></span>
-          <span><b>Trial-Reel</b><small id="gp-trial-h">Wird zuerst nur Nicht-Followern gezeigt. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.</small></span>
-        </label>
-      </div>` : ''}
+      <div id="gp-trial-box"></div>
 
       <div class="gp-row gp-top">
         <span class="gp-l">${s.art === 'reel' ? 'Video' : 'Bild'}</span>
@@ -403,21 +415,38 @@ function zeichne() {
     </div>
     <footer class="gp-f" id="gp-f"></footer>
   </form>`;
-  zeichneMsg(); zeichneMedium(); zeichneZaehler(); zeichneWann(); zeichneKnoepfe();
-  if (konten && !r) zeichneKonten();
+  zeichneMsg(); zeichnePlattformen(); zeichneTrial(); zeichneMedium(); zeichneZaehler(); zeichneWann(); zeichneKnoepfe();
 }
 
-function zeichneKonten() {
-  const box = $('#gp-konto-box', dlg); if (!box || !s || s.row) return;
-  const ig = konten.filter((k) => k.instagram);
-  const list = ig.length ? ig : konten;
-  if (!list.length) { box.innerHTML = '<span class="gp-fix gp-warn">Bei scheduled.so ist noch kein Instagram-Konto verbunden.</span>'; s.keinZugang = true; zeichneKnoepfe(); return; }
-  if (!list.some((k) => k.id === s.konto)) s.konto = list.length === 1 ? list[0].id : '';
-  box.innerHTML = `<select class="select" id="gp-konto">
-    ${list.length > 1 ? `<option value="" ${s.konto ? '' : 'selected'} disabled>Konto wählen</option>` : ''}
-    ${list.map((k) => `<option value="${esc(k.id)}" ${k.id === s.konto ? 'selected' : ''}>${esc(k.name || k.label)}${k.label && k.label !== k.name ? ` (${esc(k.label)})` : ''}</option>`).join('')}
-  </select>${ig.length ? '' : '<small class="gp-hint">Kein Instagram-Konto erkannt, deshalb stehen hier alle Konten.</small>'}`;
-  zeichneKnoepfe();
+function zeichneKonten() { zeichnePlattformen(); zeichneKnoepfe(); }
+
+function zeichnePlattformen() {
+  const box = $('#gp-pf', dlg); if (!box || !s) return;
+  const fix = !!s.row;
+  const geladen = !!konten;
+  box.innerHTML = `<div class="gp-pf" role="group" aria-labelledby="gp-pf-l">${Object.keys(PF).map((p) => {
+    const k = kontoFuer(p);
+    const an = s.plattformen.includes(p);
+    const fehlt = geladen && !k;
+    const aus = fix || s.keinZugang || !geladen || fehlt;
+    const unter = fehlt ? 'nicht verbunden' : k ? handle(k) : '';
+    return `<button type="button" class="gp-pfb ${an && !fehlt ? 'an' : ''}" data-pf="${p}" aria-pressed="${an && !fehlt}" ${aus ? 'disabled' : ''} title="${esc(fehlt ? `${PF[p].name} ist bei scheduled.so nicht verbunden` : PF[p].name)}">
+      ${appIcon(p)}<span class="gp-pft"><b>${PF[p].name}</b>${unter ? `<small>${esc(unter)}</small>` : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+
+function zeichneTrial() {
+  const box = $('#gp-trial-box', dlg); if (!box || !s) return;
+  if (s.art !== 'reel' || !mitIG()) { box.innerHTML = ''; return; }
+  const nurIG = s.plattformen.length > 1;
+  box.innerHTML = `<div class="gp-row">
+    <span class="gp-l"></span>
+    <label class="gp-switch">
+      <input type="checkbox" role="switch" id="gp-trial" ${s.trial ? 'checked' : ''} ${istFertig() ? 'disabled' : ''} aria-describedby="gp-trial-h">
+      <span class="gp-track" aria-hidden="true"></span>
+      <span><b>Trial-Reel${nurIG ? ' auf Instagram' : ''}</b><small id="gp-trial-h">Wird zuerst nur Nicht-Followern gezeigt. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.${nurIG ? ` Auf ${s.plattformen.filter((p) => p !== 'instagram').map((p) => PF[p].name).join(' und ')} erscheint es normal.` : ''}</small></span>
+    </label>
+  </div>`;
 }
 
 function zeichneMedium() {
@@ -441,7 +470,7 @@ function zeichneMedium() {
       <span class="gp-hint">${s.preview || s.row ? '' : 'oder hierher ziehen. '}${t.hint}</span>
     </div>
     <div id="gp-prog"></div>
-    ${s.art === 'beitrag' ? '<small class="gp-hint">Karussells (mehrere Bilder in einem Beitrag) gehen hier noch nicht: Die scheduled.so-API beschreibt sie für Instagram bisher nicht.</small>' : ''}`}`;
+    ${s.art === 'beitrag' ? '<small class="gp-hint">Karussells (mehrere Bilder in einem Beitrag) gehen hier noch nicht.</small>' : ''}`}`;
   zeichneFortschritt();
 }
 

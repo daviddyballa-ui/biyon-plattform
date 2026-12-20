@@ -112,3 +112,30 @@ img.gp-pv { background: var(--bg-2); }
   .gp-dlg[open] { animation: none; }
   .gp-track, .gp-track::after, .gp-bar i { transition: none; }
 }
+
+/* ---------- Plattform-Schalter (App-Icons) ---------- */
+.gp-pf { display: flex; flex-wrap: wrap; gap: 8px; }
+.gp-pfb {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 5px 12px 5px 6px;
+  font: inherit; text-align: left; color: var(--ink-2); cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px;
+  transition: border-color .15s, background-color .15s;
+}
+.gp-pfb:hover:not(:disabled) { border-color: var(--muted); }
+.gp-pfb.an { background: #fff; border-color: var(--ink); color: var(--ink); }
+.gp-pfb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gp-pfb:disabled { cursor: default; }
+.gp-pfb:disabled:not(.an) { opacity: .55; }
+.gp-pft { display: flex; flex-direction: column; line-height: 1.2; }
+.gp-pft b { font-size: 13px; font-weight: 600; }
+.gp-pft small { font-size: 11.5px; color: var(--muted); }
+.gp-app { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; transition: filter .15s, opacity .15s; }
+.gp-app svg { width: 70%; height: 70%; display: block; }
+.gp-app-instagram { background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%); }
+.gp-app-tiktok { background: #111; }
+.gp-app-facebook { background: #1877f2; }
+.gp-pfb:not(.an) .gp-app { filter: grayscale(1); opacity: .45; }
+.gp-app.mini { width: 14px; height: 14px; border-radius: 4px; }
+.gp-app.mini svg { width: 78%; height: 78%; }
+.gp-chip-apps { display: inline-flex; gap: 3px; margin-left: auto; align-self: center; }
+@media (prefers-reduced-motion: reduce) { .gp-pfb, .gp-app { transition: none; } }
