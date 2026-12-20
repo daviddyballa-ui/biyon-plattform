@@ -8,6 +8,8 @@ import { initProjekte, loadProjekte } from './projekte.js';
 import { initRetreats, loadRetreats } from './retreats.js';
 import { initInspirationen, loadInspirationen } from './inspirationen.js';
 import { initTrends, loadTrends } from './trends.js';
+import { initPosten, loadPosten } from './posten.js';
+import { initNotizen, loadNotizen } from './notizen.js';
 
 const SUPABASE_URL = 'https://mlbkyecjrsmefubnkbxt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LId99Qusyutj-BOS3-cHfg_LWpthen0'; // öffentlicher Schlüssel; Zugriff regeln RLS-Policies
@@ -27,8 +29,10 @@ const VIEWS = {
   retreats: { load: loadRetreats },
   inspirationen: { load: loadInspirationen },
   trends: { load: loadTrends },
+  posten: { load: loadPosten },
+  notizen: { load: loadNotizen },
 };
-const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends' };
+const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen' };
 let entered = false;
 let lastEmail = localStorage.getItem('biyon.email') || '';
 
@@ -87,7 +91,7 @@ async function doEnter(session) {
   if (/access_token|error_description/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#dashboard');
   $('#login').hidden = true; $('#app').hidden = false;
   $('#who').textContent = NAMEN[email] || email;
-  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initInspirationen(sb); initTrends(sb);
+  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb);
   route();
   syncStatus();
 }

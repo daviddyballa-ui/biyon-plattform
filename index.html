@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/notizen.css">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -34,6 +35,8 @@
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1.1 2V17h5v-1.2c.1-.8.5-1.5 1.1-2A6 6 0 0012 3z"/></symbol>
     <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M15 4v4h4M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-euro" viewBox="0 0 24 24"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></symbol>
   </svg>
 
@@ -70,6 +73,8 @@
           <a href="#retreats" data-tab="retreats"><svg class="i"><use href="#i-sun"/></svg>Retreats</a>
           <a href="#inspirationen" data-tab="inspirationen"><svg class="i"><use href="#i-bulb"/></svg>Inspirationen</a>
           <a href="#trends" data-tab="trends"><svg class="i"><use href="#i-trend"/></svg>Trends</a>
+          <a href="#posten" data-tab="posten"><svg class="i"><use href="#i-euro"/></svg>Offene Posten</a>
+          <a href="#notizen" data-tab="notizen"><svg class="i"><use href="#i-note"/></svg>Notizen</a>
         </nav>
         <div class="top-right">
           <span class="sync" id="sync-status"></span>
@@ -217,6 +222,21 @@
         <section id="proj-board" class="proj-main"></section>
       </div>
     </main>
+
+    <!-- Offene Posten -->
+    <main class="page" id="view-posten" data-view="posten" hidden>
+      <div class="proj-layout">
+        <aside class="proj-side">
+          <div class="proj-side-h"><h2>Offene Posten</h2></div>
+          <nav id="op-list" aria-label="Bereiche der offenen Posten"></nav>
+          <div class="op-total" id="op-total"></div>
+        </aside>
+        <section id="op-main" class="proj-main" aria-live="polite"></section>
+      </div>
+    </main>
+
+    <!-- Notizen -->
+    <main class="page" id="view-notizen" data-view="notizen" hidden></main>
 
     <!-- Retreats -->
     <main class="page" id="view-retreats" data-view="retreats" hidden>
