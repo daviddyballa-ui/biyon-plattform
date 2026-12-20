@@ -7,7 +7,7 @@ import {
 let sb;
 const LS = 'biyon.rp';
 const S = Object.assign({ preset: 'weeks', from: null, to: null }, JSON.parse(localStorage.getItem(LS) || '{}'));
-let rows = new Map(), nl = [], stories = [], termine = [];
+let rows = new Map(), nl = [], stories = [], termine = [], storrito = [];
 let pending = false;
 const FIELDS = [
   ['videos', 'Videos'], ['podcast', 'Podcast'], ['newsletter', 'Newsletter'], ['story', 'Instagram Story'], ['termine', 'Termine'], ['notiz', 'Notiz'],
@@ -38,11 +38,13 @@ export function initRedaktion(client) {
     popover(b, `<h4>Farbe für Videos</h4>${VFARBEN.map(([c, n]) => `<button class="opt" data-v="${c}" aria-pressed="${cur === c}"><i style="background:${c}"></i>${n}</button>`).join('')}<hr><button class="opt" data-v="none" aria-pressed="${!cur}">Keine Farbe</button>`,
       (v) => { closePop(); save(datum, { videos_farbe: v === 'none' ? null : v }).then(render); });
   });
-  sb.channel('rp').on('postgres_changes', { event: '*', schema: 'public', table: 'rp_eintraege' }, debounce(() => {
+  const neu = debounce(() => {
     if ($('#view-redaktionsplan').hidden) return;
     if (document.activeElement?.closest('#rp-table')) { pending = true; return; }
     loadRedaktion(true);
-  }, 400)).subscribe();
+  }, 400);
+  sb.channel('rp').on('postgres_changes', { event: '*', schema: 'public', table: 'rp_eintraege' }, neu)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'storrito_stories' }, neu).subscribe();
 }
 
 function applyPreset() {
@@ -59,16 +61,17 @@ export async function loadRedaktion(quiet) {
   $$('#rp-presets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rp === S.preset)));
   if (!quiet) $('#rp-table').innerHTML = `<div style="padding:16px">${Array.from({ length: 6 }, () => '<div class="sk" style="height:30px;margin-bottom:8px">.</div>').join('')}</div>`;
   const lo = addDays(S.from, -1), hi = addDays(S.to, 2);
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c, d, e] = await Promise.all([
     sb.from('rp_eintraege').select('*').gte('datum', S.from).lte('datum', S.to),
     sb.from('ac_newsletter').select('*').order('id', { ascending: false }).limit(200),
     sb.from('ig_stories').select('*').gte('zeit', lo).lte('zeit', hi),
     sb.from('termine').select('*').gte('beginn', lo).lte('beginn', hi).order('beginn'),
+    sb.from('storrito_stories').select('id,geplant_fuer,status,vorschau_url').gte('geplant_fuer', lo).lte('geplant_fuer', hi).neq('status', 'canceled'),
   ]);
   const err = a.error || b.error || c.error || d.error;
   if (err) { $('#rp-table').innerHTML = `<div class="note" style="margin:16px">${icon('info')}<span>Redaktionsplan konnte nicht geladen werden: ${esc(err.message)}</span></div>`; return; }
   rows = new Map(a.data.map((r) => [r.datum, r]));
-  nl = b.data; stories = c.data; termine = d.data;
+  nl = b.data; stories = c.data; termine = d.data; storrito = e.error ? [] : e.data;
   render();
 }
 
@@ -76,18 +79,20 @@ function render() {
   const t = today();
   const nlBy = group(nl, (n) => n.gesendet_am || n.geplant_fuer);
   const stBy = group(stories, (s) => s.zeit);
+  const soBy = group(storrito, (s) => s.geplant_fuer);
+  const SO = { scheduled: 'geplant', executed: 'gepostet', failed: 'fehlgeschlagen' };
   const tmBy = group(termine, (x) => x.beginn);
   const cell = (r, d, k) => `<div class="cell" contenteditable="plaintext-only" data-d="${d}" data-k="${k}" role="textbox" aria-label="${FIELDS.find((f) => f[0] === k)[1]}, ${dmy(d)}">${esc(r?.[k] || '')}</div>`;
   $('#rp-table').innerHTML = `<table><thead><tr><th>Datum</th><th>Wochentag</th>${FIELDS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
   ${days(S.from, S.to).map((d) => {
     const r = rows.get(d); const wd = weekday(d);
-    const nls = nlBy.get(d) || [], sts = stBy.get(d) || [], tms = tmBy.get(d) || [];
+    const nls = nlBy.get(d) || [], sts = stBy.get(d) || [], tms = tmBy.get(d) || [], sos = (soBy.get(d) || []).sort((x, y) => x.geplant_fuer.localeCompare(y.geplant_fuer));
     return `<tr class="${wd === 0 ? 'mon' : ''} ${wd >= 5 ? 'we' : ''} ${d === t ? 'today' : ''}">
       <td class="d">${dmy(d)}</td><td class="w">${TAGE[wd]}</td>
       <td class="cell-wrap" style="${r?.videos_farbe ? `background:${r.videos_farbe}` : ''}">${cell(r, d, 'videos')}<button class="cbtn" type="button" data-vcolor="${d}" aria-haspopup="dialog" aria-expanded="false" title="Farbe" aria-label="Farbe für Videos am ${dmy(d)}">${icon('palette')}</button></td>
       <td>${cell(r, d, 'podcast')}</td>
       <td>${cell(r, d, 'newsletter')}${nls.length ? `<div class="ext">${nls.map((n) => { const sent = !!n.gesendet_am; return `<span class="x ${sent ? '' : 'geplant'}" title="${esc(n.name)}">${icon('mail')}<span>${esc((n.name || '').replace(/^Rundmail Hauptliste:\s*/i, ''))} <small>${sent ? 'gesendet' : 'geplant'} ${berlinTime(n.gesendet_am || n.geplant_fuer)}</small></span></span>`; }).join('')}</div>` : ''}</td>
-      <td>${cell(r, d, 'story')}${sts.length ? `<div class="ext">${sts.map((s) => `<a href="${esc(s.permalink || '#')}" target="_blank" rel="noopener">${icon('story')}<span>Story <small>${berlinTime(s.zeit)}</small></span></a>`).join('')}</div>` : ''}</td>
+      <td>${cell(r, d, 'story')}${sos.length || sts.length ? `<div class="ext">${sos.map((s) => `<span class="x ${s.status === 'scheduled' ? 'geplant' : ''} ${s.status === 'failed' ? 'fehler' : ''}" title="Storrito">${icon('story')}<span>Storrito <small>${SO[s.status] || esc(s.status || '')} ${berlinTime(s.geplant_fuer)}</small></span></span>`).join('')}${sts.map((s) => `<a href="${esc(s.permalink || '#')}" target="_blank" rel="noopener">${icon('story')}<span>Story <small>${berlinTime(s.zeit)}</small></span></a>`).join('')}</div>` : ''}</td>
       <td>${tms.length ? `<div class="ext" style="padding-top:8px">${tms.map((x) => `<span class="x">${icon('cal')}<span><b class="num">${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}</span></span>`).join('')}</div>` : ''}</td>
       <td>${cell(r, d, 'notiz')}</td></tr>`;
   }).join('')}</tbody></table>`;

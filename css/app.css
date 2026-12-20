@@ -483,3 +483,4 @@ ol.sig .k { color: var(--muted); }
 .rp td:nth-child(3), .rp td:nth-child(4), .rp td:nth-child(6), .rp td:nth-child(8) { min-width: 150px; }
 .rp td:nth-child(5) { min-width: 230px; }
 .rp td:nth-child(7) { min-width: 170px; }
+.ext .fehler { background: #f6e1e1; color: #7a1f1f; }
