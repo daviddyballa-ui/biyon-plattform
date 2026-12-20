@@ -1,5 +1,6 @@
 // Offene Posten: Rechnungen an Konzertbüro Augsburg, Kooperationen, Anderes, B2B-Vorträge und Buchbestellungen.
 // Status: grün bezahlt, gelb offen, rot über der Zahlungsfrist.
+// Zahlungseingänge kommen über Kontoflux (Edge Function kontoflux-sync) und werden zugeordnet oder vorgeschlagen.
 import { today, addDays, diffDays, dmy, esc, icon, $, $$, toast, popover, closePop, debounce } from './util.js';
 
 export const BEREICHE = [
@@ -18,6 +19,8 @@ const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' 
 
 let sb;
 let posten = [];
+let eingaenge = []; // Vorschläge und automatische Zuordnungen aus Kontoflux
+let bankStand = null;
 let aktiv = localStorage.getItem('biyon.op') || 'kba';
 let filter = localStorage.getItem('biyon.op.filter') || 'offen';
 let formOffen = false;
@@ -41,17 +44,74 @@ export function initPosten(client) {
   main.addEventListener('click', onClick);
   main.addEventListener('submit', onAdd);
   main.addEventListener('input', (e) => { if (e.target.id === 'op-gestellt') syncFrist(); });
-  sb.channel('op').on('postgres_changes', { event: '*', schema: 'public', table: 'offene_posten' }, debounce(() => {
+  const neu = debounce(() => {
     if (!$('#view-posten').hidden && !document.querySelector('.pop.op-edit') && !$('#op-main').contains(document.activeElement)) loadPosten(true);
-  }, 400)).subscribe();
+  }, 400);
+  sb.channel('op').on('postgres_changes', { event: '*', schema: 'public', table: 'offene_posten' }, neu)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bank_eingaenge' }, neu).subscribe();
+  $('#op-total').addEventListener('click', (e) => { if (e.target.closest('#op-sync')) abgleichen(); });
 }
 
 export async function loadPosten(quiet) {
   if (!quiet) $('#op-main').innerHTML = '<div class="empty">Lade …</div>';
-  const { data, error } = await sb.from('offene_posten').select('*').order('gestellt_am', { ascending: false, nullsFirst: false }).order('position');
+  const [res, b, st] = await Promise.all([
+    sb.from('offene_posten').select('*').order('gestellt_am', { ascending: false, nullsFirst: false }).order('position'),
+    sb.from('bank_eingaenge').select('id,gebucht_am,betrag,gegenpartei,verwendungszweck,posten_id,zuordnung,grund').in('zuordnung', ['vorschlag', 'auto']).order('gebucht_am', { ascending: false }).limit(300),
+    sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'kontoflux').maybeSingle(),
+  ]);
+  const { data, error } = res;
+  eingaenge = b.error ? [] : b.data;
+  bankStand = st.data || null;
   if (error) { $('#op-main').innerHTML = `<div class="note">${icon('info')}<span>Offene Posten konnten nicht geladen werden: ${esc(error.message)}</span></div>`; return; }
   posten = data;
   render();
+}
+
+const vorschlaege = (bereich) => eingaenge.filter((e) => e.zuordnung === 'vorschlag' && posten.some((p) => p.id === e.posten_id && p.bereich === bereich && p.status === 'offen'));
+const dmyHm = (ts) => new Date(ts).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ',') + ' Uhr';
+
+function vorschlagPanel() {
+  const vs = vorschlaege(aktiv);
+  if (!vs.length) return '';
+  return `<div class="panel op-vs">
+    <div class="panel-h"><h2>Zahlungseingänge zum Bestätigen</h2><span class="sub">aus dem Bankkonto, passend zu offenen Posten</span></div>
+    <ul class="op-vs-l">${vs.map((e) => {
+      const p = posten.find((x) => x.id === e.posten_id);
+      return `<li>
+        <div class="op-vs-z"><b class="num">${eur.format(e.betrag)}</b> am ${dmy(e.gebucht_am)}${e.gegenpartei ? ` von ${esc(e.gegenpartei)}` : ''}
+          ${e.verwendungszweck ? `<small title="${esc(e.verwendungszweck)}">${esc(e.verwendungszweck.slice(0, 140))}</small>` : ''}</div>
+        <div class="op-vs-p">passt zu <b>${esc([p.kunde, p.titel].filter(Boolean).join(' · '))}</b>${p.rechnungsnr ? ` (${esc(p.rechnungsnr)})` : ''}, ${p.betrag == null ? '' : eur.format(p.betrag)}<small>${esc(e.grund || '')}</small></div>
+        <div class="op-vs-b"><button type="button" class="btn" data-vs-nein="${esc(e.id)}">Passt nicht</button><button type="button" class="btn primary" data-vs-ja="${esc(e.id)}">Als bezahlt markieren</button></div>
+      </li>`;
+    }).join('')}</ul></div>`;
+}
+
+async function vorschlagJa(id) {
+  const e = eingaenge.find((x) => x.id === id); const p = e && posten.find((x) => x.id === e.posten_id);
+  if (!p) return;
+  if (!(await save(p, { status: 'bezahlt', bezahlt_am: e.gebucht_am, zahlung_id: e.id }))) return;
+  e.zuordnung = 'bestaetigt'; render();
+  await sb.from('bank_eingaenge').update({ zuordnung: 'bestaetigt' }).eq('id', id);
+  toast(`„${p.titel}“ ist bezahlt`, { label: 'Rückgängig', run: async () => {
+    await save(p, { status: 'offen', bezahlt_am: null, zahlung_id: null });
+    e.zuordnung = 'vorschlag'; render();
+    await sb.from('bank_eingaenge').update({ zuordnung: 'vorschlag' }).eq('id', id);
+  } });
+}
+async function vorschlagNein(id) {
+  const e = eingaenge.find((x) => x.id === id); if (!e) return;
+  const alt = e.posten_id;
+  e.zuordnung = 'ignoriert'; render();
+  const { error } = await sb.from('bank_eingaenge').update({ zuordnung: 'ignoriert' }).eq('id', id);
+  if (error) { e.zuordnung = 'vorschlag'; render(); toast('Speichern fehlgeschlagen: ' + error.message); return; }
+  toast('Vorschlag verworfen', { label: 'Rückgängig', run: async () => { e.zuordnung = 'vorschlag'; e.posten_id = alt; render(); await sb.from('bank_eingaenge').update({ zuordnung: 'vorschlag' }).eq('id', id); } });
+}
+async function abgleichen() {
+  const b = $('#op-sync'); if (b) { b.disabled = true; b.textContent = 'Gleiche ab …'; }
+  const { data, error } = await sb.functions.invoke('kontoflux-sync', { body: {} });
+  if (error || !data?.ok) toast('Abgleich fehlgeschlagen: ' + (data?.reason || error?.message || 'unbekannt'));
+  else toast(data.auto || data.vorschlaege ? `${data.auto} automatisch bezahlt, ${data.vorschlaege} zum Bestätigen` : data.neu ? `${data.neu} neue Zahlungen, keine passt zu einem offenen Posten` : 'Keine neuen Zahlungseingänge');
+  loadPosten(true);
 }
 
 function summe(list) { return list.reduce((s, p) => s + (Number(p.betrag) || 0), 0); }
@@ -62,10 +122,15 @@ function renderList() {
     const ueber = ps.filter((p) => zustand(p) === 'ueber').length, offen = ps.filter((p) => zustand(p) === 'offen').length;
     const dot = ueber ? 'ueber' : offen ? 'offen' : 'bezahlt';
     const n = ueber + offen;
-    return `<button type="button" class="proj-item" data-op="${k}" aria-current="${k === aktiv}"><i class="op-dot ${dot}" aria-hidden="true"></i><span>${l}</span><span class="cnt" title="${n} offen">${n || ''}</span></button>`;
+    const v = vorschlaege(k).length;
+    return `<button type="button" class="proj-item" data-op="${k}" aria-current="${k === aktiv}"><i class="op-dot ${dot}" aria-hidden="true"></i><span>${l}</span>${v ? `<span class="op-vbadge" title="${v} ${v === 1 ? 'Zahlung' : 'Zahlungen'} zum Bestätigen">${v} neu</span>` : ''}<span class="cnt" title="${n} offen">${n || ''}</span></button>`;
   }).join('');
   const alle = posten.filter((p) => ['offen', 'ueber'].includes(zustand(p)));
-  $('#op-total').innerHTML = `<span>Offen gesamt</span><b>${eur.format(summe(alle))}</b>`;
+  const verbunden = bankStand && !/nicht verbunden|fehlt/i.test(bankStand.info || '');
+  $('#op-total').innerHTML = `<div class="op-total-r"><span>Offen gesamt</span><b>${eur.format(summe(alle))}</b></div>
+    <div class="op-bank">${verbunden
+      ? `<span>Bankabgleich ${bankStand.letzter_lauf ? dmyHm(bankStand.letzter_lauf) : ''}</span><button type="button" class="btn ghost" id="op-sync">Jetzt abgleichen</button>`
+      : '<span>Bankabgleich mit Kontoflux ist noch nicht verbunden.</span>'}</div>`;
 }
 
 function render() {
@@ -93,6 +158,7 @@ function render() {
       <div class="kpi ${ueber.length ? 'op-warn' : ''}"><div class="kpi-l">Über Frist</div><div class="kpi-v">${eur.format(summe(ueber))}</div><div class="kpi-d">${ueber.length ? `${ueber.length} Posten, ältester seit ${Math.max(...ueber.map((p) => diffDays(frist(p), today())))} Tagen` : 'Nichts überfällig'}</div></div>
       <div class="kpi"><div class="kpi-l">Bezahlt</div><div class="kpi-v">${eur.format(summe(bezahlt))}</div><div class="kpi-d">${bezahlt.length} Posten</div></div>
     </div>
+    ${vorschlagPanel()}
     ${formOffen ? `<form class="panel op-new" id="op-new" autocomplete="off">
       <div class="panel-h"><h2>Neuer Posten</h2><span class="sub">Frist: ${ziel(aktiv)} Tage nach Rechnungsdatum, wenn ihr nichts anderes eintragt</span></div>
       <div class="panel-b op-fields">
@@ -118,7 +184,7 @@ function row(p, mitKunde) {
   let fr = f ? dmy(f) : '–';
   if (z === 'ueber') fr += `<small>seit ${diffDays(f, today())} ${diffDays(f, today()) === 1 ? 'Tag' : 'Tagen'}</small>`;
   else if (z === 'offen' && f) { const d = diffDays(today(), f); fr += `<small>${d === 0 ? 'heute' : d === 1 ? 'morgen' : `in ${d} Tagen`}${p.faellig_am ? '' : ' · Standard'}</small>`; }
-  else if (z === 'bezahlt' && p.bezahlt_am) fr = `<small class="paid">bezahlt ${dmy(p.bezahlt_am)}</small>`;
+  else if (z === 'bezahlt' && p.bezahlt_am) fr = `<small class="paid">bezahlt ${dmy(p.bezahlt_am)}${p.zahlung_id ? ' · laut Bank' : ''}</small>`;
   else if (z !== 'offen') fr = '–';
   return `<tr class="op-r ${z}" data-id="${p.id}">
     <td><button type="button" class="op-st ${z}" data-st="${p.id}" aria-haspopup="dialog" aria-label="Status: ${LABEL[z]}, ändern">${LABEL[z]}</button></td>
@@ -180,6 +246,8 @@ async function save(p, values) {
 function onClick(e) {
   if (e.target.closest('#op-neu')) { formOffen = !formOffen; render(); if (formOffen) $('#op-new [name=' + (aktiv === 'kba' ? 'titel' : 'kunde') + ']')?.focus(); return; }
   if (e.target.closest('#op-zu')) { formOffen = false; render(); $('#op-neu')?.focus(); return; }
+  const ja = e.target.closest('[data-vs-ja]'); if (ja) { vorschlagJa(ja.dataset.vsJa); return; }
+  const nein = e.target.closest('[data-vs-nein]'); if (nein) { vorschlagNein(nein.dataset.vsNein); return; }
   const f = e.target.closest('[data-filter]');
   if (f) { filter = f.dataset.filter; localStorage.setItem('biyon.op.filter', filter); render(); return; }
   const st = e.target.closest('[data-st]');
@@ -195,7 +263,9 @@ function statusPop(anchor, p) {
     if (!v || v === p.status) { closePop(); return; }
     const alt = p.status;
     closePop();
-    if (await save(p, { status: v, bezahlt_am: v === 'bezahlt' ? today() : null })) {
+    const zid = p.zahlung_id;
+    if (await save(p, { status: v, bezahlt_am: v === 'bezahlt' ? today() : null, ...(zid && v !== 'bezahlt' ? { zahlung_id: null } : {}) })) {
+      if (zid && v !== 'bezahlt') await sb.from('bank_eingaenge').update({ zuordnung: 'ignoriert' }).eq('id', zid);
       toast(`„${p.titel}“: ${LABEL[v]}`, { label: 'Rückgängig', run: () => save(p, { status: alt, bezahlt_am: null }) });
     }
   });

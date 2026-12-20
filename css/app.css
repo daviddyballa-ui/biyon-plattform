@@ -492,7 +492,22 @@ ol.sig .k { color: var(--muted); }
 .op-dot.offen { background: var(--op-offen); }
 .op-dot.ueber { background: var(--op-ueber); }
 .op-dot.storniert { background: var(--line-2); }
-.op-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 0 0; padding: 10px 8px 2px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.op-total { margin: 8px 0 0; padding: 10px 8px 2px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.op-total-r { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.op-bank { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; margin-top: 10px; font-size: 12px; line-height: 1.4; }
+.op-bank .btn { height: 28px; padding: 0 8px; font-size: 12px; }
+.op-vbadge { margin-left: auto; font-size: 11px; font-weight: 600; color: #23603c; background: #dcf1e3; border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+.op-vbadge + .cnt { margin-left: 6px; }
+.op-vs { margin-bottom: var(--s3); border-color: #b9dcc5; }
+.op-vs .panel-h { background: #f1f8f3; }
+.op-vs-l { list-style: none; margin: 0; padding: 0; }
+.op-vs-l li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.op-vs-l li:first-child { border-top: 0; }
+.op-vs-z, .op-vs-p { font-size: 13px; color: var(--ink-2); min-width: 0; }
+.op-vs-z small, .op-vs-p small { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op-vs-z b { color: var(--ink); }
+.op-vs-b { display: flex; gap: 6px; }
+@media (max-width: 1100px) { .op-vs-l li { grid-template-columns: 1fr; } }
 .op-total b { color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .op-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
 .op-kpis .kpi { min-height: 0; }
