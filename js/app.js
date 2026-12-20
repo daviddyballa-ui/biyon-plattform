@@ -9,8 +9,8 @@ import { initRetreats, loadRetreats } from './retreats.js';
 import { initInspirationen, loadInspirationen } from './inspirationen.js';
 import { initTrends, loadTrends } from './trends.js';
 
-const SUPABASE_URL = 'https://miouxmjlqluflipuwxuc.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_zIsRqLI0ALm5fwOya5fWPA_0evOB4rY'; // öffentlicher Schlüssel; Zugriff regeln RLS-Policies
+const SUPABASE_URL = 'https://mlbkyecjrsmefubnkbxt.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_LId99Qusyutj-BOS3-cHfg_LWpthen0'; // öffentlicher Schlüssel; Zugriff regeln RLS-Policies
 const NAMEN = { 'me@biyon.de': 'Biyon', 'david@biyon.de': 'David' };
 
 const isLocal = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -108,7 +108,7 @@ window.addEventListener('hashchange', () => { if (!/access_token|error/.test(loc
 async function syncStatus() {
   const { data } = await sb.from('plattform_sync').select('*');
   if (!data?.length) return;
-  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Insights', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok' };
+  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Insights', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', leads: 'Leads' };
   const ig = data.find((r) => r.quelle === 'instagram') || data[0];
   const old = Date.now() - Date.parse(ig.letzter_lauf) > 36 * 3600e3;
   const el = $('#sync-status');
