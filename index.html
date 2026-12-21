@@ -255,7 +255,8 @@
 
     <!-- Tour -->
     <main class="page" id="view-tour" data-view="tour" hidden>
-      <div class="page-head"><h1>Tour</h1><span class="sub" id="tour-stand" style="color:var(--muted)"></span></div>
+      <div class="page-head"><h1>Tour</h1><span class="sub" id="tour-stand" style="color:var(--muted)"></span><span class="spacer"></span><button type="button" class="btn" id="tafel-btn">Tafelbild generieren</button></div>
+      <dialog id="tafel-dlg" class="tafel-dlg" aria-labelledby="tafel-h"><div class="tafel-in"><div class="tafel-kopf"><h2 id="tafel-h">Tafelbild</h2><button type="button" class="btn ghost" data-tafel="zu" aria-label="Schließen">✕</button></div><div class="tafel-opts"><div class="seg" id="tafel-tour" role="group" aria-label="Tour"></div><label>Zeile unten <input class="input" id="tafel-fuss" value="Tickets: biyon.de"></label></div><canvas id="tafel-cv" width="1080" height="1350"></canvas><div class="tafel-fuss"><span id="tafel-info"></span><a class="btn" id="tafel-dl" download>Als PNG herunterladen</a></div></div></dialog>
       <div id="tour-body"></div>
       <section class="panel" aria-labelledby="h-tour-todo" style="margin-top:12px">
         <div class="panel-h"><h2 id="h-tour-todo">Aufgaben für die Tour</h2></div>

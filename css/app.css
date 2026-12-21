@@ -733,3 +733,15 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .kc-leg { display: inline-flex; gap: 14px; font-size: 12px; color: var(--muted); margin-left: auto; }
 .kc-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 @media (max-width: 720px) { .kurse-kpis { grid-template-columns: 1fr; } }
+
+/* Tafelbild */
+.tafel-dlg { border: 0; border-radius: 14px; padding: 0; max-width: min(560px, 94vw); background: var(--card, #fffdf8); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.tafel-dlg::backdrop { background: rgba(20,16,12,.45); }
+.tafel-in { padding: 16px; display: grid; gap: 12px; }
+.tafel-kopf { display: flex; align-items: center; justify-content: space-between; }
+.tafel-kopf h2 { margin: 0; font-size: 16px; }
+.tafel-opts { display: grid; gap: 8px; }
+.tafel-opts label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.tafel-opts .input { flex: 1; height: 32px; }
+#tafel-cv { width: 100%; height: auto; border-radius: 8px; display: block; }
+.tafel-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
