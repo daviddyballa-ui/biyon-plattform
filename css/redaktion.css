@@ -59,6 +59,7 @@
 .th-konto { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 20px 4px; color: var(--muted); font-size: 13px; }
 .th-konto .i { width: 16px; height: 16px; color: var(--up); }
 .th-konto .btn { margin-left: auto; font-size: 12.5px; }
+.th-konto .btn + .btn { margin-left: 0; }
 .th-verbinden { margin: 0 20px 4px; flex-wrap: wrap; align-items: center; }
 .th-verbinden .btn { margin-left: auto; }
 .th-msg { color: var(--down); font-size: 12.5px; }

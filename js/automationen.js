@@ -173,7 +173,7 @@ function zeichne() {
 }
 function kontoHtml() {
   const admin = zugang().admin;
-  if (konto?.verbunden) return `<p class="th-konto">${icon('check')}<span>Antwortet als <b>@${esc(konto.name || 'instagram')}</b></span>${admin ? '<button type="button" class="btn ghost" data-ia="einrichtung">Einrichtung</button><button type="button" class="btn ghost" data-ia="trennen">Trennen</button>' : ''}</p>`;
+  if (konto?.verbunden) return `<p class="th-konto">${icon('check')}<span>Antwortet als <b>@${esc(konto.name || 'instagram')}</b></span>${admin ? '<button type="button" class="btn ghost sm" data-ia="einrichtung">Einrichtung</button><button type="button" class="btn ghost sm" data-ia="trennen">Trennen</button>' : ''}</p>`;
   const text = !konto?.eingerichtet
     ? 'Die Meta-App für Instagram ist noch nicht eingetragen. Solange laufen keine Automationen, ManyChat kann weiterlaufen.'
     : 'Instagram ist noch nicht verbunden. Solange laufen keine Automationen.';
