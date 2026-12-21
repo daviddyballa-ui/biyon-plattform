@@ -13,9 +13,13 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/notizen.css">
   <link rel="stylesheet" href="css/planen.css">
+  <link rel="stylesheet" href="css/shell.css">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24"><path d="M20 5v7a3 3 0 0 1-3 3H6m0 0 4-4m-4 4 4 4"/></symbol>
     <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -67,30 +71,38 @@
 
   <!-- App -->
   <div id="app" hidden>
-    <header class="top">
-      <div class="top-in">
-        <a href="#dashboard" aria-label="Biyon Plattform, Dashboard"><img class="top-logo" src="assets/logo.png" alt="Biyon Kattilathu"></a>
-        <nav class="tabs" aria-label="Bereiche">
-          <a href="#dashboard" data-tab="dashboard"><svg class="i"><use href="#i-chart"/></svg>Dashboard</a>
-          <a href="#wochenplan" data-tab="wochenplan"><svg class="i"><use href="#i-week"/></svg>Wochenplan</a>
-          <a href="#redaktionsplan" data-tab="redaktionsplan"><svg class="i"><use href="#i-plan"/></svg>Social Media</a>
-          <a href="#podcast" data-tab="podcast"><svg class="i"><use href="#i-mic"/></svg>Podcast</a>
-          <a href="#shop" data-tab="shop"><svg class="i"><use href="#i-bag"/></svg>Shop</a>
-          <a href="#projekte" data-tab="projekte"><svg class="i"><use href="#i-board"/></svg>Projekte</a>
-          <a href="#tour" data-tab="tour"><svg class="i"><use href="#i-ticket"/></svg>Tour</a>
-          <a href="#kurse" data-tab="kurse"><svg class="i"><use href="#i-euro"/></svg>Online-Kurse</a>
-          <a href="#retreats" data-tab="retreats"><svg class="i"><use href="#i-sun"/></svg>Retreats</a>
-          <a href="#inspirationen" data-tab="inspirationen" data-gruppe="inspirationen trends"><svg class="i"><use href="#i-bulb"/></svg>Inspirationen</a>
-          <a href="#posten" data-tab="posten"><svg class="i"><use href="#i-euro"/></svg>Offene Posten</a>
-          <a href="#notizen" data-tab="notizen"><svg class="i"><use href="#i-note"/></svg>Notizen</a>
-        </nav>
-        <div class="top-right">
-          <span class="sync" id="sync-status"></span>
-          <span class="who" id="who"></span>
-          <button class="btn ghost icon" id="logout" title="Abmelden" aria-label="Abmelden"><svg class="i"><use href="#i-out"/></svg></button>
-        </div>
-      </div>
+    <!-- Leiste oben nur auf schmalen Bildschirmen -->
+    <header class="mbar">
+      <button class="btn ghost icon" id="nav-open" aria-label="Menü öffnen" aria-controls="side" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
+      <a href="#dashboard" aria-label="Dashboard"><img class="mbar-logo" src="assets/logo.png" alt="Biyon Kattilathu"></a>
+      <button class="btn ghost icon" data-cmdk-open aria-label="Suchen"><svg class="i"><use href="#i-search"/></svg></button>
     </header>
+    <div class="side-scrim" id="side-scrim" hidden></div>
+    <aside class="side" id="side" aria-label="Navigation">
+      <a class="side-logo" href="#dashboard" aria-label="Biyon Plattform, Dashboard"><img src="assets/logo.png" alt="Biyon Kattilathu"></a>
+      <button type="button" class="side-search" data-cmdk-open><svg class="i"><use href="#i-search"/></svg><span>Suchen</span><kbd id="cmdk-kbd">⌘K</kbd></button>
+      <nav class="tabs" aria-label="Bereiche">
+        <p class="side-h">Planen</p>
+        <a href="#dashboard" data-tab="dashboard"><svg class="i"><use href="#i-chart"/></svg>Dashboard</a>
+        <a href="#wochenplan" data-tab="wochenplan"><svg class="i"><use href="#i-week"/></svg>Wochenplan</a>
+        <a href="#projekte" data-tab="projekte"><svg class="i"><use href="#i-board"/></svg>Projekte</a>
+        <a href="#notizen" data-tab="notizen"><svg class="i"><use href="#i-note"/></svg>Notizen</a>
+        <p class="side-h">Inhalte</p>
+        <a href="#redaktionsplan" data-tab="redaktionsplan"><svg class="i"><use href="#i-plan"/></svg>Social Media</a>
+        <a href="#inspirationen" data-tab="inspirationen" data-gruppe="inspirationen trends"><svg class="i"><use href="#i-bulb"/></svg>Inspirationen</a>
+        <a href="#podcast" data-tab="podcast"><svg class="i"><use href="#i-mic"/></svg>Podcast</a>
+        <p class="side-h">Geschäft</p>
+        <a href="#tour" data-tab="tour"><svg class="i"><use href="#i-ticket"/></svg>Tour</a>
+        <a href="#kurse" data-tab="kurse"><svg class="i"><use href="#i-euro"/></svg>Online-Kurse</a>
+        <a href="#retreats" data-tab="retreats"><svg class="i"><use href="#i-sun"/></svg>Retreats</a>
+        <a href="#shop" data-tab="shop"><svg class="i"><use href="#i-bag"/></svg>Shop</a>
+        <a href="#posten" data-tab="posten"><svg class="i"><use href="#i-euro"/></svg>Offene Posten</a>
+      </nav>
+      <div class="side-fuss">
+        <span class="sync" id="sync-status"></span>
+        <div class="side-who"><span class="who" id="who"></span><button class="btn ghost icon" id="logout" title="Abmelden" aria-label="Abmelden"><svg class="i"><use href="#i-out"/></svg></button></div>
+      </div>
+    </aside>
 
     <!-- Dashboard -->
     <main class="page" id="view-dashboard" data-view="dashboard" hidden>
@@ -347,7 +359,12 @@
   </div>
 
   <div class="tip" id="tip" hidden></div>
-  <div class="toast" id="toast" hidden role="status"></div>
+  <section class="toaster" id="toaster" aria-label="Meldungen" aria-live="polite"><ol></ol></section>
+  <dialog class="cmdk" id="cmdk" aria-label="Suchen und springen">
+    <div class="cmdk-kopf"><svg class="i"><use href="#i-search"/></svg><input id="cmdk-in" type="text" placeholder="Bereich oder Unterpunkt suchen …" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdk-liste" aria-autocomplete="list"></div>
+    <ul class="cmdk-liste" id="cmdk-liste" role="listbox"></ul>
+    <div class="cmdk-fuss"><span><kbd>↑</kbd><kbd>↓</kbd> wählen</span><span><kbd>↵</kbd> öffnen</span><span><kbd>esc</kbd> schließen</span></div>
+  </dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>

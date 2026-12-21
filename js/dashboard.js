@@ -46,6 +46,24 @@ function syncControls() {
   $('#top-sort').value = S.sort;
 }
 
+// Zahlen rollen beim Wechsel des Zeitraums zum neuen Wert (NumberFlow), statt hart zu springen
+const numberFlow = import('https://esm.sh/number-flow@0.6.2').catch(() => null);
+const letzteZahl = new Map();
+async function zahlenBeleben(root) {
+  if (!(await numberFlow)) return;
+  root.querySelectorAll('[data-nf]').forEach((el) => {
+    const v = Number(el.dataset.nf), key = el.dataset.nfKey, alt = letzteZahl.get(key);
+    const f = document.createElement('number-flow');
+    f.locales = 'de-DE';
+    f.format = JSON.parse(el.dataset.nfFmt || '{}');
+    if (el.dataset.nfSuf) f.numberSuffix = el.dataset.nfSuf;
+    f.update(alt ?? v);
+    el.replaceWith(f);
+    if (alt != null && alt !== v) requestAnimationFrame(() => f.update(v));
+    letzteZahl.set(key, v);
+  });
+}
+
 export async function loadDashboard() {
   zeigeAbrechnungsErinnerung(sb, $('#dash-erinnerung')).catch(() => {});
   if (S.preset !== 'custom') applyPreset();
@@ -237,35 +255,36 @@ function renderKpis(c, p) {
   const folForm = `<form class="fol-form" data-fol><label class="sr" for="fol-in">Aktuelle Follower</label><input class="input num" id="fol-in" inputmode="numeric" placeholder="z. B. 412.000" required><button class="btn" type="submit">Speichern</button></form>`;
   const tiles = [
     {
-      l: 'Follower', v: noFol ? '–' : nf.format(c.follower),
+      l: 'Follower', v: noFol ? '–' : nf.format(c.follower), n: noFol ? null : c.follower,
       d: noFol ? '' : delta(c.follower, p.follower),
       x: noFol ? `<div class="kpi-x">Noch kein Stand. Bis der Insights-Zugang verbunden ist, hier eintragen:</div>${folForm}`
         : `<div class="kpi-x">Stand ${dmy(c.followerDatum)} · <button type="button" data-fol-open>aktualisieren</button></div>`,
       s: noFol ? '' : spark(folDay),
     },
     {
-      l: 'Wachstum', v: c.growth == null ? '–' : signed(c.growth),
+      l: 'Wachstum', v: c.growth == null ? '–' : signed(c.growth), n: c.growth, f: { signDisplay: 'exceptZero' },
       d: c.growth == null ? '' : delta(c.growth, p.growth),
       x: c.growth == null ? `<div class="kpi-x">Entsteht ab dem zweiten Follower-Stand oder mit Insights-Zugang.</div>` : '',
       s: c.growth == null ? '' : spark(folDay.map((v, i) => (v == null || folDay[i - 1] == null ? null : v - folDay[i - 1]))),
     },
     {
-      l: 'Engagement-Rate', v: c.er == null ? '–' : `${nf2.format(c.er)} %`,
+      l: 'Engagement-Rate', v: c.er == null ? '–' : `${nf2.format(c.er)} %`, n: c.er, f: { minimumFractionDigits: 2, maximumFractionDigits: 2 }, suf: ' %',
       d: c.er == null ? '' : delta(c.er, p.er),
       x: c.er == null ? `<div class="kpi-x">${noFol ? 'Braucht die Follower-Zahl.' : 'Keine Beiträge im Zeitraum.'}</div>` : '',
       s: c.er == null ? '' : spark(erDay), title: 'Interaktionen pro Beitrag geteilt durch Follower, Durchschnitt aller Beiträge im Zeitraum',
     },
-    { l: 'Interaktionen', v: nf.format(c.eng), d: delta(c.eng, p.eng), s: spark(byDay('_eng')), title: 'Likes + Kommentare (+ Saves und Shares, sobald Insights verbunden sind)' },
-    { l: 'Likes', v: nf.format(c.likes), d: delta(c.likes, p.likes), s: spark(byDay('likes')) },
-    { l: 'Kommentare', v: nf.format(c.kommentare), d: delta(c.kommentare, p.kommentare), s: spark(byDay('kommentare')) },
+    { l: 'Interaktionen', v: nf.format(c.eng), n: c.eng, d: delta(c.eng, p.eng), s: spark(byDay('_eng')), title: 'Likes + Kommentare (+ Saves und Shares, sobald Insights verbunden sind)' },
+    { l: 'Likes', v: nf.format(c.likes), n: c.likes, d: delta(c.likes, p.likes), s: spark(byDay('likes')) },
+    { l: 'Kommentare', v: nf.format(c.kommentare), n: c.kommentare, d: delta(c.kommentare, p.kommentare), s: spark(byDay('kommentare')) },
   ];
   $('#kpis').innerHTML = tiles.map((t) => `
     <div class="kpi"${t.title ? ` title="${esc(t.title)}"` : ''}>
       <div class="kpi-l"><span>${t.l}</span></div>
-      <div class="kpi-v">${t.v}</div>
+      <div class="kpi-v">${t.n != null ? `<span data-nf="${t.n}" data-nf-key="${esc(t.l)}" data-nf-fmt="${esc(JSON.stringify(t.f || {}))}" data-nf-suf="${t.suf || ''}">${t.v}</span>` : t.v}</div>
       <div class="kpi-d">${t.d || '&nbsp;'}</div>
       ${t.x || ''}${t.s || ''}
     </div>`).join('');
+  zahlenBeleben($('#kpis'));
 
   const ins = $('#kpis-insights');
   if (c.hasInsights || p.hasInsights) {

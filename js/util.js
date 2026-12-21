@@ -83,15 +83,68 @@ export function previewHtml(p, alt = '') {
 document.addEventListener('error', (e) => { const t = e.target; if (t?.classList?.contains('pv')) t.outerHTML = PH; }, true);
 
 /* ---------- Toast ---------- */
-let toastTimer;
-export function toast(msg, action) {
-  const el = document.getElementById('toast');
-  el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
-  el.hidden = false;
-  if (action) el.querySelector('button').onclick = () => { el.hidden = true; action.run(); };
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, action ? 7000 : 3200);
+/* ---------- Meldungen (nach Sonner: gestapelt unten rechts, wischen zum Schließen) ---------- */
+// Aufruf wie bisher: toast('Gespeichert') oder toast('Gelöscht', { label: 'Rückgängig', run() {} })
+const SICHTBAR = 3, LUECKE = 14, DAUER = 4000, DAUER_AKTION = 7000;
+let meldungen = [], aufgeklappt = false;
+function toaster() { return document.querySelector('#toaster ol'); }
+function stapeln() {
+  let y = 0;
+  meldungen.forEach((m, i) => {
+    const el = m.el;
+    const h = el.offsetHeight;
+    if (aufgeklappt) {
+      el.style.transform = `translateY(${-y}px)`;
+      el.style.opacity = i < 6 ? '1' : '0';
+    } else {
+      el.style.transform = `translateY(${-i * LUECKE}px) scale(${1 - i * 0.05})`;
+      el.style.opacity = i < SICHTBAR ? '1' : '0';
+    }
+    el.style.zIndex = String(100 - i);
+    el.toggleAttribute('data-hinten', i > 0 && !aufgeklappt);
+    y += h + 8;
+  });
+  const ol = toaster(); if (ol) ol.style.height = aufgeklappt ? `${y}px` : `${(meldungen[0]?.el.offsetHeight || 0) + Math.min(meldungen.length - 1, SICHTBAR - 1) * LUECKE}px`;
 }
+function weg(m, richtung) {
+  if (m.weg) return; m.weg = true;
+  clearTimeout(m.timer);
+  meldungen = meldungen.filter((x) => x !== m);
+  m.el.style.transition = 'transform 200ms var(--ease-out), opacity 200ms var(--ease-out)';
+  m.el.style.opacity = '0';
+  m.el.style.transform = richtung ? `translateX(${richtung}px)` : 'translateY(100%)';
+  setTimeout(() => m.el.remove(), 220);
+  stapeln();
+}
+function starten(m) { clearTimeout(m.timer); m.start = Date.now(); m.timer = setTimeout(() => weg(m), m.rest); }
+function anhalten(m) { clearTimeout(m.timer); m.rest = Math.max(800, m.rest - (Date.now() - m.start)); }
+export function toast(msg, action) {
+  const ol = toaster(); if (!ol) return;
+  verbinden(ol);
+  const el = document.createElement('li');
+  el.className = 'toast';
+  el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action.label)}</button>` : ''}`;
+  const m = { el, rest: action ? DAUER_AKTION : DAUER };
+  if (action) el.querySelector('button').onclick = () => { weg(m); action.run(); };
+  // Wischen nach rechts schließt; ein schneller Wurf reicht (Geschwindigkeit statt fester Strecke)
+  let x0 = null, t0 = 0, dx = 0;
+  el.addEventListener('pointerdown', (e) => { if (e.target.closest('button') || x0 != null) return; x0 = e.clientX; t0 = Date.now(); dx = 0; el.setPointerCapture(e.pointerId); el.style.transition = 'none'; });
+  el.addEventListener('pointermove', (e) => { if (x0 == null) return; dx = e.clientX - x0; el.style.transform = `translateX(${dx > 0 ? dx : dx / 6}px)`; });
+  const los = () => { if (x0 == null) return; x0 = null; el.style.transition = ''; const v = Math.abs(dx) / Math.max(1, Date.now() - t0); if (dx > 60 || (dx > 8 && v > 0.11)) weg(m, 360); else stapeln(); };
+  el.addEventListener('pointerup', los); el.addEventListener('pointercancel', los);
+  meldungen.unshift(m);
+  ol.prepend(el);
+  stapeln();
+  if (document.hidden || aufgeklappt) m.start = Date.now(); else starten(m);
+  if (meldungen.length > 6) weg(meldungen.at(-1));
+}
+// Beim Überfahren aufklappen und Zeit anhalten; ebenso, wenn der Tab im Hintergrund ist
+function verbinden(ol) {
+  if (ol.dataset.an) return; ol.dataset.an = '1';
+  ol.addEventListener('pointerenter', () => { aufgeklappt = true; meldungen.forEach(anhalten); stapeln(); });
+  ol.addEventListener('pointerleave', () => { aufgeklappt = false; meldungen.forEach(starten); stapeln(); });
+}
+document.addEventListener('visibilitychange', () => meldungen.forEach(document.hidden ? anhalten : starten));
 
 /* ---------- Popover ---------- */
 let openPop = null;
@@ -108,8 +161,10 @@ export function popover(anchor, html, onClick) {
   const r = anchor.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
   let left = Math.min(r.right - w, window.innerWidth - w - 8); left = Math.max(8, left);
-  let top = r.bottom + 6; if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  let top = r.bottom + 6; const oben = top + h > window.innerHeight - 8; if (oben) top = Math.max(8, r.top - h - 6);
   el.style.left = left + 'px'; el.style.top = top + 'px';
+  // vom Auslöser her aufgehen (nicht aus der Mitte)
+  el.style.transformOrigin = `${Math.min(w, Math.max(0, r.left + r.width / 2 - left))}px ${oben ? '100%' : '0'}`;
   anchor.setAttribute('aria-expanded', 'true');
   openPop = { el, anchor };
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { onClick(b.dataset.v, b, el); } });
