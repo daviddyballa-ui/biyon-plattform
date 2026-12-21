@@ -886,3 +886,24 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .panel > .tour-hinweis { padding: 0 16px 12px; margin: 0; }
 .p-vor-k { flex-wrap: nowrap; flex: none; }
 @media (max-width: 720px) { .p-vor-k { flex-wrap: wrap; } }
+/* Podcast: Folgen-Liste und Themen-Rangliste */
+.p-thema::-webkit-calendar-picker-indicator { display: none !important; }
+.p-kopf, .p-folgen li { display: grid; grid-template-columns: minmax(0, 1fr) 170px 200px; gap: 16px; align-items: center; padding: 10px 16px; }
+.p-kopf { font-size: 12px; color: var(--muted); padding-top: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.p-folgen { list-style: none; margin: 0; padding: 0; }
+.p-folgen li + li { border-top: 1px solid var(--line); }
+.p-f-titel { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.p-f-titel b { font-weight: 500; }
+.p-thema { min-width: 0; border: 1px solid transparent; border-radius: 99px; background: var(--wine-soft); color: var(--wine); padding: 4px 12px; font-size: 13px; }
+.p-thema.leer { background: none; border: 1px dashed var(--line); color: var(--muted); }
+.p-thema:hover, .p-thema:focus { border-color: var(--wine); background: #fff; color: var(--ink); }
+.p-balken { min-width: 0; }
+.p-balken.gross { height: 28px; margin: 6px 0 4px; }
+.p-fazit { margin: 0; padding: 12px 16px 4px; font-size: 15px; }
+.p-rang { list-style: none; margin: 0; padding: 8px 16px 12px; counter-reset: rang; }
+.p-rang li { padding: 10px 0; counter-increment: rang; }
+.p-rang li + li { border-top: 1px solid var(--line); }
+.p-r-kopf { display: flex; align-items: baseline; gap: 10px; }
+.p-r-kopf::before { content: counter(rang) "."; color: var(--muted); font-variant-numeric: tabular-nums; }
+.p-r-p { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .p-kopf { display: none; } .p-folgen li { grid-template-columns: 1fr 1fr; } .p-f-titel { grid-column: 1 / -1; } }

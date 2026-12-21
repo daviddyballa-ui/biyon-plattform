@@ -58,6 +58,7 @@ function render() {
 
   const sortiert = [...folgen].sort(sortierung === 'beliebt' ? (a, b) => (b.streams || 0) - (a.streams || 0) : (a, b) => String(b.veroeffentlicht || '').localeCompare(String(a.veroeffentlicht || '')));
   const dauer = (s) => s ? `${Math.round(s / 60)} Min.` : '–';
+  const maxFolge = Math.max(1, ...folgen.map((f) => f.streams || 0));
 
   $('#podcast-body').innerHTML = `
     <div data-sub="Überblick">
@@ -71,11 +72,13 @@ function render() {
       <section class="panel"><div class="panel-h"><h2>Streams pro Tag</h2><span class="sub">${hoererMax ? `bis zu ${nf.format(hoererMax)} Hörer am Tag` : ''}</span></div>
         <div class="panel-b">${jetzt.length ? `<div class="kc">${saeulen}</div><div class="kc-ax"><span>${dmy(von)}</span><span>${dmy(bis)}</span></div>` : '<div class="empty">Keine Tageswerte in diesem Zeitraum.</div>'}</div></section>
     </div>
-    <section class="panel" data-sub="Folgen"><div class="panel-h"><h2>Folgen</h2><span class="sub">Gesamtzahlen seit Veröffentlichung</span><span class="spacer"></span>
+    <section class="panel" data-sub="Folgen"><div class="panel-h"><h2>Folgen</h2><span class="spacer"></span>
       <div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Streams']].map(([k, l]) => `<button type="button" data-ps="${k}" aria-pressed="${sortierung === k}">${l}</button>`).join('')}</div></div>
-      <div class="tbl-wrap"><table class="t"><thead><tr><th>Folge</th><th>Thema</th><th>Veröffentlicht</th><th class="num">Länge</th><th class="num">Starts</th><th class="num">Streams</th><th class="num">Hörer</th></tr></thead><tbody>
-      ${sortiert.map((f) => `<tr><td>${esc(f.name)}</td><td><input class="p-thema" data-thema="${esc(f.id)}" value="${esc(f.thema || '')}" placeholder="–" list="p-themen" aria-label="Thema von ${esc(f.name)}"></td><td>${f.veroeffentlicht ? dmy(f.veroeffentlicht) : '–'}</td><td class="num">${dauer(f.dauer_s)}</td><td class="num">${f.starts != null ? nf.format(f.starts) : '–'}</td><td class="num">${f.streams != null ? nf.format(f.streams) : '–'}</td><td class="num">${f.hoerer != null ? nf.format(f.hoerer) : '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Noch keine Folgen.</td></tr>'}
-      </tbody></table></div><datalist id="p-themen">${[...new Set(folgen.map((f) => f.thema).filter(Boolean))].sort().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></section>
+      ${sortiert.length ? `<div class="p-kopf"><span>Folge</span><span>Thema</span><span>Streams</span></div><ul class="p-folgen">${sortiert.map((f) => `<li title="${f.starts != null ? `${nf.format(f.starts)} Starts` : ''}${f.hoerer != null ? `, ${nf.format(f.hoerer)} Hörer` : ''}">
+        <div class="p-f-titel"><b>${esc(f.name)}</b><span class="t-sub">${f.veroeffentlicht ? dmy(f.veroeffentlicht) : ''}${f.dauer_s ? ' · ' + dauer(f.dauer_s) : ''}</span></div>
+        <input class="p-thema${f.thema ? '' : ' leer'}" data-thema="${esc(f.id)}" value="${esc(f.thema || '')}" placeholder="Thema eintragen" list="p-themen" aria-label="Thema von ${esc(f.name)}">
+        <div class="p-balken"><i style="width:${((f.streams || 0) / maxFolge) * 100}%"></i><span>${f.streams != null ? nf.format(f.streams) : '–'}</span></div></li>`).join('')}</ul>` : '<div class="empty">Noch keine Folgen.</div>'}
+      <datalist id="p-themen">${[...new Set(folgen.map((f) => f.thema).filter(Boolean))].sort().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></section>
     ${themenSeite()}
     <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Die Zahlen kommen über eine inoffizielle Spotify-Schnittstelle und zählen nur Spotify, keine anderen Podcast-Apps. Seit dem 11.06.2026 zählt Spotify einen Play erst ab 30 Sekunden.</p>`;
 }
@@ -94,9 +97,15 @@ function themenSeite() {
   const ohne = folgen.filter((f) => !f.thema).length;
   const max = Math.max(1, ...themen.map((t) => t.je));
   const index = (je) => { if (!schnitt) return ''; const p = Math.round((je / schnitt - 1) * 100); return `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : '–'}${Math.abs(p)} %</span>`; };
-  const tabelle = themen.length ? `<div class="tbl-wrap"><table class="t p-themen-t"><thead><tr><th>Thema</th><th class="num">Folgen</th><th>Streams je Folge</th><th class="num">ggü. Schnitt</th><th>Stärkste Folge</th></tr></thead><tbody>
-    ${themen.map((t) => `<tr><td><b>${esc(t.thema)}</b></td><td class="num">${t.anzahl}</td><td><div class="p-balken"><i style="width:${(t.je / max) * 100}%"></i><span>${nf.format(Math.round(t.je))}</span></div></td><td class="num">${index(t.je)}</td><td>${esc(t.beste.name)} <span class="t-sub">${nf.format(t.beste.streams)}</span></td></tr>`).join('')}
-    </tbody></table></div>` : `<div class="empty">${folgen.length ? 'Die Folgen haben noch keine Themen. Die wöchentliche Auswertung ordnet sie zu, oder ihr tragt sie unter „Folgen“ selbst ein.' : 'Sobald Spotify verbunden ist, erscheinen hier die Themen.'}</div>`;
+  const prozent = (je) => Math.round((je / schnitt - 1) * 100);
+  const satz = themen.length >= 2 && schnitt ? (() => {
+    const top = themen[0], letzt = themen.at(-1), pt = prozent(top.je), pl = prozent(letzt.je);
+    return `<p class="p-fazit">Am besten laufen Folgen über <b>${esc(top.thema)}</b>${pt > 0 ? `: ${pt} % mehr Streams als eine durchschnittliche Folge` : ''}.${pl < 0 ? ` Am schwächsten: <b>${esc(letzt.thema)}</b> mit ${Math.abs(pl)} % weniger.` : ''}</p>`;
+  })() : '';
+  const tabelle = themen.length ? `${satz}<ol class="p-rang">${themen.map((t) => { const p = schnitt ? prozent(t.je) : 0; return `<li>
+      <div class="p-r-kopf"><b>${esc(t.thema)}</b><span class="t-sub">${t.anzahl} ${t.anzahl === 1 ? 'Folge' : 'Folgen'}</span>${schnitt ? `<span class="p-r-p ${p >= 0 ? 'up' : 'down'}">${p > 0 ? '+' : p < 0 ? '–' : '±'}${Math.abs(p)} %</span>` : ''}</div>
+      <div class="p-balken gross"><i style="width:${(t.je / max) * 100}%"></i><span>${nf.format(Math.round(t.je))} Streams je Folge</span></div>
+      <div class="t-sub">Stärkste Folge: ${esc(t.beste.name)}</div></li>`; }).join('')}</ol>` : `<div class="empty">${folgen.length ? 'Die Folgen haben noch keine Themen. Die Auswertung am Montag ordnet sie zu, oder ihr tragt sie unter „Folgen“ selbst ein.' : 'Sobald Spotify verbunden ist, erscheinen hier die Themen.'}</div>`;
 
   const sichtbar = vorschlaege.filter((v) => zeigeAlle || v.status === 'neu' || v.status === 'gemerkt');
   const STATUS = { neu: '', gemerkt: 'Gemerkt', verworfen: 'Verworfen', umgesetzt: 'Umgesetzt' };
@@ -108,7 +117,7 @@ function themenSeite() {
       <div class="p-vor-k">${v.status === 'gemerkt' ? knopf(v, 'neu', 'Nicht mehr merken') : knopf(v, 'gemerkt', 'Merken')}${knopf(v, 'umgesetzt', 'Umgesetzt')}${knopf(v, 'verworfen', 'Verwerfen')}</div></li>`).join('');
 
   return `<div data-sub="Themen">
-    <section class="panel"><div class="panel-h"><h2>Welche Themen ziehen</h2><span class="sub">Streams je Folge seit Veröffentlichung${schnitt ? `, Schnitt ${nf.format(Math.round(schnitt))}` : ''}</span></div>
+    <section class="panel"><div class="panel-h"><h2>Welche Themen ziehen</h2></div>
       ${tabelle}
       <p class="tour-hinweis">Folgen der letzten 14 Tage zählen noch nicht mit, weil sie noch Streams sammeln.${ohne ? ` ${ohne} ${ohne === 1 ? 'Folge hat' : 'Folgen haben'} noch kein Thema.` : ''}</p></section>
     <section class="panel"><div class="panel-h"><h2>Themenvorschläge</h2><span class="sub">jeden Montag neu, aus den stärksten Themen und aktuellen Trends</span><span class="spacer"></span>
