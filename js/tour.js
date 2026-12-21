@@ -839,7 +839,7 @@ function renderGaesteSeite() {
   if (!gastTermin || !termine.some((t) => t.id === gastTermin)) gastTermin = (kommend.find((t) => gaesteVon(t.id).length) || kommend[0]).id;
   const t = termine.find((x) => x.id === gastTermin);
   const liste = kommend.slice(0, 40).map((x) => { const n = personen(gaesteVon(x.id)); return `<li><button type="button" class="g-wahl" data-gast-termin="${x.id}"${x.id === gastTermin ? ' aria-current="true"' : ''}>
-      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n ? `${n}<small>Gäste</small>` : '–'}</span></button>${n ? `<button type="button" class="btn ghost icon g-kopie" data-ga="kopieren" data-tid="${x.id}" title="Gästeliste ${esc(x.stadt)} kopieren" aria-label="Gästeliste ${esc(x.stadt)} kopieren">${icon('copy')}</button>` : '<span class="g-kopie"></span>'}</li>`; }).join('');
+      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n ? `${n}<small>Gäste</small>` : '–'}</span></button></li>`; }).join('');
   box.innerHTML = `${hinweisPanel(true)}
     <div class="g-seite">
       <section class="panel g-termine" aria-label="Termine"><div class="panel-h"><h2>Kommende Termine</h2><span class="g-anzahl">${kommend.length}</span></div><div class="g-scroll"><ul>${liste}</ul></div></section>

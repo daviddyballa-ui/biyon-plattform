@@ -116,7 +116,7 @@ function gruppenNav(v) {
   if (!tab || !view) return;
   let bar = view.querySelector(':scope > .gruppennav');
   if (!bar) { bar = document.createElement('nav'); bar.className = 'gruppennav'; bar.setAttribute('aria-label', tab.textContent.trim()); view.prepend(bar); }
-  bar.innerHTML = `<span class="gruppennav-t">${esc(tab.textContent.trim())}</span>` + tab.dataset.gruppe.split(' ').map((x) => `<a href="#${x}"${x === v ? ' aria-current="page"' : ''}>${esc(TITEL[x] || x)}</a>`).join('');
+  bar.innerHTML = tab.dataset.gruppe.split(' ').map((x) => `<a href="#${x}"${x === v ? ' aria-current="page"' : ''}>${esc(TITEL[x] || x)}</a>`).join('');
 }
 
 const loaded = new Set();

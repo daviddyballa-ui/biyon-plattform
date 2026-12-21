@@ -470,3 +470,48 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
   .cell-wrap .cbtn:hover { background: #fff; color: var(--ink); }
   .rp td.cell-wrap > .cbtn { position: absolute; }
 }
+
+/* Seiten-Umschalter (z. B. Inspirationen / Trends) sieht aus wie jede andere Unterleiste */
+.gruppennav a { border: 0; background: transparent; }
+.gruppennav a[aria-current] { color: var(--foreground); }
+
+/* Aktive Filter-Chips wie alle anderen aktiven Pillen (statt schwarz) */
+.tagchip[aria-pressed="true"] { background: var(--glass-strong); color: var(--foreground); box-shadow: var(--glass-edge), 0 2px 8px -3px rgba(60, 40, 20, .15); }
+.tagchip-wrap { background: rgba(120, 90, 60, .06); border-color: transparent; }
+
+/* ---------- Podcast > Themen ---------- */
+[data-sub] > .panel + .panel { margin-top: 16px; }
+.p-r-spur i { background: linear-gradient(90deg, #c36d8f, #a8436a) !important; border-radius: 99px !important; }
+.p-vor-liste { padding: 0 8px 8px; }
+.p-vor { border-top: 0; border-radius: 16px; padding: 14px 12px; }
+.p-vor + .p-vor { margin-top: 2px; box-shadow: 0 -1px 0 var(--line); }
+.p-vor.gemerkt { background: linear-gradient(135deg, rgba(168, 67, 106, .10), rgba(168, 67, 106, .04)); box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .14); }
+.p-vor.gemerkt + .p-vor, .p-vor + .p-vor.gemerkt { box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .14); }
+.p-vor .pill { background: rgba(168, 67, 106, .14); color: #7a1f45; font-weight: 600; }
+
+/* Gästeliste links: ruhige, gleich breite Zeilen ohne Kopier-Knopf */
+.g-termine .panel-h { padding: 18px 18px 12px; align-items: center; }
+.g-termine ul { padding: 6px; }
+.g-termine li { display: block; }
+.g-termine .g-wahl { border-radius: 12px; padding: 10px 12px; transition: background-color 120ms ease; }
+.g-termine .g-wahl + .g-wahl, .g-termine li + li { margin-top: 2px; }
+.g-termine .g-wahl:hover { background: rgba(120, 90, 60, .06); }
+.g-termine .g-wahl[aria-current] { background: linear-gradient(135deg, rgba(168, 67, 106, .13), rgba(168, 67, 106, .05)); box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .16); }
+.g-termine .g-wahl[aria-current] b { color: #7a1f45; }
+
+/* ---------- Alle Umschalter einheitlich: sichtbare Spur, klar erkennbare Punkte ---------- */
+.subnav, .gruppennav, .seg {
+  background: rgba(120, 90, 60, .085);
+  box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .07);
+}
+.gruppennav { display: flex; gap: 2px; padding: 4px; border-radius: 18px; width: fit-content; max-width: 100%; margin: 0 0 16px -4px; }
+.gruppennav-t { display: none; }
+.subnav a, .gruppennav a, .seg button { color: var(--ink-2); font-weight: 500; }
+.gruppennav a { padding: 7px 14px; border-radius: 999px; font-size: 13px; text-decoration: none; }
+.subnav a:hover, .gruppennav a:hover, .seg button:hover { background: rgba(255, 253, 249, .6); color: var(--foreground); }
+.gruppennav a[aria-current], .subnav a[aria-current], .seg button[aria-pressed="true"] {
+  background: var(--glass-strong); color: var(--foreground); font-weight: 600;
+  box-shadow: var(--glass-edge), 0 2px 8px -3px rgba(60, 40, 20, .18);
+}
+/* Link-Buttons (z. B. TikTok Creative Center) ohne Unterstreichung, sie sind schon als Knopf erkennbar */
+.btn.underline { text-decoration: none; }
