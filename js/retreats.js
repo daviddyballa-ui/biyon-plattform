@@ -3,7 +3,7 @@ import { TAGE, berlinDay, berlinTime, today, addDays, weekday, dm, dmy, nf, nf2,
 import { mountBoard } from './projekte.js';
 
 let sb;
-let retreats = [], kampagnen = [], leads = [], projekte = [];
+let retreats = [], kampagnen = [], leads = [], projekte = [], raten = [], bankStand = null;
 let aktiv = localStorage.getItem('biyon.retreat') || null;
 let leadFilter = 'alle';
 const STATUS = { planung: 'In Planung', verkauf: 'Im Verkauf', ausgebucht: 'Ausgebucht', vorbei: 'Vorbei' };
@@ -19,21 +19,23 @@ export function initRetreats(client) {
   neu.innerHTML = `${icon('plus')}Retreat hinzufügen`;
   $('#ret-tabs').after(neu);
   neu.addEventListener('click', () => neuesRetreat(neu));
-  $('#ret-body').addEventListener('click', (e) => { const b = e.target.closest('#ret-del'); if (b) retreatLoeschen(b); });
+  $('#ret-body').addEventListener('click', (e) => { const b = e.target.closest('#ret-del'); if (b) retreatLoeschen(b); if (e.target.closest('[data-op-retreat]')) localStorage.setItem('biyon.op', 'retreat'); });
   sb.channel('ret').on('postgres_changes', { event: '*', schema: 'public', table: 'retreats' }, () => { if (!$('#view-retreats').hidden && !$('#view-retreats').contains(document.activeElement)) loadRetreats(true); }).subscribe();
 }
 
 export async function loadRetreats(quiet) {
   if (!quiet) $('#ret-body').innerHTML = '<div class="kpis">' + Array.from({ length: 6 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c, d, e, f] = await Promise.all([
     sb.from('retreats').select('*').order('position'),
     sb.from('retreat_kampagnen').select('*'),
     sb.rpc('plattform_retreat_leads'),
     sb.from('projekte').select('id,retreat_id,name').not('retreat_id', 'is', null),
+    sb.from('offene_posten').select('id,kunde,titel,rechnungsnr,betrag,faellig_am,status,bezahlt_am,notiz').eq('bereich', 'retreat').order('faellig_am'),
+    sb.from('plattform_sync').select('letzter_lauf').eq('quelle', 'kontoflux').maybeSingle(),
   ]);
   const err = a.error || b.error || c.error || d.error;
   if (err) { $('#ret-body').innerHTML = `<div class="note">${icon('info')}<span>Retreats konnten nicht geladen werden: ${esc(err.message)}</span></div>`; return; }
-  retreats = a.data; kampagnen = b.data; leads = c.data || []; projekte = d.data;
+  retreats = a.data; kampagnen = b.data; leads = c.data || []; projekte = d.data; raten = e.data || []; bankStand = f.data?.letzter_lauf || null;
   if (!retreats.some((r) => r.id === aktiv)) aktiv = retreats[0]?.id;
   render();
 }
@@ -138,6 +140,8 @@ function render() {
         <section class="panel"><div class="panel-h"><h2>Fix dabei</h2><span class="sub">gekauft</span></div><div class="panel-b"><ul class="upnext">${buyers.map((l) => `<li><div class="d"><b>${TAGE[weekday(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))]}</b>${dmy(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))}</div><div class="x"><div>${esc(l.name || 'Ohne Namen')}</div><div style="color:var(--muted);font-size:12.5px">${l.betrag ? eur.format(l.betrag) : ''}${l.zahlart ? ' · ' + esc(l.zahlart) : ''}</div></div></li>`).join('') || '<li class="empty" style="display:block">Noch keine Buchung.</li>'}</ul></div></section>
       </div></div>` : `<div class="note" style="margin-bottom:12px">${icon('info')}<span>${ks.length ? 'Für dieses Retreat liefen die Leads nur über das Meta-Formular. Eine Lead-Liste mit Kontaktstatus gibt es dafür nicht in der Lead-App.' : `Noch keine Werbekampagne zugeordnet. Meta-Lead-Kampagnen mit „${esc(r.name)}“ im Namen werden beim nächsten Abgleich automatisch hier angezeigt.`}</span></div>`}
 
+    ${/n[äa]chste schritt/i.test(r.name) && raten.length ? zahlungenHtml() : ''}
+
     <section class="panel" style="margin-top:12px"><div class="panel-h"><h2>To-dos für dieses Retreat</h2><span class="sub">Was noch gemacht werden muss</span></div><div class="panel-b" id="ret-board"></div></section>`;
 
   if (r.lead_quelle) { renderLeads(ls); $('#lead-filter').addEventListener('click', (e) => { const b = e.target.closest('[data-lf]'); if (!b) return; leadFilter = b.dataset.lf; $$('#lead-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderLeads(ls); }); }
@@ -174,3 +178,46 @@ function renderLeads(ls) {
       <td>${gebucht(l) ? '<span class="chip karussell">gebucht</span>' : `<span class="chip">${esc(l.status || 'neu')}</span>`}</td></tr>`; }).join('')}
   </tbody></table>`;
 }
+
+/* ---------- Raten und Zahlungen (Der nächste Schritt) ----------
+   Die Raten stehen als offene Posten im Bereich „retreat“. Zahlungen von der Sparkasse
+   werden über Kontoflux zugeordnet; hier steht pro Person, was bezahlt ist und was als Nächstes fällig wird. */
+function zahlungenHtml() {
+  const heute = today();
+  const personen = new Map();
+  for (const p of raten) {
+    if (p.status === 'storniert') continue;
+    if (!personen.has(p.kunde)) personen.set(p.kunde, []);
+    personen.get(p.kunde).push(p);
+  }
+  const zeilen = [...personen].map(([name, ps]) => {
+    const offen = ps.filter((p) => p.status !== 'bezahlt').sort((x, y) => (x.faellig_am || '9').localeCompare(y.faellig_am || '9'));
+    const bezahlt = ps.filter((p) => p.status === 'bezahlt');
+    const ueber = offen.filter((p) => p.faellig_am && p.faellig_am < heute);
+    const naechste = ueber[0] || offen[0] || null;
+    const summe = (l) => l.reduce((s, p) => s + Number(p.betrag || 0), 0);
+    const nr = (ps[0].notiz || '').match(/DNS-\d{4}-\d{3}/)?.[0] || '';
+    const hinweis = ps.map((p) => (p.notiz || '').replace(/^DNS-\d{4}-\d{3}\.?\s*/, '')).find((t) => t && !/^Mit der Überweisung/.test(t)) || '';
+    return { name, nr, offen, bezahlt, ueber, naechste, gesamt: summe(ps), bez: summe(bezahlt), rest: summe(offen), hinweis, plan: ps.some((p) => /^Rate /.test(p.titel)) ? `${ps.length} Raten` : ps.length > 1 ? 'Einmalzahlung, in Teilen bezahlt' : 'Einmalzahlung' };
+  }).sort((a, b) => (b.ueber.length ? 1 : 0) - (a.ueber.length ? 1 : 0) || (a.naechste?.faellig_am || '9').localeCompare(b.naechste?.faellig_am || '9'));
+  const offenSumme = zeilen.reduce((s, z) => s + z.rest, 0), ueberSumme = zeilen.reduce((s, z) => s + z.ueber.reduce((t, p) => t + Number(p.betrag), 0), 0);
+  const nUeber = zeilen.filter((z) => z.ueber.length).length;
+  const tagText = (d) => { const n = diffTage(heute, d); return n === 0 ? 'heute' : n > 0 ? `in ${n} ${n === 1 ? 'Tag' : 'Tagen'}` : `seit ${-n} ${n === -1 ? 'Tag' : 'Tagen'}`; };
+  const rows = zeilen.map((z) => {
+    const n = z.naechste;
+    const status = !n ? '<span class="zahl-st ok">Alles bezahlt</span>' : z.ueber.length ? `<span class="zahl-st ueber">${z.ueber.length > 1 ? `${z.ueber.length} Raten überfällig` : 'Überfällig'}</span>` : '<span class="zahl-st offen">Offen</span>';
+    return `<tr class="${z.ueber.length ? 'ueber' : !n ? 'fertig' : ''}">
+      <td><b>${esc(z.name)}</b><div class="t-sub">${esc(z.nr)} · ${z.plan}</div></td>
+      <td>${n ? `<b>${esc(n.titel)}</b>: ${eur.format(n.betrag)}<div class="t-sub">fällig ${dmy(n.faellig_am)} · ${tagText(n.faellig_am)}</div>` : '<span class="t-sub">–</span>'}</td>
+      <td>${status}${z.hinweis ? `<div class="t-sub zahl-hinweis">${esc(z.hinweis)}</div>` : ''}</td>
+      <td class="num">${eur.format(z.bez)}<div class="t-sub">von ${eur.format(z.gesamt)}</div></td>
+      <td class="num">${z.rest ? eur.format(z.rest) : '–'}</td>
+    </tr>`;
+  }).join('');
+  return `<section class="panel" style="margin-top:12px" aria-labelledby="h-zahl">
+    <div class="panel-h"><h2 id="h-zahl">Raten und Zahlungen</h2><span class="sub">${nUeber ? `<b class="down">${nUeber} ${nUeber === 1 ? 'Person' : 'Personen'} überfällig · ${eur.format(ueberSumme)}</b> · ` : ''}noch offen ${eur.format(offenSumme)}</span><span class="spacer"></span><a class="btn ghost" href="#posten" data-op-retreat>In Offenen Posten bearbeiten</a></div>
+    <div class="tbl-wrap"><table class="t zahl-t"><thead><tr><th>Teilnehmer</th><th>Nächste Zahlung</th><th>Status</th><th class="num">Bezahlt</th><th class="num">Noch offen</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="tour-hinweis" style="padding:0 16px 12px">„Bezahlt“ heißt: Die Zahlung ist auf der Sparkasse eingegangen${bankStand ? ` (Bankabgleich zuletzt ${dmy(berlinDay(bankStand))}, ${berlinTime(bankStand)} Uhr)` : ''}. Neue Eingänge werden über Kontoflux automatisch der passenden Rate zugeordnet oder zum Bestätigen vorgeschlagen.</p>
+  </section>`;
+}
+const diffTage = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);

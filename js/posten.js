@@ -9,6 +9,7 @@ export const BEREICHE = [
   ['anderes', 'Anderes'],
   ['b2b', 'B2B Vorträge'],
   ['buecher', 'Buchbestellungen'],
+  ['retreat', 'Retreat Der nächste Schritt'],
 ];
 const NAME = Object.fromEntries(BEREICHE);
 /** Zahlungsziel in Tagen, wenn keine Frist eingetragen ist. */
@@ -53,6 +54,7 @@ export function initPosten(client) {
 }
 
 export async function loadPosten(quiet) {
+  const gewaehlt = localStorage.getItem('biyon.op'); if (gewaehlt && NAME[gewaehlt]) aktiv = gewaehlt;
   if (!quiet) $('#op-main').innerHTML = '<div class="empty">Lade …</div>';
   const [res, b, st] = await Promise.all([
     sb.from('offene_posten').select('*').order('gestellt_am', { ascending: false, nullsFirst: false }).order('position'),

@@ -774,3 +774,12 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .bl-fahrt em { font-style: normal; color: #a5670c; margin-left: 6px; }
 .tour-mehr { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line, #e8e1d4); }
 .tour-mehr span { margin-right: auto; color: var(--muted); font-size: 12px; }
+
+/* Retreat: Raten und Zahlungen */
+.zahl-t td { vertical-align: top; }
+.zahl-t tr.fertig td { color: var(--muted); }
+.zahl-st { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.zahl-st.ok { background: #e3f1e4; color: #2f6b3a; }
+.zahl-st.offen { background: #f4ecdc; color: #7a5a1c; }
+.zahl-st.ueber { background: #f8e1dc; color: #9b2f1f; }
+.zahl-hinweis { max-width: 320px; white-space: normal; }
