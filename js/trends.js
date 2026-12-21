@@ -1,4 +1,5 @@
 // Trends: Top-Beiträge zu Nischen-Hashtags (Instagram über die Meta-Schnittstelle, TikTok, X und Threads über Apify).
+import { darf } from './rechte.js';
 import { TAGE, berlinDay, weekday, dm, nf, esc, icon, $, $$, toast, format, FORMAT_CLASS, previewHtml } from './util.js';
 
 let sb;
@@ -114,7 +115,7 @@ function render() {
         <div class="post-s" style="grid-template-columns:1fr 1fr auto;align-items:end">
           <div><b>${p.likes == null ? '–' : nf.format(p.likes)}</b><span>Likes</span></div>
           <div><b>${p.views != null ? nf.format(p.views) : p.reposts != null ? nf.format(p.reposts) : p.kommentare == null ? '–' : nf.format(p.kommentare)}</b><span>${p.views != null ? 'Views' : p.reposts != null ? 'Reposts' : 'Kommentare'}</span></div>
-          <button class="btn" type="button" data-save="${esc(p.id)}" title="Zu Inspirationen hinzufügen">Merken</button>
+          ${darf('inspirationen') ? `<button class="btn" type="button" data-save="${esc(p.id)}" title="Zu Inspirationen hinzufügen">Merken</button>` : ''}
         </div>
         ${d ? `<div class="post-m">${TAGE[weekday(d)]}, ${dm(d)}</div>` : ''}
       </div></a>`;

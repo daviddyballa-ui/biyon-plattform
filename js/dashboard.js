@@ -1,7 +1,8 @@
 // Dashboard: Instagram-Kennzahlen für einen wählbaren Zeitraum, Woche, Redaktionsplan, Newsletter.
+import { darf, vorname } from './rechte.js';
 import { zeigeAbrechnungsErinnerung } from './erinnerung.js';
 import {
-  TAGE, berlinDay, berlinHour, berlinTime, today, addDays, weekday, monday, diffDays, dm, dmy, days, rangeLabel,
+  dayLong, TAGE, berlinDay, berlinHour, berlinTime, today, addDays, weekday, monday, diffDays, dm, dmy, days, rangeLabel,
   nf, nf1, nf2, signed, esc, icon, debounce, $, $$, format, FORMAT_FARBE, FORMAT_CLASS, previewHtml, toast, tip,
 } from './util.js';
 import { mailAusListe } from './mail.js';
@@ -66,7 +67,19 @@ async function zahlenBeleben(root) {
   });
 }
 
+/** Begrüßung nach Uhrzeit des Geräts. */
+function gruss(d = new Date()) {
+  const h = d.getHours();
+  return h < 5 ? 'Guten Abend' : h < 11 ? 'Guten Morgen' : h < 18 ? 'Guten Tag' : 'Guten Abend';
+}
+function begruessen() {
+  $('#gruss').textContent = `${gruss()}, ${vorname()}`;
+  const t = today();
+  $('#gruss-tag').textContent = `${TAGE[weekday(t)]}, ${dayLong(t)}`;
+}
+
 export async function loadDashboard() {
+  begruessen();
   zeigeAbrechnungsErinnerung(sb, $('#dash-erinnerung')).catch(() => {});
   if (S.preset !== 'custom') applyPreset();
   syncControls();
@@ -157,9 +170,8 @@ function render() {
   renderTop();
   renderBreakdowns(cur);
   renderTable(cur);
-  renderWeek();
-  renderUpNext();
-  renderNewsletter();
+  if (darf('wochenplan')) renderWeek();
+  if (darf('redaktionsplan')) { renderUpNext(); renderNewsletter(); }
 }
 
 /** Netto-Follower für feste Zeiträume, unabhängig vom gewählten Zeitraum oben. */

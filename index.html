@@ -10,11 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=35">
-  <link rel="stylesheet" href="css/notizen.css?v=35">
-  <link rel="stylesheet" href="css/planen.css?v=35">
-  <link rel="stylesheet" href="css/shell.css?v=35">
-  <link rel="stylesheet" href="css/heroui.css?v=35">
+  <link rel="stylesheet" href="css/app.css?v=36">
+  <link rel="stylesheet" href="css/notizen.css?v=36">
+  <link rel="stylesheet" href="css/planen.css?v=36">
+  <link rel="stylesheet" href="css/shell.css?v=36">
+  <link rel="stylesheet" href="css/heroui.css?v=36">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -48,6 +48,7 @@
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol>
     <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.8a3.5 3.5 0 010 6.4M18.5 14.6a6.5 6.5 0 013 5.4"/></symbol>
   </svg>
 
   <!-- Login -->
@@ -98,6 +99,8 @@
         <a href="#retreats" data-tab="retreats"><svg class="i"><use href="#i-sun"/></svg>Retreats</a>
         <a href="#shop" data-tab="shop"><svg class="i"><use href="#i-bag"/></svg>Shop</a>
         <a href="#posten" data-tab="posten"><svg class="i"><use href="#i-euro"/></svg>Offene Posten</a>
+        <p class="side-h">Verwalten</p>
+        <a href="#team" data-tab="team"><svg class="i"><use href="#i-team"/></svg>Team</a>
       </nav>
       <div class="side-fuss">
         <span class="sync" id="sync-status"></span>
@@ -107,6 +110,7 @@
 
     <!-- Dashboard -->
     <main class="page" id="view-dashboard" data-view="dashboard" hidden>
+      <div class="page-head gruss"><h1 id="gruss">Dashboard</h1><span class="sub" id="gruss-tag"></span></div>
       <div id="dash-erinnerung"></div>
       <div class="rangebar">
         <div class="seg" id="range-presets" role="group" aria-label="Zeitraum">
@@ -172,12 +176,12 @@
         <section class="panel" aria-labelledby="h-hr"><div class="panel-h"><h2 id="h-hr">Uhrzeit</h2><span class="sub">Ø Interaktionen pro Beitrag</span></div><div class="panel-b" id="by-hour"></div></section>
       </div>
 
-      <section data-sub="Diese Woche" class="panel" aria-labelledby="h-week" style="margin-bottom:12px">
+      <section data-sub="Diese Woche" data-braucht="wochenplan" class="panel" aria-labelledby="h-week" style="margin-bottom:12px">
         <div class="panel-h"><h2 id="h-week">Diese Woche</h2><span class="sub" id="week-sub"></span><span class="spacer"></span><a class="btn ghost" href="#wochenplan">Zum Wochenplan</a></div>
         <div class="panel-b" style="padding:12px 0 0"><div class="weekmini" id="week-mini"></div></div>
       </section>
 
-      <div data-sub="Diese Woche" class="grid2">
+      <div data-sub="Diese Woche" data-braucht="redaktionsplan" class="grid2">
         <section class="panel" aria-labelledby="h-next">
           <div class="panel-h"><h2 id="h-next">Als Nächstes im Redaktionsplan</h2><span class="spacer"></span><a class="btn ghost" href="#redaktionsplan">Zum Redaktionsplan</a></div>
           <div class="panel-b"><ul class="upnext" id="up-next"></ul></div>
@@ -287,11 +291,11 @@
         <div class="panel-h"><h2 id="h-tour-todo">Aufgaben für die Tour</h2></div>
         <div class="panel-b" id="tour-board"></div>
       </section>
-      <section class="panel" aria-labelledby="h-abr" data-sub="Abrechnungen" data-sub-pos="4.5">
+      <section class="panel" aria-labelledby="h-abr" data-braucht="tour_finanzen" data-sub="Abrechnungen" data-sub-pos="4.5">
         <div class="panel-h"><h2 id="h-abr">Finale Abrechnungen</h2><span class="sub" id="abr-sum" style="color:var(--muted);font-size:12px"></span></div>
         <div class="panel-b" id="tour-abr"></div>
       </section>
-      <section class="panel" aria-labelledby="h-merch" data-sub="Merchandise" data-sub-pos="4">
+      <section class="panel" aria-labelledby="h-merch" data-braucht="tour_finanzen" data-sub="Merchandise" data-sub-pos="4">
         <div class="panel-h"><h2 id="h-merch">Merchandise</h2><span class="sub" id="merch-sum" style="color:var(--muted);font-size:12px"></span></div>
         <div class="panel-b" id="tour-merch"></div>
       </section>
@@ -357,6 +361,16 @@
         <div class="seg" id="trend-platt" role="group" aria-label="Plattform"><button type="button" data-p="alle">Alle</button><button type="button" data-p="instagram">Instagram</button><button type="button" data-p="tiktok">TikTok</button><button type="button" data-p="x">X</button><button type="button" data-p="threads">Threads</button></div></div>
         <div class="panel-b"><div class="posts" id="trend-posts"></div></div></section>
     </main>
+
+    <!-- Team (nur Admins) -->
+    <main class="page" id="view-team" data-view="team" data-braucht="team" hidden>
+      <div class="page-head"><h1>Team</h1><span class="sub">Wer sich anmelden darf und welche Bereiche die Person sieht</span><span class="spacer"></span>
+        <button type="button" class="btn primary" id="team-neu" aria-expanded="false" aria-controls="team-form"><svg class="i"><use href="#i-plus"/></svg>Person hinzufügen</button></div>
+      <form class="panel team-form" id="team-form" novalidate hidden></form>
+      <div id="team-liste"></div>
+    </main>
+
+    <main class="page" id="kein-bereich" hidden><div class="empty">Für dich ist noch kein Bereich freigeschaltet. Bitte melde dich bei David.</div></main>
   </div>
 
   <div class="tip" id="tip" hidden></div>

@@ -1,5 +1,6 @@
 // Erinnerung: finale Abrechnung des Veranstalters überfällig (7 Wochen nach dem letzten Termin eines Blocks noch keine Abrechnung).
 // Wird auf dem Dashboard und im Wochenplan angezeigt.
+import { darf } from './rechte.js';
 import { today, addDays, diffDays, dmy, esc, icon } from './util.js';
 
 const BLOCK_PAUSE = 4, UEBERFAELLIG = 49, ERWARTET = 42;
@@ -16,7 +17,7 @@ export function ueberfaellig(termine, abrechnungen, heute = today()) {
 }
 
 export async function zeigeAbrechnungsErinnerung(sb, ziel) {
-  if (!ziel) return;
+  if (!ziel || !darf('tour') || !darf('tour_finanzen')) return;
   const [t, a] = await Promise.all([
     sb.from('tour_termine').select('stadt, datum, kapazitaet').lt('datum', today()),
     sb.from('tour_abrechnungen').select('bis'),

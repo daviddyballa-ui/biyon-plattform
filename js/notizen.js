@@ -1,7 +1,7 @@
 // Notizen: einfache gemeinsame Notizen (wie Apple Notizen). Links Liste mit Suche, rechts Titel und Text mit automatischem Speichern.
 import { $, esc, debounce, berlinDay, berlinTime, dm, dmy, today, addDays, toast } from './util.js';
 
-const NAMEN = { 'me@biyon.de': 'Biyon', 'david@biyon.de': 'David' };
+import { zugang } from './rechte.js';
 const KEY = 'biyon.notiz';
 const SAVE_MS = 600;
 const LINK = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
@@ -155,11 +155,7 @@ export function initNotizen(client) {
 }
 
 async function ichBin() {
-  try {
-    const r = sb.auth.getUser ? await sb.auth.getUser() : await sb.auth.getSession();
-    const email = (r?.data?.user || r?.data?.session?.user)?.email || '';
-    me = NAMEN[email] || email;
-  } catch { me = ''; }
+  me = zugang().name;
 }
 
 /* ---------- Laden ---------- */

@@ -1,4 +1,5 @@
 // Tour: Vorverkaufszahlen aus der Montags-Mail, Prognose der Auslastung je Termin, Maßnahmen und Aufgaben.
+import { darf } from './rechte.js';
 import { TAGE, today, addDays, weekday, diffDays, dmy, nf, esc, icon, $, toast } from './util.js';
 import { mountBoard } from './projekte.js';
 import { tafelBild, TAFEL } from './tafel.js';
@@ -125,8 +126,7 @@ export async function loadTour(quiet) {
   if (err) { $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(err.message)}</span></div>`; return; }
   termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data; werbung = w.filter((x) => x.tour !== 'Lebe, Liebe, Lache'); abrechnungen = ab.error ? [] : ab.data;
   render();
-  renderMerch();
-  renderAbrechnungen();
+  if (darf('tour_finanzen')) { renderMerch(); renderAbrechnungen(); }
   renderBlock();
   renderGaesteSeite();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }

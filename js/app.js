@@ -2,6 +2,8 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { $, $$, esc, berlinDay, berlinTime, dm, today, toast } from './util.js';
 import { subnav, subWaehlen } from './subnav.js';
+import { setzeZugang, zugang, darf } from './rechte.js';
+import { initTeam, loadTeam } from './team.js';
 import { initDashboard, loadDashboard } from './dashboard.js';
 import { initWochenplan, loadWochenplan } from './wochenplan.js';
 import { initRedaktion, loadRedaktion } from './redaktion.js';
@@ -21,7 +23,6 @@ import { initMail } from './mail.js';
 
 const SUPABASE_URL = 'https://mlbkyecjrsmefubnkbxt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LId99Qusyutj-BOS3-cHfg_LWpthen0'; // öffentlicher Schlüssel; Zugriff regeln RLS-Policies
-const NAMEN = { 'me@biyon.de': 'Biyon', 'david@biyon.de': 'David' };
 
 const isLocal = ['127.0.0.1', 'localhost'].includes(location.hostname);
 const demo = isLocal && new URLSearchParams(location.search).has('demo');
@@ -43,8 +44,9 @@ const VIEWS = {
   trends: { load: loadTrends },
   posten: { load: loadPosten },
   notizen: { load: loadNotizen },
+  team: { load: loadTeam },
 };
-const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', podcast: 'Podcast', shop: 'Shop', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen' };
+const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', podcast: 'Podcast', shop: 'Shop', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen', team: 'Team' };
 let entered = false;
 let lastEmail = localStorage.getItem('biyon.email') || '';
 
@@ -86,7 +88,8 @@ $('#code-form').addEventListener('submit', async (e) => {
   if (error) setMsg('Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen Link anfordern.', true);
 });
 
-$('#logout').addEventListener('click', async () => { await sb.auth.signOut(); showLogin('Du bist abgemeldet.'); });
+// Nach dem Abmelden neu laden, damit keine Daten der letzten Person im Speicher bleiben
+$('#logout').addEventListener('click', () => sb.auth.signOut());
 
 /* ---------- App ---------- */
 let entering = false;
@@ -97,16 +100,33 @@ async function enter(session) {
 }
 async function doEnter(session) {
   const email = session.user?.email || '';
-  const { data: ok, error } = await sb.rpc('is_plattform_team');
-  if (error || !ok) { await sb.auth.signOut(); showLogin(`${email} hat keinen Zugang zur Plattform.`, true); return; }
+  const { data, error } = await sb.rpc('mein_zugang');
+  if (error) { showLogin('Der Zugang konnte nicht geprüft werden. Bitte die Seite neu laden.', true); return; }
+  if (!data?.length) { await sb.auth.signOut(); showLogin(`${email} hat keinen Zugang zur Plattform.`, true); return; }
+  setzeZugang(data[0]);
   entered = true;
   if (/access_token|error_description/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#dashboard');
   $('#login').hidden = true; $('#app').hidden = false;
-  $('#who').textContent = NAMEN[email] || email;
+  $('#who').textContent = zugang().name;
   initShell();
-  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initMail(sb);
+  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initMail(sb); if (zugang().admin) initTeam(sb);
+  bereicheFiltern();
+  // erst nach dem Start entfernen, die Seiten hängen dort ihre Klicks an
+  $$('[data-braucht]').forEach((el) => { if (!darf(el.dataset.braucht)) el.remove(); });
   route();
   syncStatus();
+}
+
+// Menü und Seiten auf die freigegebenen Bereiche kürzen. Die Daten selbst sperrt die Datenbank.
+function bereicheFiltern() {
+  $$('.tabs a').forEach((a) => {
+    const erlaubt = (a.dataset.gruppe || a.dataset.tab).split(' ').filter(darf);
+    if (!erlaubt.length) { a.remove(); return; }
+    if (erlaubt[0] !== a.dataset.tab) a.lastChild.textContent = TITEL[erlaubt[0]];
+    a.dataset.tab = erlaubt[0]; a.hash = erlaubt[0];
+    if (erlaubt.length > 1) a.dataset.gruppe = erlaubt.join(' '); else delete a.dataset.gruppe;
+  });
+  $$('.tabs .side-h').forEach((h) => { if (!h.nextElementSibling?.matches('a')) h.remove(); });
 }
 
 // Hauptreiter mit mehreren Seiten (z. B. Social Media: Redaktionsplan und Trends) bekommen oben eine Umschaltleiste.
@@ -125,6 +145,10 @@ function route() {
   if (!entered) return;
   let [v, sub] = location.hash.replace('#', '').split('/');
   if (!VIEWS[v]) v = 'dashboard';
+  // Kein Zugriff auf diese Seite: zum ersten freigegebenen Bereich
+  if (!darf(v)) { v = $('.tabs a')?.dataset.tab; sub = ''; }
+  $('#kein-bereich').hidden = !!v;
+  if (!v) return;
   // Nur der Unterpunkt hat sich geändert: Seite nicht neu laden
   if (v === aktuelleSeite && loaded.has(v)) { if (sub) subWaehlen(v, sub); window.scrollTo(0, 0); return; }
   aktuelleSeite = v;
@@ -157,11 +181,11 @@ async function syncStatus() {
 const hashErr = new URLSearchParams(location.hash.slice(1));
 sb.auth.onAuthStateChange((ev, session) => {
   if (session && (ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION')) setTimeout(() => enter(session), 0);
-  if (ev === 'SIGNED_OUT' && entered) showLogin('Du bist abgemeldet.');
+  if (ev === 'SIGNED_OUT' && entered) { entered = false; sessionStorage.setItem('biyon.abgemeldet', '1'); location.replace(location.pathname + location.search); }
 });
 const { data: { session } } = await sb.auth.getSession();
 if (session) enter(session);
 else if (hashErr.get('error_code') === 'otp_expired' || hashErr.get('error')) {
   history.replaceState(null, '', location.pathname + location.search);
   showLogin('Der Login-Link ist abgelaufen oder wurde schon benutzt. Bitte einen neuen anfordern.', true);
-} else showLogin();
+} else { showLogin(sessionStorage.getItem('biyon.abgemeldet') ? 'Du bist abgemeldet.' : ''); sessionStorage.removeItem('biyon.abgemeldet'); }
