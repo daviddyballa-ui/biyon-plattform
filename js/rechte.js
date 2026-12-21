@@ -4,13 +4,13 @@
 // [Schlüssel, Name, Erklärung, sensibel]
 export const BEREICHE = [
   ['Planen', [
-    ['dashboard', 'Übersicht', 'Instagram-Zahlen und Werbekosten'],
+    ['dashboard', 'Übersicht', 'Startseite, dazu die Meta-Werbekosten'],
     ['wochenplan', 'Wochenplan', 'mit Biyons Kalender und WhatsApp Daily', true],
     ['projekte', 'Projekte', 'alle Projekte und Aufgaben'],
     ['notizen', 'Notizen', 'alle gemeinsamen Notizen'],
   ]],
   ['Inhalte', [
-    ['redaktionsplan', 'Social Media', 'Redaktionsplan, alle Kanäle, Beiträge und Storys planen'],
+    ['redaktionsplan', 'Social Media', 'Redaktionsplan, alle Kanäle mit Zahlen, Beiträge und Storys planen'],
     ['inspirationen', 'Inspirationen', 'gesammelte Beiträge'],
     ['trends', 'Trends', 'Hashtags und Ideen der Woche'],
     ['podcast', 'Podcast', 'Streams, Folgen und Themen'],

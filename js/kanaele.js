@@ -1,11 +1,13 @@
 // Social Media: eine Seite je Kanal (Instagram, TikTok, Facebook, YouTube, Threads) und eine für Storys.
 // Jede Seite zeigt, was geplant, als Entwurf gespeichert, fehlgeschlagen und gepostet ist, dazu den Knopf zum Planen.
-// Die Seite YouTube zeigt außerdem die Kanalzahlen (Google-Login über die Edge Function "youtube").
+// Jeder Kanal zeigt auch seine Zahlen: Instagram in js/instagram.js, YouTube hier (Google-Login über die Edge Function "youtube"),
+// Facebook, Threads und TikTok in js/kanalzahlen.js.
 import { addDays, today, berlinDay, berlinTime, dmy, dm, nf, esc, icon, toast, weekday, TAGE, previewHtml, $ } from './util.js';
 import { appIcon, holeKonten, kontoName, berlinISO, STATUS, FEHLER, WEG } from './planen.js';
 import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
 import { zugang } from './rechte.js';
 import { initThreads, ladeThreads } from './threads.js';
+import { MIT_ZAHLEN, initKanalZahlen, ladeZahlen, zahlenKlick } from './kanalzahlen.js';
 
 export const KANAELE = {
   instagram: { name: 'Instagram', knopf: 'Beitrag planen', url: 'https://www.instagram.com/biyon/' },
@@ -22,14 +24,16 @@ export function initKanaele(client) {
   sb = client;
   for (const [k, v] of Object.entries(KANAELE)) {
     const el = $(`#view-${k}`);
-    el.innerHTML = `<div class="page-head">${k === 'stories' ? '' : appIcon(k)}<h1>${v.name}</h1><span class="sub" id="kn-${k}"></span><span class="spacer"></span>
+    const kopf = `<div class="page-head">${k === 'stories' ? '' : appIcon(k)}<h1>${v.name}</h1><span class="sub" id="kn-${k}"></span><span class="spacer"></span>
       <a class="btn" href="${v.url}" target="_blank" rel="noopener">${icon('ext')}${v.ziel || v.name} öffnen</a>
-      ${v.knopf ? `<button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button>` : ''}</div>
-      <div id="kb-${k}"></div>`;
+      ${v.knopf ? `<button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button>` : ''}</div>`;
+    // Instagram bringt seine Auswertung und den Platz für das Geplante schon in index.html mit
+    if (k === 'instagram') el.insertAdjacentHTML('afterbegin', kopf);
+    else el.innerHTML = kopf + (MIT_ZAHLEN.has(k) ? `<div class="kz" id="kz-${k}"></div><div id="kb-${k}"></div><div id="kzb-${k}"></div>` : `<div id="kb-${k}"></div>`);
     el.addEventListener('click', onClick);
     if (k === 'stories') el.addEventListener('submit', terminSpeichern);
   }
-  initThreads(sb);
+  initThreads(sb); initKanalZahlen(sb);
   const neu = () => { const k = offen(); if (k) loadKanal(k, true); };
   window.addEventListener('geplant:geaendert', neu);
   sb.channel('kanaele').on('postgres_changes', { event: '*', schema: 'public', table: 'geplante_posts' }, neu).subscribe();
@@ -44,6 +48,7 @@ export function initKanaele(client) {
 const offen = () => Object.keys(KANAELE).find((k) => !$(`#view-${k}`).hidden);
 
 async function onClick(e) {
+  if (zahlenKlick(e, offen())) return;
   const z = e.target.closest('[data-yz]'); if (z) { Y.tage = Number(z.dataset.yz); zeichneYoutube(); return; }
   const s = e.target.closest('[data-ys]'); if (s) { Y.sort = s.dataset.ys; zeichneYoutube(); return; }
   const a = e.target.closest('[data-ya]'); if (a) { Y.art = a.dataset.ya; zeichneYoutube(); return; }
@@ -74,13 +79,14 @@ function ladeAnsicht(k) {
   const teil = (titel, inhalt) => `<section class="panel"><div class="panel-h"><h2>${titel}</h2></div>${inhalt}</section>`;
   const inhalt = k === 'youtube' ? `<div class="kpis vier">${'<div class="kpi kn-lade"><i class="sk kurz"></i><i class="sk gross"></i><i class="sk"></i></div>'.repeat(4)}</div>${teil('Aufrufe pro Tag', '<div class="panel-b"><div class="sk kn-lade-bild"></div></div>')}`
     : k === 'stories' ? teil('Geplant', karten(2)) + teil('Zuletzt gepostet', karten(5))
-    : teil('Geplant', zeilen(3)) + (k === 'instagram' ? teil('Zuletzt gepostet', karten(5)) : '');
+    : teil('Geplant', zeilen(3));
   return `<div aria-busy="true"><span class="sr">Wird geladen</span><div aria-hidden="true">${inhalt}</div></div>`;
 }
 
 export async function loadKanal(k, quiet) {
   const box = $(`#kb-${k}`);
   if (!quiet && !(k === 'threads' && $('#th-woche'))) box.innerHTML = ladeAnsicht(k);
+  if (MIT_ZAHLEN.has(k)) ladeZahlen(k, quiet);
   if (k === 'youtube') {
     await ladeYoutube();
     box.innerHTML = '<div id="yt-zahlen"></div>'; zeichneYoutube();
@@ -89,8 +95,7 @@ export async function loadKanal(k, quiet) {
   const [posts, extra, fremd] = await Promise.all([
     sb.from('geplante_posts').select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,vorschau_url,storrito_id,plattformen:daten->connections')
       .or(`geplant_fuer.gte.${addDays(today(), -60)},geplant_fuer.is.null`).order('geplant_fuer', { ascending: true }).limit(500),
-    k === 'instagram' ? sb.from('ig_posts').select('*').order('zeit', { ascending: false }).limit(10)
-      : k === 'stories' ? sb.from('ig_stories').select('*').order('zeit', { ascending: false }).limit(10) : null,
+    k === 'stories' ? sb.from('ig_stories').select('*').order('zeit', { ascending: false }).limit(10) : null,
     k === 'stories' ? sb.from('storrito_stories').select('*').eq('status', 'scheduled').limit(40) : null,
   ]);
   if (posts.error) { box.innerHTML = `<div class="note">${icon('info')}<span>Konnte nicht geladen werden: ${esc(posts.error.message)}</span></div>`; return; }
@@ -164,11 +169,12 @@ function liste(rows, k) {
 }
 
 function zuletzt(k, extern, fertig) {
-  if (k === 'instagram' || k === 'stories') {
+  if (k === 'instagram') return ''; // steht mit Zahlen unter „Beiträge“
+  if (k === 'stories') {
     if (!extern?.length) return fertig.length ? gruppe('Zuletzt gepostet', fertig, k) : '';
-    return `<section class="panel"><div class="panel-h"><h2>Zuletzt gepostet</h2><span class="spacer"></span>${k === 'instagram' ? '<a class="btn ghost" href="#dashboard">Zahlen in der Übersicht</a>' : ''}</div>
+    return `<section class="panel"><div class="panel-h"><h2>Zuletzt gepostet</h2></div>
       <div class="panel-b"><div class="posts kn-posts">${extern.map((p) => `<a class="post" href="${esc(p.permalink || '#')}" target="_blank" rel="noopener"><div class="post-img">${previewHtml(p)}</div>
-        <div class="post-b"><div class="post-t">${esc((p.caption || '').split('\n')[0] || (k === 'stories' ? 'Story' : 'Ohne Text'))}</div><div class="t-sub">${dmy(berlinDay(p.zeit))}, ${berlinTime(p.zeit)}</div></div></a>`).join('')}</div></div></section>`;
+        <div class="post-b"><div class="post-t">${esc((p.caption || '').split('\n')[0] || 'Story')}</div><div class="t-sub">${dmy(berlinDay(p.zeit))}, ${berlinTime(p.zeit)}</div></div></a>`).join('')}</div></div></section>`;
   }
   return fertig.length ? gruppe('Zuletzt gepostet', fertig.slice(0, 20), k) : '';
 }

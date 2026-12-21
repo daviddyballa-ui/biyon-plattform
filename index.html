@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=46">
-  <link rel="stylesheet" href="css/notizen.css?v=46">
-  <link rel="stylesheet" href="css/planen.css?v=46">
-  <link rel="stylesheet" href="css/shell.css?v=46">
-  <link rel="stylesheet" href="css/heroui.css?v=46">
-  <link rel="stylesheet" href="css/kanaele.css?v=46">
-  <link rel="stylesheet" href="css/redaktion.css?v=46">
+  <link rel="stylesheet" href="css/app.css?v=47">
+  <link rel="stylesheet" href="css/notizen.css?v=47">
+  <link rel="stylesheet" href="css/planen.css?v=47">
+  <link rel="stylesheet" href="css/shell.css?v=47">
+  <link rel="stylesheet" href="css/heroui.css?v=47">
+  <link rel="stylesheet" href="css/kanaele.css?v=47">
+  <link rel="stylesheet" href="css/redaktion.css?v=47">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -132,6 +132,86 @@
     <main class="page" id="view-dashboard" data-view="dashboard" hidden>
       <div class="page-head gruss"><h1 id="gruss">Übersicht</h1><span class="sub" id="gruss-tag"></span></div>
       <div id="dash-erinnerung"></div>
+      <div id="dash-achtung"></div>
+      <div class="kpis d-geschaeft" id="dash-geschaeft"></div>
+      <section class="panel d-panel" aria-labelledby="h-kanaele">
+        <div class="panel-h"><h2 id="h-kanaele">Social Media</h2><span class="sub">Zuwachs und Beiträge der letzten 7 Tage</span></div>
+        <div class="d-kanaele" id="dash-kanaele"></div>
+      </section>
+      <div class="grid2 d-zwei">
+        <section class="panel" data-braucht="wochenplan" aria-labelledby="h-heute">
+          <div class="panel-h"><h2 id="h-heute">Heute</h2><span class="spacer"></span><a class="btn ghost" href="#wochenplan">Zum Wochenplan</a></div>
+          <div class="panel-b" id="dash-heute"></div>
+        </section>
+        <section class="panel" data-braucht="redaktionsplan" aria-labelledby="h-online">
+          <div class="panel-h"><h2 id="h-online">Geht als Nächstes online</h2><span class="spacer"></span><a class="btn ghost" href="#redaktionsplan">Zum Redaktionsplan</a></div>
+          <div class="panel-b" id="dash-online"></div>
+        </section>
+      </div>
+      <section data-braucht="wochenplan" class="panel" aria-labelledby="h-week" style="margin-bottom:12px">
+        <div class="panel-h"><h2 id="h-week">Diese Woche</h2><span class="sub" id="week-sub"></span><span class="spacer"></span><a class="btn ghost" href="#wochenplan">Zum Wochenplan</a></div>
+        <div class="panel-b" style="padding:12px 0 0"><div class="weekmini" id="week-mini"></div></div>
+      </section>
+
+      <div data-braucht="redaktionsplan" class="grid2 d-zwei">
+        <section class="panel" aria-labelledby="h-next">
+          <div class="panel-h"><h2 id="h-next">Themen im Redaktionsplan</h2><span class="sub">nächste drei Wochen</span></div>
+          <div class="panel-b"><ul class="upnext" id="up-next"></ul></div>
+        </section>
+        <section class="panel" aria-labelledby="h-nl">
+          <div class="panel-h"><h2 id="h-nl">Letzte Newsletter</h2></div>
+          <div class="panel-b"><ul class="upnext" id="nl-list"></ul></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Wochenplan -->
+    <main class="page" id="view-wochenplan" data-view="wochenplan" hidden>
+      <div class="page-head">
+        <h1 id="wp-title">Wochenplan</h1>
+        <button class="btn icon" id="wp-prev" aria-label="Vorige Woche"><svg class="i"><use href="#i-left"/></svg></button>
+        <button class="btn" id="wp-today">Diese Woche</button>
+        <button class="btn icon" id="wp-next" aria-label="Nächste Woche"><svg class="i"><use href="#i-right"/></svg></button>
+        <span class="saved" id="wp-saved" role="status"></span>
+        <span class="spacer"></span>
+        <div class="legend" id="wp-legend"></div>
+        <button class="btn" id="wp-legend-edit" aria-expanded="false"><svg class="i"><use href="#i-palette"/></svg>Legende bearbeiten</button>
+      </div>
+      <section class="panel legend-edit" id="wp-legend-panel" hidden aria-label="Legende bearbeiten">
+        <div class="panel-b" id="wp-legend-rows"></div>
+      </section>
+      <div id="wp-erinnerung"></div>
+      <div class="week" id="wp-week" data-sub="Woche"></div>
+      <section class="panel wa-daily" id="wp-daily" aria-label="WhatsApp Daily" data-sub="WhatsApp Daily"></section>
+    </main>
+
+    <!-- Redaktionsplan -->
+    <main class="page" id="view-redaktionsplan" data-view="redaktionsplan" hidden>
+      <div class="page-head">
+        <h1>Redaktionsplan</h1>
+        <div class="range-dates">
+          <label class="sr" for="rp-from">Von</label>
+          <input class="input num" type="date" id="rp-from">
+          <span aria-hidden="true">bis</span>
+          <label class="sr" for="rp-to">Bis</label>
+          <input class="input num" type="date" id="rp-to">
+        </div>
+        <div class="seg" id="rp-presets" role="group" aria-label="Zeitraum">
+          <button type="button" data-rp="weeks">Nächste 5 Wochen</button>
+          <button type="button" data-rp="month">Dieser Monat</button>
+          <button type="button" data-rp="next">Nächster Monat</button>
+        </div>
+        <span class="spacer"></span>
+        <span class="saved" id="rp-saved" role="status"></span>
+        <button type="button" class="btn primary" id="rp-planen" aria-haspopup="dialog" aria-expanded="false"><svg class="i"><use href="#i-plus"/></svg>Planen</button>
+      </div>
+      <div class="rp-leiste"><div class="legend" id="rp-legend"></div><button type="button" class="btn ghost" id="rp-legend-edit" aria-expanded="false" aria-controls="rp-legend-panel"><svg class="i"><use href="#i-palette"/></svg>Legende bearbeiten</button><span class="spacer"></span><span class="sub">Einträge zum Verschieben auf einen anderen Tag ziehen. Newsletter und Termine kommen automatisch.</span></div>
+      <section class="panel legend-edit" id="rp-legend-panel" hidden aria-label="Legende bearbeiten"><div class="panel-b" id="rp-legend-rows"></div></section>
+      <div class="rp" id="rp-table"></div>
+    </main>
+
+    <!-- Social Media: eine Seite je Kanal, Inhalt aus js/kanaele.js -->
+    <main class="page kanal" id="view-instagram" data-view="instagram" hidden>
       <div class="rangebar">
         <div class="seg" id="range-presets" role="group" aria-label="Zeitraum">
           <button type="button" data-days="7">7 Tage</button>
@@ -196,80 +276,18 @@
         <section class="panel" aria-labelledby="h-hr"><div class="panel-h"><h2 id="h-hr">Uhrzeit</h2><span class="sub">Ø Interaktionen pro Beitrag</span></div><div class="panel-b" id="by-hour"></div></section>
       </div>
 
-      <section data-sub="Diese Woche" data-braucht="wochenplan" class="panel" aria-labelledby="h-week" style="margin-bottom:12px">
-        <div class="panel-h"><h2 id="h-week">Diese Woche</h2><span class="sub" id="week-sub"></span><span class="spacer"></span><a class="btn ghost" href="#wochenplan">Zum Wochenplan</a></div>
-        <div class="panel-b" style="padding:12px 0 0"><div class="weekmini" id="week-mini"></div></div>
-      </section>
-
-      <div data-sub="Diese Woche" data-braucht="redaktionsplan" class="grid2">
-        <section class="panel" aria-labelledby="h-next">
-          <div class="panel-h"><h2 id="h-next">Als Nächstes im Redaktionsplan</h2><span class="spacer"></span><a class="btn ghost" href="#redaktionsplan">Zum Redaktionsplan</a></div>
-          <div class="panel-b"><ul class="upnext" id="up-next"></ul></div>
-        </section>
-        <section class="panel" aria-labelledby="h-nl">
-          <div class="panel-h"><h2 id="h-nl">Newsletter</h2><span class="sub">aus ActiveCampaign</span></div>
-          <div class="panel-b"><ul class="upnext" id="nl-list"></ul></div>
-        </section>
-      </div>
-
       <section data-sub="Beiträge" class="panel" aria-labelledby="h-all" style="margin-bottom:12px">
         <div class="panel-h"><h2 id="h-all">Alle Beiträge im Zeitraum</h2><span class="sub" id="all-sub"></span></div>
         <div class="panel-b tbl-wrap" id="all-posts"></div>
       </section>
 
-      <section data-sub="Werbung" class="panel" aria-labelledby="h-ads" id="ads-panel">
+      <div data-sub="Geplant" id="kb-instagram"></div>
+
+      <section data-sub="Werbung" data-braucht="dashboard" class="panel" aria-labelledby="h-ads" id="ads-panel">
         <div class="panel-h"><h2 id="h-ads">Meta-Werbung</h2><span class="sub" id="ads-sub">letzte 30 Tage</span></div>
         <div class="panel-b" id="ads"></div>
       </section>
     </main>
-
-    <!-- Wochenplan -->
-    <main class="page" id="view-wochenplan" data-view="wochenplan" hidden>
-      <div class="page-head">
-        <h1 id="wp-title">Wochenplan</h1>
-        <button class="btn icon" id="wp-prev" aria-label="Vorige Woche"><svg class="i"><use href="#i-left"/></svg></button>
-        <button class="btn" id="wp-today">Diese Woche</button>
-        <button class="btn icon" id="wp-next" aria-label="Nächste Woche"><svg class="i"><use href="#i-right"/></svg></button>
-        <span class="saved" id="wp-saved" role="status"></span>
-        <span class="spacer"></span>
-        <div class="legend" id="wp-legend"></div>
-        <button class="btn" id="wp-legend-edit" aria-expanded="false"><svg class="i"><use href="#i-palette"/></svg>Legende bearbeiten</button>
-      </div>
-      <section class="panel legend-edit" id="wp-legend-panel" hidden aria-label="Legende bearbeiten">
-        <div class="panel-b" id="wp-legend-rows"></div>
-      </section>
-      <div id="wp-erinnerung"></div>
-      <div class="week" id="wp-week" data-sub="Woche"></div>
-      <section class="panel wa-daily" id="wp-daily" aria-label="WhatsApp Daily" data-sub="WhatsApp Daily"></section>
-    </main>
-
-    <!-- Redaktionsplan -->
-    <main class="page" id="view-redaktionsplan" data-view="redaktionsplan" hidden>
-      <div class="page-head">
-        <h1>Redaktionsplan</h1>
-        <div class="range-dates">
-          <label class="sr" for="rp-from">Von</label>
-          <input class="input num" type="date" id="rp-from">
-          <span aria-hidden="true">bis</span>
-          <label class="sr" for="rp-to">Bis</label>
-          <input class="input num" type="date" id="rp-to">
-        </div>
-        <div class="seg" id="rp-presets" role="group" aria-label="Zeitraum">
-          <button type="button" data-rp="weeks">Nächste 5 Wochen</button>
-          <button type="button" data-rp="month">Dieser Monat</button>
-          <button type="button" data-rp="next">Nächster Monat</button>
-        </div>
-        <span class="spacer"></span>
-        <span class="saved" id="rp-saved" role="status"></span>
-        <button type="button" class="btn primary" id="rp-planen" aria-haspopup="dialog" aria-expanded="false"><svg class="i"><use href="#i-plus"/></svg>Planen</button>
-      </div>
-      <div class="rp-leiste"><div class="legend" id="rp-legend"></div><button type="button" class="btn ghost" id="rp-legend-edit" aria-expanded="false" aria-controls="rp-legend-panel"><svg class="i"><use href="#i-palette"/></svg>Legende bearbeiten</button><span class="spacer"></span><span class="sub">Einträge zum Verschieben auf einen anderen Tag ziehen. Newsletter und Termine kommen automatisch.</span></div>
-      <section class="panel legend-edit" id="rp-legend-panel" hidden aria-label="Legende bearbeiten"><div class="panel-b" id="rp-legend-rows"></div></section>
-      <div class="rp" id="rp-table"></div>
-    </main>
-
-    <!-- Social Media: eine Seite je Kanal, Inhalt aus js/kanaele.js -->
-    <main class="page kanal" id="view-instagram" data-view="instagram" hidden></main>
     <main class="page kanal" id="view-tiktok" data-view="tiktok" hidden></main>
     <main class="page kanal" id="view-facebook" data-view="facebook" hidden></main>
     <main class="page kanal" id="view-youtube" data-view="youtube" hidden></main>
@@ -386,7 +404,7 @@
       <section class="panel woche-ideen" id="trend-woche" style="margin-bottom:12px" hidden><div class="panel-h"><h2>Ideen der Woche</h2><span class="sub" id="trend-woche-sub"></span><span class="spacer"></span><button type="button" class="btn ghost" id="trend-woche-neu">Neu erstellen</button></div>
         <div class="panel-b" id="trend-woche-body"></div></section>
       <div class="grid2" id="trend-signale" hidden></div>
-      <section class="panel"><div class="panel-h"><h2>Erfolgreiche Beiträge in eurer Nische</h2><span class="spacer"></span>
+      <section class="panel"><div class="panel-h"><h2>Erfolgreiche Beiträge in eurer Nische</h2><span class="sub" id="trend-hinweis"></span><span class="spacer"></span>
         <div class="seg" id="trend-platt" role="group" aria-label="Plattform"><button type="button" data-p="alle">Alle</button><button type="button" data-p="instagram">Instagram</button><button type="button" data-p="tiktok">TikTok</button><button type="button" data-p="x">X</button><button type="button" data-p="threads">Threads</button></div></div>
         <div class="panel-b"><div class="posts" id="trend-posts"></div></div></section>
     </main>

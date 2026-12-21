@@ -1082,3 +1082,56 @@ a.btn, a.btn:hover { text-decoration: none; }
   .bl-flug .fl-box { grid-column: 1; }
   .kpis.fuenf > .kpi:last-child { grid-column: 1 / -1; }
 }
+
+/* ---------- Startseite ---------- */
+.d-geschaeft { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.d-kachel { color: inherit; text-decoration: none; transition: transform 160ms var(--ease-out), box-shadow 160ms ease; }
+.d-kachel .kpi-l svg { width: 15px; height: 15px; color: var(--faint); }
+.d-kachel .kpi-v { font-size: 27px; }
+.d-kachel .kpi-d { min-height: 0; }
+.d-x { font-size: 13px; line-height: 1.45; color: var(--ink-2); margin-top: 8px; }
+.d-kachel svg.spark { padding-top: 10px; height: 50px; }
+.d-kachel .up, .d-kanal .up { color: #1f6b3a; } .d-kachel .down, .d-kanal .down { color: #b3261e; }
+.d-panel { margin-bottom: 12px; }
+.d-kanaele { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px; padding: 10px 12px 14px; }
+.d-kanal { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 12px; border-radius: 16px; color: inherit; text-decoration: none; transition: background-color 120ms ease; }
+.d-kanal > :not(.gp-app):not(.d-k-name) { grid-column: 1 / -1; }
+.d-k-name { font-weight: 600; font-size: 13.5px; }
+.d-k-stand { margin-top: 10px; font-variant-numeric: tabular-nums; }
+.d-k-stand b { font-size: 21px; font-weight: 600; letter-spacing: -.02em; } .d-k-stand small { color: var(--muted); font-size: 12.5px; }
+.d-k-plus, .d-k-x { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.5; }
+.d-kanaele .kpi { box-shadow: none; background: none; min-height: 0; }
+.d-kachel:focus-visible, .d-kanal:focus-visible, .d-achtung:focus-visible, .d-online :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.d-kachel:active { transform: scale(.985); }
+@media (hover: hover) and (pointer: fine) { .d-kachel:hover { transform: translateY(-2px); } .d-kanal:hover, .d-online :is(a, button):hover { background: var(--fill); } }
+@media (prefers-reduced-motion: reduce) { .d-kachel, .d-kachel:hover { transform: none; transition: none; } }
+.d-zwei { grid-template-columns: 1fr 1fr; align-items: stretch; }
+.d-zwei > .panel:only-child { grid-column: 1 / -1; }
+.d-liste { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.d-liste li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; line-height: 1.4; }
+.d-liste + .d-auf { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.d-liste .sw { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.d-liste .done { color: var(--faint); text-decoration: line-through; }
+.d-zeit { flex: none; min-width: 48px; font-weight: 600; }
+.d-zwischen { margin: 12px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.d-mehr a { color: var(--wine); font-weight: 500; font-size: 13px; text-decoration: none; }
+.d-online { list-style: none; margin: 0 -8px; padding: 0; }
+.d-online :is(a, button) { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border: 0; border-radius: 14px; background: none; font: inherit; color: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background-color 120ms ease; }
+.d-online .d-mehr a { color: var(--wine); }
+.d-bild { flex: none; width: 48px; height: 60px; border-radius: 10px; overflow: hidden; background: var(--bg-2); display: grid; place-items: center; color: var(--muted); }
+.d-bild img { width: 100%; height: 100%; object-fit: cover; }
+.d-o-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13.5px; }
+.d-o-text b { font-variant-numeric: tabular-nums; }
+.d-o-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.d-o-pf { flex: none; display: flex; align-items: center; gap: 6px; }
+.d-o-pf .gp-app { scale: .8; margin: 0 -3px; }
+.d-online + *, .d-zwei .empty .btn { margin-top: 10px; }
+.d-lade { display: grid; gap: 10px; padding: 6px 0; }
+.d-achtung { display: flex; align-items: center; gap: 12px; padding: 11px 16px; margin-bottom: 10px; border-radius: 16px; background: #fdf1df; color: #6b4310; font-size: 13.5px; text-decoration: none; }
+.d-achtung span { flex: 1; } .d-achtung b { display: block; } .d-achtung svg { width: 17px; height: 17px; flex: none; }
+@media (max-width: 900px) { .d-zwei { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { #view-dashboard .panel-h { flex-wrap: wrap; row-gap: 4px; } #view-dashboard .panel-h :is(h2, .btn) { white-space: nowrap; } .d-geschaeft { grid-template-columns: repeat(2, minmax(0, 1fr)); } .d-kachel { padding: 14px; } .d-kachel .kpi-v { font-size: 22px; } .d-kanaele { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px; } .d-k-stand b { font-size: 18px; } .d-k-stand small { display: block; } .d-o-pf .t-sub { display: none; } }
+/* ---------- Trends: Vorbilder auf Instagram ---------- */
+.tr-faktor { position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 99px; background: var(--wine); color: #fff; font-size: 12px; font-weight: 600; }
+.tr-s { grid-template-columns: 1fr 1fr; } .tr-s .btn { grid-column: 1 / -1; justify-content: center; margin-top: 8px; }
+.tag-fehler .tagchip { color: var(--down); }

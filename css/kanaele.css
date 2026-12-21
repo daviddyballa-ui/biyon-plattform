@@ -149,3 +149,9 @@
 @media (max-width: 480px) { .st-felder { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .side-pfeil { transition: none; } }
 .kn-posts:has(.kn-termin) { align-items: start; }
+.kanal .grid2 > .panel + .panel, .kanal .grid3 > .panel + .panel { margin-top: 0; }
+/* Zahlen auf den Kanalseiten */
+.kz .kpis { margin-bottom: 12px; }
+.kz .kpi { min-height: 0; }
+[id^="kzb-"] { margin-top: 12px; }
+#view-instagram:has(.subnav a[aria-current]:is([href$="/geplant"], [href$="/werbung"])) > .rangebar { display: none; }
