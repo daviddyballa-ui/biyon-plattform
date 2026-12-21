@@ -1,6 +1,6 @@
 // Nachrichten aus der WhatsApp-Gruppe „+++DAILY+++“ im Wochenplan: lesen und abhaken.
 // Kommen über den WhatsApp-Abgleich auf dem Mac (Tabelle wa_daily).
-import { esc, $, toast } from './util.js';
+import { esc, icon, $, toast } from './util.js';
 
 let sb, nachrichten = [], stand = null, ansicht = 'offen', ich = null;
 const zeit = (iso) => new Date(iso).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -44,6 +44,7 @@ function render() {
   const liste = ansicht === 'offen' ? offen : ansicht === 'erledigt' ? nachrichten.filter((n) => n.erledigt) : nachrichten;
   box.innerHTML = `<div class="panel-h"><h2>WhatsApp „+++DAILY+++“</h2><span class="sub">${offen.length ? `${offen.length} offen` : 'alles erledigt'}${stand ? ` · Stand ${zeit(stand.letzter_lauf)}` : ''}</span><span class="spacer"></span>
       <div class="seg" role="group" aria-label="Anzeige">${[['offen', 'Offen'], ['erledigt', 'Erledigt'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" data-dv="${k}" aria-pressed="${ansicht === k}">${l}</button>`).join('')}</div></div>
+    ${/^WhatsApp getrennt/.test(stand?.info || '') ? `<div class="panel-b"><div class="note">${icon('info')}<span>${esc(stand.info)}.</span></div></div>` : ''}
     ${liste.length ? `<ul class="daily-liste">${liste.map((n) => `<li class="${n.erledigt ? 'fertig' : ''}">
         <label><input type="checkbox" data-wa="${esc(n.wa_id)}" ${n.erledigt ? 'checked' : ''} aria-label="Erledigt"></label>
         <div><div class="daily-kopf"><b>${esc(n.autor || '')}</b><span>${zeit(n.gesendet_am)}</span></div><div class="daily-text">${esc(n.text)}</div></div></li>`).join('')}</ul>`

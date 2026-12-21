@@ -808,6 +808,7 @@ function macStatus() {
   if (alt > 3) return { ok: false, text: `Mac nicht erreichbar (zuletzt ${zeitKurz(m.letzter_lauf)}). Der Abgleich startet, sobald er wieder an ist.` };
   if (/fehlt|Fehler/.test(m.info || '')) return { ok: false, text: m.info };
   const g = waStand.gaesteliste;
+  if (/^WhatsApp getrennt/.test(g?.info || '')) return { ok: false, text: `${g.info}.` };
   return { ok: true, text: g ? `Zuletzt aus WhatsApp geholt: ${zeitKurz(g.letzter_lauf)}` : 'Mac verbunden.' };
 }
 function gaesteInhalt(t) {

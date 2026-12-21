@@ -26,6 +26,7 @@ import { initStories } from './stories.js';
 import { initKanaele, loadKanal, KANAELE } from './kanaele.js';
 import { initShell } from './shell.js';
 import { initMail } from './mail.js';
+import { initSprache } from './sprache.js';
 
 const SUPABASE_URL = 'https://mlbkyecjrsmefubnkbxt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LId99Qusyutj-BOS3-cHfg_LWpthen0'; // öffentlicher Schlüssel; Zugriff regeln RLS-Policies
@@ -122,6 +123,7 @@ async function doEnter(session) {
   $('#who').textContent = zugang().name;
   initShell();
   initDashboard(sb); initInstagram(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initStories(sb); initKanaele(sb); initMail(sb); if (zugang().admin) { initTeam(sb); initKosten(sb); }
+  initSprache(sb, { laden: () => VIEWS[aktuelleSeite]?.load(true), aktuell: () => aktuelleSeite });
   bereicheFiltern();
   // erst nach dem Start entfernen, die Seiten hängen dort ihre Klicks an
   $$('[data-braucht]').forEach((el) => { if (!darf(el.dataset.braucht)) el.remove(); });

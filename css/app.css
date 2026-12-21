@@ -1190,3 +1190,26 @@ a.btn, a.btn:hover { text-decoration: none; }
 .v-info b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .v-info span { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 480px) { .v-reihe { grid-template-columns: 1fr 1fr; } }
+
+/* Shop: Bestellungen und Umsatz beider Shops auf einen Blick */
+.s-kurz { margin-bottom: 16px; padding-bottom: 6px; }
+.s-kurz table.t { width: 100%; }
+.s-kurz table.t thead th { padding-top: 6px; background: none; }
+.s-kurz table.t :is(th, td).num { text-align: right; }
+.s-kurz table.t :is(th, td):first-child { padding-left: 20px; }
+.s-kurz table.t :is(th, td):last-child { padding-right: 20px; }
+.s-kurz table.t tbody th { padding-top: 10px; padding-bottom: 10px; background: none; text-align: left; text-transform: none; letter-spacing: 0; font-size: 14.5px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+.s-kurz table.t tbody tr:last-child > * { border-bottom: 0; }
+.s-kurz td b { display: block; font-size: 16px; font-weight: 600; }
+.s-kurz td small { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.s-kurz .kurz { display: none; }
+@media (max-width: 560px) {
+  .s-kurz table.t :is(th, td) { padding-left: 5px; padding-right: 5px; }
+  .s-kurz table.t :is(th, td):first-child { padding-left: 16px; }
+  .s-kurz table.t :is(th, td):last-child { padding-right: 16px; }
+  .s-kurz table.t thead th { letter-spacing: .02em; }
+  .s-kurz table.t tbody th { white-space: normal; font-size: 13.5px; line-height: 1.3; }
+  .s-kurz td b { font-size: 15px; }
+  .s-kurz .lang { display: none; }
+  .s-kurz .kurz { display: inline; }
+}

@@ -90,6 +90,9 @@ const softReload = debounce(() => {
   loadWochenplan(true);
 }, 400);
 
+/** Montag der Woche, die gerade gezeigt wird (für Einsprechen). */
+export const angezeigteWoche = () => week;
+
 export async function loadWochenplan(quiet) {
   zeigeAbrechnungsErinnerung(sb, $('#wp-erinnerung')).catch(() => {});
   loadDaily().catch(() => {});

@@ -34,22 +34,40 @@ export async function loadShop() {
   const [von, bis] = bereich();
   const tage = diffDays(von, bis) + 1;
   const vorVon = addDays(von, -tage);
+  const heute = today(), kurzVon = [heute.slice(0, 8) + '01', addDays(heute, -29)].sort()[0];
   try {
-    const [t, p, s, w] = await Promise.all([
+    const [t, p, s, w, z] = await Promise.all([
       sb.from('shop_tage').select('shop,datum,bestellungen,brutto,rabatte,retouren,netto,gesamt').gte('datum', vorVon).lte('datum', bis).order('datum').limit(2000),
       sb.from('shop_produkt_tage').select('shop,datum,produkt,stueck,netto').gte('datum', von).lte('datum', bis).limit(20000),
       sb.from('plattform_sync').select('quelle,letzter_lauf,info').like('quelle', 'shop%'),
       sb.rpc('shop_werbung', { p_von: von, p_bis: bis }),
+      sb.from('shop_tage').select('shop,datum,bestellungen,gesamt').gte('datum', kurzVon).lte('datum', heute).order('datum').limit(500),
     ]);
     if (n !== laedt) return;
-    if (t.error) throw t.error;
+    if (t.error || z.error) throw t.error || z.error;
     const sync = Object.fromEntries((s.data || []).map((x) => [x.quelle.replace('shopify-', ''), x]));
     diagramme.clear();
-    $('#shop-body').innerHTML = `
+    $('#shop-body').innerHTML = `${kurzHtml(z.data || [], heute, sync)}
       <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${PRESETS.map(([k, l]) => `<button type="button" data-sp="${k}" aria-pressed="${S.preset === k}">${l}</button>`).join('')}</div></div>
       ${SHOPS.map(([k, name, domain]) => shopHtml(k, name, domain, (t.data || []).filter((r) => r.shop === k), (p.data || []).filter((r) => r.shop === k), sync[k], von, bis, tage, { zeilen: (w.data || []).filter((r) => r.shop === k), fehler: w.error?.message, sync: sync['shop-werbung'], alt: sync['shop-werbung-alt'] })).join('')}`;
     for (const [k, o] of diagramme) saeulenDiagramm($(`#shop-chart-${k}`), o);
   } catch (e) { $('#shop-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(e.message)}</span></div>`; }
+}
+
+/* ---------- Auf einen Blick: Bestellungen und Umsatz beider Shops, unabhängig vom gewählten Zeitraum ---------- */
+function kurzHtml(zeilen, heute, sync) {
+  if (!zeilen.length) return '';
+  const da = SHOPS.filter(([k]) => zeilen.some((r) => r.shop === k));
+  const zeitraum = [['Heute', heute, heute], ['Gestern', addDays(heute, -1), addDays(heute, -1)], ['Letzte 7 Tage', addDays(heute, -6), heute], ['Letzte 30 Tage', addDays(heute, -29), heute], ['Dieser Monat', heute.slice(0, 8) + '01', heute]];
+  const zelle = (von, bis, shop) => {
+    const l = zeilen.filter((r) => r.datum >= von && r.datum <= bis && (!shop || r.shop === shop));
+    const n = l.reduce((a, r) => a + r.bestellungen, 0);
+    return `<td class="num"><b>${eur.format(l.reduce((a, r) => a + Number(r.gesamt), 0))}</b><small>${nf.format(n)} <span class="lang">${n === 1 ? 'Bestellung' : 'Bestellungen'}</span><span class="kurz">Best.</span></small></td>`;
+  };
+  const staende = da.map(([k]) => sync[k]?.letzter_lauf).filter(Boolean).sort();
+  return `<section class="panel s-kurz"><div class="panel-h"><h2>Bestellungen und Umsatz</h2><span class="sub">${staende.length ? `Stand ${new Date(staende[0]).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' })}, stündlich neu` : ''}</span></div>
+    <table class="t"><thead><tr><th><span class="sr">Zeitraum</span></th>${da.map(([, name]) => `<th class="num">${name}</th>`).join('')}${da.length > 1 ? '<th class="num">Zusammen</th>' : ''}</tr></thead>
+    <tbody>${zeitraum.map(([l, von, bis]) => `<tr><th scope="row">${l}</th>${da.map(([k]) => zelle(von, bis, k)).join('')}${da.length > 1 ? zelle(von, bis) : ''}</tr>`).join('')}</tbody></table></section>`;
 }
 
 /* ---------- Werbung: laufende Anzeigen und ihr ROI ---------- */

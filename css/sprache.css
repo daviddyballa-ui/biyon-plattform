@@ -1,0 +1,66 @@
+/* Einsprechen: Knopf neben der Suche und das Fenster mit Mikrofon, Vorschlag und Übernehmen. */
+.side-suchen { display: flex; gap: 6px; margin-bottom: 6px; }
+.side-suchen .side-search { flex: 1; min-width: 0; margin: 0; }
+.side-mic {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; cursor: pointer;
+  border-radius: var(--radius-field); background: var(--knopf); color: #fffdf9;
+  transition: background-color 120ms ease, transform 160ms var(--ease-out);
+}
+.side-mic:hover { background: var(--knopf-hover); }
+.side-mic:active { transform: scale(.96); }
+.mbar > a { position: absolute; left: 50%; transform: translateX(-50%); }
+.mbar-r { display: flex; }
+
+.sp { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 10vh - 16px); margin: 10vh auto auto; padding: 20px; overflow-y: auto; color: var(--ink); }
+/* Kopf und Übernehmen bleiben stehen, nur die Liste scrollt */
+.sp[open] { display: flex; flex-direction: column; }
+.sp > * { flex: none; }
+.sp > .sp-erg:not([hidden]) { flex: 0 1 auto; display: flex; flex-direction: column; min-height: 200px; }
+.sp-kopf { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px 12px 0; }
+.sp-kopf h2 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.015em; }
+.sp textarea.input { display: block; width: 100%; height: auto; min-height: 68px; padding: 12px 14px; font-size: 17px; line-height: 1.45; resize: none; border-radius: 16px; }
+
+.sp-steuer { display: flex; align-items: center; gap: 14px; margin-top: 14px; min-height: 56px; }
+.sp-status { flex: 1; margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
+.sp-mic {
+  position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--knopf); color: #fffdf9; cursor: pointer;
+  transition: background-color 150ms ease, transform 160ms var(--ease-out), opacity 150ms ease;
+}
+.sp-mic .i { width: 24px; height: 24px; }
+.sp-mic:hover { background: var(--knopf-hover); }
+.sp-mic:active { transform: scale(.96); }
+.sp-mic:disabled { opacity: .45; cursor: default; }
+/* Nur solange das Mikrofon wirklich zuhört */
+.sp[data-zustand="hoert"] .sp-mic { background: var(--accent); }
+.sp[data-zustand="hoert"] .sp-mic::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); z-index: -1; animation: sp-hoert 1.6s var(--ease-out) infinite; }
+@keyframes sp-hoert { from { transform: scale(1); opacity: .4; } to { transform: scale(1.55); opacity: 0; } }
+.sp-steuer { isolation: isolate; }
+
+.sp-bsp { margin-top: 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.sp-bsp p { margin: 0; }
+.sp-verlauf { margin-bottom: 12px; font-size: 14.5px; line-height: 1.5; }
+.sp-verlauf p { margin: 0 0 6px; }
+.sp-ich { color: var(--muted); }
+.sp-frage { color: var(--ink); font-weight: 500; }
+
+.sp-erg { margin-top: 12px; }
+.sp-notiz { display: flex; gap: 8px; margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.sp-notiz .i { flex: none; margin-top: 2px; }
+.sp-liste { min-height: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; margin: 0 0 14px; padding: 0; border-top: 1px solid var(--separator); }
+.sp-liste li { border-bottom: 1px solid var(--separator); }
+.sp-liste label { display: flex; gap: 12px; padding: 12px 2px; cursor: pointer; }
+.sp-liste .cb { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.sp-liste label > span { display: grid; gap: 2px; min-width: 0; }
+.sp-liste small { font-size: 12.5px; color: var(--muted); }
+.sp-was { font-size: 15.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.sp-wo { font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
+.sp-wo b { font-weight: 600; }
+.sp-liste li:has(.cb:not(:checked)) label > span { opacity: .5; }
+#sp-ok { flex: none; justify-content: center; width: 100%; height: 46px; font-size: 15px; }
+.sp-hinweis { margin: 16px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+@media (max-width: 760px) { .sp { margin-top: 12px; max-height: calc(100dvh - 24px); padding: 18px; } }
+@media (prefers-reduced-motion: reduce) {
+  .sp[data-zustand="hoert"] .sp-mic::before { animation: none; transform: scale(1.18); opacity: .25; }
+}

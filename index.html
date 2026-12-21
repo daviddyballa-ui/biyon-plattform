@@ -10,13 +10,14 @@
   <title>Biyon Plattform</title>
   <link rel="icon" href="assets/favicon.png">
   <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=53">
+  <link rel="stylesheet" href="css/app.css?v=54">
   <link rel="stylesheet" href="css/notizen.css?v=53">
   <link rel="stylesheet" href="css/planen.css?v=53">
   <link rel="stylesheet" href="css/shell.css?v=53">
   <link rel="stylesheet" href="css/heroui.css?v=55">
   <link rel="stylesheet" href="css/kanaele.css?v=53">
   <link rel="stylesheet" href="css/redaktion.css?v=53">
+  <link rel="stylesheet" href="css/sprache.css?v=1">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -100,13 +101,13 @@
     <header class="mbar">
       <button class="btn ghost icon" id="nav-open" aria-label="Menü öffnen" aria-controls="side" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
       <a href="#dashboard" aria-label="Übersicht"><img class="mbar-logo" src="assets/logo.png" alt="Biyon Kattilathu"></a>
-      <button class="btn ghost icon" data-cmdk-open aria-label="Suchen"><svg class="i"><use href="#i-search"/></svg></button>
+      <div class="mbar-r"><button class="btn ghost icon" data-sprache aria-label="Einsprechen, Pläne per Sprache ändern"><svg class="i"><use href="#i-mic"/></svg></button><button class="btn ghost icon" data-cmdk-open aria-label="Suchen"><svg class="i"><use href="#i-search"/></svg></button></div>
     </header>
     <div class="side-scrim" id="side-scrim" hidden></div>
     <aside class="side" id="side" aria-label="Navigation">
       <div class="side-kopf"><a class="side-logo" href="#dashboard" aria-label="Biyon Plattform, Übersicht"><img src="assets/logo.png" alt="Biyon Kattilathu"></a>
         <button type="button" class="btn ghost icon" id="nav-zu" aria-label="Menü schließen"><svg class="i"><use href="#i-close"/></svg></button></div>
-      <button type="button" class="side-search" data-cmdk-open><svg class="i"><use href="#i-search"/></svg><span>Suchen</span><kbd id="cmdk-kbd">⌘K</kbd></button>
+      <div class="side-suchen"><button type="button" class="side-search" data-cmdk-open><svg class="i"><use href="#i-search"/></svg><span>Suchen</span><kbd id="cmdk-kbd">⌘K</kbd></button><button type="button" class="side-mic" data-sprache title="Einsprechen: Pläne per Sprache ändern" aria-label="Einsprechen, Pläne per Sprache ändern"><svg class="i"><use href="#i-mic"/></svg></button></div>
       <nav class="tabs" aria-label="Bereiche">
         <p class="side-h">Planen</p>
         <a href="#dashboard" data-tab="dashboard"><svg class="i"><use href="#i-chart"/></svg>Übersicht</a>
