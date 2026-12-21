@@ -468,6 +468,37 @@ function naechsterBlock() {
   for (const t of kommend.slice(1)) { if (diffDays(block.at(-1).datum, t.datum) <= BLOCK_PAUSE) block.push(t); else break; }
   return block;
 }
+// Strecken über 5 Stunden: Flüge ab Köln/Bonn oder Düsseldorf zum Flughafen nahe der Show (Funktion tour-fluege)
+const FLUG_AB_MIN = 300;
+const fluege = new Map();
+const flugKey = (t) => `${t.stadt}|${t.datum}`;
+function flugHtml(t) {
+  const r = fluege.get(flugKey(t));
+  const kopf = '<span class="fl-tag">Flug</span>';
+  if (!r) return `${kopf}<span class="fl-info">Über 5 Stunden Fahrt: Flüge ab Köln/Bonn oder Düsseldorf werden gesucht …</span>`;
+  const neu = `<button type="button" class="btn ghost fl-neu" data-flug-neu="${esc(flugKey(t))}">Neu suchen</button>`;
+  if (r.fehler) return `${kopf}<span class="fl-info">Flugsuche fehlgeschlagen: ${esc(r.fehler)}</span>${neu}`;
+  const ziel = (r.flughaefen || []).map((f) => `${esc(f.name)} (${esc(f.code)}, ${f.km} km)`).join(', ');
+  const wann = r.tag === 'show' ? `am Showtag früh, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}` : `am Vortag, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}`;
+  const liste = (r.fluege || []).map((f) => `<li><b>${esc(f.ab)}</b> ${esc(f.von)} → <b>${esc(f.an)}</b> ${esc(f.nach)}${f.ueber_nacht ? ' (+1)' : ''}<span>${esc(f.airline)}${f.nummer ? ` ${esc(f.nummer)}` : ''} · ${f.stopps ? `${f.stopps} Umstieg${f.umstieg ? ` in ${esc(f.umstieg)}` : ''}` : 'Direkt'}${f.dauer ? ` · ${esc(f.dauer)}` : ''}${f.preis ? ` · ab ${eur0.format(f.preis)}` : ''}</span></li>`).join('');
+  const stand = r.gesucht_at ? new Date(r.gesucht_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  return `${kopf}<div class="fl-box">
+    <div class="fl-kopf">${(r.fluege || []).length ? `Flüge ${wann}` : `Keine Flüge gefunden (${wann})`} nach ${ziel}</div>
+    ${liste ? `<ul>${liste}</ul>` : ''}
+    <div class="fl-fuss"><a href="${esc(r.link || '#')}" target="_blank" rel="noopener">In Google Flights ansehen</a>${stand ? `<span>Stand ${stand}</span>` : ''}${neu}</div>
+  </div>`;
+}
+async function ladeFluege(ziele, neu) {
+  const fehlt = neu ? ziele : ziele.filter((t) => !fluege.has(flugKey(t)));
+  if (!fehlt.length) return;
+  if (neu) fehlt.forEach((t) => fluege.delete(flugKey(t)));
+  const zeichne = () => fehlt.forEach((t) => { const li = document.querySelector(`[data-flug="${CSS.escape(flugKey(t))}"]`); if (li) li.innerHTML = flugHtml(t); });
+  zeichne();
+  const { data, error } = await sb.functions.invoke('tour-fluege', { body: { ziele: fehlt.map((t) => ({ stadt: t.stadt, datum: t.datum })), neu: !!neu } });
+  const liste = data?.fluege || [];
+  for (const t of fehlt) fluege.set(flugKey(t), liste.find((x) => x.stadt === t.stadt && x.datum === t.datum) || { fehler: error?.message || data?.reason || 'Keine Antwort' });
+  zeichne();
+}
 const dauer = (min) => { if (min == null) return '–'; const m = Math.round(min / 5) * 5, h = Math.floor(m / 60), r = m % 60; return h ? `${h} Std.${r ? ` ${r} Min.` : ''}` : `${r} Min.`; };
 
 async function renderBlock() {
@@ -495,20 +526,28 @@ async function renderBlock() {
   const zeilen = [];
   const tag = (d) => `${TAGE[weekday(d)].slice(0, 2)}, ${kurz(d)}`;
   const leg = (i) => strecken[i] ? `<span class="leg"><b>${dauer(strecken[i].minuten)}</b>${strecken[i].km != null ? ` · ${nf.format(Math.round(strecken[i].km))} km` : ''}</span>` : '<span class="leg">–</span>';
-  zeilen.push(`<li class="bl-fahrt">${leg(0)}<span class="bl-strecke">${esc(start)} → ${esc(block[0].stadt)}</span></li>`);
+  const heute = today();
+  const flugNoetig = (i) => (strecken[i]?.minuten || 0) > FLUG_AB_MIN && block[i] && block[i].datum >= heute;
+  const flug = (i) => flugNoetig(i) ? `<li class="bl-flug" data-flug="${esc(flugKey(block[i]))}">${flugHtml(block[i])}</li>` : '';
+  zeilen.push(`<li class="bl-fahrt">${leg(0)}<span class="bl-strecke">${esc(start)} → ${esc(block[0].stadt)}</span></li>${flug(0)}`);
   block.forEach((t, i) => {
     zeilen.push(`<li class="bl-show"><span class="bl-tag">${tag(t.datum)}</span><b>${esc(t.stadt)}</b>${flagge(t.stadt)}</li>`);
     const naechste = block[i + 1];
     if (naechste) {
       const frei = diffDays(t.datum, naechste.datum) - 1;
-      zeilen.push(`<li class="bl-fahrt">${leg(i + 1)}<span class="bl-strecke">${esc(t.stadt)} → ${esc(naechste.stadt)}${frei > 0 ? ` <em>${frei === 1 ? '1 freier Tag' : `${frei} freie Tage`} dazwischen</em>` : ''}</span></li>`);
+      zeilen.push(`<li class="bl-fahrt">${leg(i + 1)}<span class="bl-strecke">${esc(t.stadt)} → ${esc(naechste.stadt)}${frei > 0 ? ` <em>${frei === 1 ? '1 freier Tag' : `${frei} freie Tage`} dazwischen</em>` : ''}</span></li>${flug(i + 1)}`);
     }
   });
   zeilen.push(`<li class="bl-fahrt">${leg(block.length)}<span class="bl-strecke">${esc(block.at(-1).stadt)} → ${esc(start)}</span></li>`);
   const sumMin = strecken.reduce((s, x) => s + (x.minuten || 0), 0), sumKm = strecken.reduce((s, x) => s + (Number(x.km) || 0), 0);
   $('#block-body').innerHTML = r.fehler
     ? `<div class="note">${icon('info')}<span>Fahrzeiten konnten nicht berechnet werden: ${esc(r.fehler)}</span></div>`
-    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.</p>`;
+    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.${block.some((t, i) => flugNoetig(i)) ? ' Bei über 5 Stunden Fahrt stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: am Showtag mit Abflug vor 13 Uhr, sonst am Vortag. Preise je Person, Stand der Suche.' : ''}</p>`;
+  if (!r.fehler) {
+    const body = $('#block-body');
+    if (!body.dataset.fl) { body.dataset.fl = '1'; body.addEventListener('click', (e) => { const b = e.target.closest('[data-flug-neu]'); if (!b) return; const t = termine.find((x) => flugKey(x) === b.dataset.flugNeu); if (t) ladeFluege([t], true); }); }
+    ladeFluege(block.filter((t, i) => flugNoetig(i)));
+  }
 }
 
 /* ---------- Werbekosten ---------- */
