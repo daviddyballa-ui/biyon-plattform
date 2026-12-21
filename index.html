@@ -257,6 +257,10 @@
     <main class="page" id="view-tour" data-view="tour" hidden>
       <div class="page-head"><h1>Tour</h1><span class="sub" id="tour-stand" style="color:var(--muted)"></span><span class="spacer"></span><button type="button" class="btn" id="tafel-btn">Tafelbild generieren</button></div>
       <dialog id="tafel-dlg" class="tafel-dlg" aria-labelledby="tafel-h"><div class="tafel-in"><div class="tafel-kopf"><h2 id="tafel-h">Tafelbild</h2><button type="button" class="btn ghost" data-tafel="zu" aria-label="Schließen">✕</button></div><div class="tafel-opts"><div class="seg" id="tafel-tour" role="group" aria-label="Tour"></div></div><div class="tafel-bild"><img id="tafel-img" alt="Vorschau des Tafelbilds"></div><div class="tafel-fuss"><span id="tafel-info"></span><a class="btn" id="tafel-dl" download>Als PNG herunterladen</a></div></div></dialog>
+      <section class="panel tour-block" aria-labelledby="h-block" id="tour-block" hidden>
+        <div class="panel-h"><h2 id="h-block">Nächster Block</h2><span class="sub" id="block-sub" style="color:var(--muted);font-size:12px"></span><span class="spacer"></span><a class="btn ghost" id="block-maps" target="_blank" rel="noopener">In Google Maps öffnen</a></div>
+        <div class="panel-b" id="block-body"></div>
+      </section>
       <div id="tour-body"></div>
       <section class="panel" aria-labelledby="h-tour-todo" style="margin-top:12px">
         <div class="panel-h"><h2 id="h-tour-todo">Aufgaben für die Tour</h2></div>

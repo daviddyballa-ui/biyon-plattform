@@ -33,9 +33,10 @@ export function initTour(client) {
   initMerch();
   initTafel();
   $('#tour-body').addEventListener('click', (e) => {
-    const f = e.target.closest('[data-tf]'); if (f) { S.filter = f.dataset.tf; save(); render(); return; }
-    const so = e.target.closest('[data-ts]'); if (so) { S.sort = so.dataset.ts; save(); render(); return; }
-    const tt = e.target.closest('[data-tt]'); if (tt) { S.tour = tt.dataset.tt; save(); render(); return; }
+    const mehr = e.target.closest('[data-mehr]'); if (mehr) { zeigen = mehr.dataset.mehr === 'alle' ? Infinity : zeigen + SEITE; render(); return; }
+    const f = e.target.closest('[data-tf]'); if (f) { S.filter = f.dataset.tf; zeigen = SEITE; save(); render(); return; }
+    const so = e.target.closest('[data-ts]'); if (so) { S.sort = so.dataset.ts; zeigen = SEITE; save(); render(); return; }
+    const tt = e.target.closest('[data-tt]'); if (tt) { S.tour = tt.dataset.tt; zeigen = SEITE; save(); render(); return; }
     const row = e.target.closest('tr[data-id]');
     if (row && !e.target.closest('select, input, textarea, button')) { row.classList.toggle('open'); const d = row.nextElementSibling; if (d?.classList.contains('tour-detail')) d.hidden = !d.hidden; }
   });
@@ -107,6 +108,7 @@ export async function loadTour(quiet) {
   termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data;
   render();
   renderMerch();
+  renderBlock();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
 }
 
@@ -133,6 +135,10 @@ function analyse(t, stand) {
   return { reihe, verkauft, wochen, vorwoche, tempo, plaetze, bisShow, vorbei, imVerkauf, prognose, quote, noetig, ampel, aktuell: letzte?.stand === stand };
 }
 
+// Die Liste zeigt erst 15 Termine, mehr auf Klick.
+const SEITE = 15;
+let zeigen = SEITE;
+
 function render() {
   const stand = importe[0]?.stand || vvk.at(-1)?.stand || null;
   $('#tour-stand').textContent = stand ? `VVK-Stand ${dmy(stand)} · neue Zahlen kommen jeden Montag per Mail` : '';
@@ -154,6 +160,8 @@ function render() {
   if (S.filter === 'kritisch') list = rows.filter((r) => !r.a.vorbei && (r.a.ampel === 'rot' || r.a.ampel === 'gelb'));
   if (S.filter === 'vorbei') list = rows.filter((r) => r.a.vorbei);
   if (S.sort === 'prognose') list = [...list].sort((x, y) => (x.a.quote ?? 999) - (y.a.quote ?? 999));
+  const gesamt = list.length, rest = Math.max(0, gesamt - zeigen);
+  list = list.slice(0, zeigen);
 
   const tourSeg = touren.length > 1 ? `<div class="seg tour-wahl" role="group" aria-label="Tour">${[['alle', 'Beide Touren'], ...touren.map((n) => [n, n])].map(([k, l]) => `<button type="button" data-tt="${esc(k)}" aria-pressed="${S.tour === k}">${esc(l)}</button>`).join('')}</div>` : '';
   $('#tour-body').innerHTML = `
@@ -172,7 +180,7 @@ function render() {
     <div class="panel"><div class="tbl-wrap"><table class="t tour-t">
       <thead><tr><th>Termin</th><th class="num">Plätze</th><th class="num">Verkauft</th><th>Auslastung jetzt</th><th class="num">Letzte Woche</th><th class="num">Ø 4 Wochen</th><th class="num">Nötig pro Woche</th><th>Prognose</th><th>Maßnahme</th></tr></thead>
       <tbody>${mitTourKoepfen(list) || '<tr><td colspan="9" class="empty">Keine Termine in dieser Auswahl.</td></tr>'}</tbody>
-    </table></div></div>
+    </table></div>${rest ? `<div class="tour-mehr"><span>${nf.format(list.length)} von ${nf.format(gesamt)} Terminen</span><button type="button" class="btn ghost" data-mehr="15">${rest > SEITE ? `${SEITE} weitere anzeigen` : `Die letzten ${rest} anzeigen`}</button>${rest > SEITE ? '<button type="button" class="btn ghost" data-mehr="alle">Alle anzeigen</button>' : ''}</div>` : ''}</div>
     <p class="tour-hinweis">Prognose: verkaufte Karten plus Ø der letzten 4 Wochen mal Wochen bis zur Show, höchstens die verfügbaren Plätze. Rot unter ${ROT} %, gelb bis ${GELB} %. „Plätze“ sind die verfügbaren Plätze aus der Liste (in Klammern), die Kapazität steht darunter.</p>`;
 }
 
@@ -304,4 +312,58 @@ function initMerch() {
     if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
     merch = merch.filter((x) => x.id !== d.dataset.del); renderMerch(); toast('Abrechnung gelöscht');
   });
+}
+
+/* ---------- Nächster Block mit Fahrzeiten ---------- */
+// Ein Block sind aufeinanderfolgende Termine mit höchstens 4 Tagen Pause (wie bei der Merchandise-Abrechnung).
+const routen = new Map();
+function naechsterBlock() {
+  const heute = today();
+  const kommend = termine.filter((t) => t.datum >= heute && (t.kapazitaet || 0) > 0).sort((x, y) => (x.datum < y.datum ? -1 : 1));
+  if (!kommend.length) return null;
+  const block = [kommend[0]];
+  for (const t of kommend.slice(1)) { if (diffDays(block.at(-1).datum, t.datum) <= BLOCK_PAUSE) block.push(t); else break; }
+  return block;
+}
+const dauer = (min) => { if (min == null) return '–'; const m = Math.round(min / 5) * 5, h = Math.floor(m / 60), r = m % 60; return h ? `${h} Std.${r ? ` ${r} Min.` : ''}` : `${r} Min.`; };
+
+async function renderBlock() {
+  const sec = $('#tour-block'); if (!sec) return;
+  const block = naechsterBlock();
+  if (!block) { sec.hidden = true; return; }
+  sec.hidden = false;
+  const tage = diffDays(today(), block[0].datum);
+  $('#block-sub').textContent = `${kurz(block[0].datum)}–${dmy(block.at(-1).datum)} · ${block.length} Termine · ${tage <= 0 ? 'läuft' : tage === 1 ? 'ab morgen' : `in ${tage} Tagen`}`;
+  const staedte = block.map((t) => t.stadt);
+  const key = staedte.join('|');
+  let r = routen.get(key);
+  if (!r) {
+    $('#block-body').innerHTML = '<p class="merch-ok">Fahrzeiten werden berechnet …</p>';
+    const { data, error } = await sb.functions.invoke('tour-route', { body: { staedte } });
+    r = error || !data?.ok ? { fehler: error?.message || data?.reason || 'Unbekannter Fehler' } : data;
+    if (!r.fehler) routen.set(key, r);
+  }
+  const start = r.start || 'Zuhause';
+  // Im Link an Google nur der Ort, nicht die Hausadresse.
+  const mapsStart = 'Grafschaft, Landkreis Ahrweiler';
+  const maps = `https://www.google.com/maps/dir/${[mapsStart, ...staedte, mapsStart].map((x) => encodeURIComponent(x)).join('/')}`;
+  $('#block-maps').href = maps;
+  const strecken = r.strecken || [];
+  const zeilen = [];
+  const tag = (d) => `${TAGE[weekday(d)].slice(0, 2)}, ${kurz(d)}`;
+  const leg = (i) => strecken[i] ? `<span class="leg"><b>${dauer(strecken[i].minuten)}</b>${strecken[i].km != null ? ` · ${nf.format(Math.round(strecken[i].km))} km` : ''}</span>` : '<span class="leg">–</span>';
+  zeilen.push(`<li class="bl-fahrt">${leg(0)}<span class="bl-strecke">${esc(start)} → ${esc(block[0].stadt)}</span></li>`);
+  block.forEach((t, i) => {
+    zeilen.push(`<li class="bl-show"><span class="bl-tag">${tag(t.datum)}</span><b>${esc(t.stadt)}</b>${flagge(t.stadt)}</li>`);
+    const naechste = block[i + 1];
+    if (naechste) {
+      const frei = diffDays(t.datum, naechste.datum) - 1;
+      zeilen.push(`<li class="bl-fahrt">${leg(i + 1)}<span class="bl-strecke">${esc(t.stadt)} → ${esc(naechste.stadt)}${frei > 0 ? ` <em>${frei === 1 ? '1 freier Tag' : `${frei} freie Tage`} dazwischen</em>` : ''}</span></li>`);
+    }
+  });
+  zeilen.push(`<li class="bl-fahrt">${leg(block.length)}<span class="bl-strecke">${esc(block.at(-1).stadt)} → ${esc(start)}</span></li>`);
+  const sumMin = strecken.reduce((s, x) => s + (x.minuten || 0), 0), sumKm = strecken.reduce((s, x) => s + (Number(x.km) || 0), 0);
+  $('#block-body').innerHTML = r.fehler
+    ? `<div class="note">${icon('info')}<span>Fahrzeiten konnten nicht berechnet werden: ${esc(r.fehler)}</span></div>`
+    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.</p>`;
 }
