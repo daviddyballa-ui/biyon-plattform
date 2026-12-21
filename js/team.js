@@ -44,7 +44,7 @@ function karte(p) {
       <span class="team-av" aria-hidden="true">${esc((p.name || p.email).trim().slice(0, 1).toUpperCase())}</span>
       <div class="team-wer"><b>${esc(p.name || p.email)}</b><small>${esc(p.email)} · ${p.letzte_anmeldung ? `zuletzt angemeldet ${dmy(berlinDay(p.letzte_anmeldung))}` : 'noch nie angemeldet'}</small></div>
       ${admin ? '<span class="team-alles">Admin, sieht alles</span>' : `<div class="team-akt">
-        <button type="button" class="btn ghost" data-mail>Login-Mail schicken</button>
+        <button type="button" class="btn ghost" data-mail>Anmelde-Mail schicken</button>
         <button type="button" class="btn" data-auf aria-expanded="${auf}">${auf ? 'Fertig' : 'Bereiche ändern'}</button></div>`}
     </div>
     ${admin ? '' : auf ? `${wahl(p.bereiche, 'b-' + p.email)}<div class="team-fuss"><button type="button" class="btn ghost-danger" data-weg>Aus dem Team entfernen</button></div>`
@@ -88,7 +88,7 @@ async function anlegen(e) {
   if (!r.ok) return fehler(r.reason);
   formZeigen(false);
   await loadTeam();
-  toast(`${name} hat jetzt Zugang`, { label: 'Login-Mail schicken', run: () => mailen(email) });
+  toast(`${name} hat jetzt Zugang`, { label: 'Anmelde-Mail schicken', run: () => mailen(email) });
 }
 
 async function rufe(body) {
@@ -99,7 +99,7 @@ async function rufe(body) {
 
 async function mailen(email) {
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
-  if (!error) return toast(`Login-Mail an ${email} geschickt`);
+  if (!error) return toast(`Anmelde-Mail an ${email} geschickt`);
   const m = error.message || '';
   if (/not authorized/i.test(m)) toast('Mail nicht verschickt: In Supabase ist noch kein eigener Mailversand eingerichtet.');
   else if (/rate|security purposes/i.test(m)) toast('Gerade wurden schon Mails verschickt. Bitte später noch einmal versuchen.');

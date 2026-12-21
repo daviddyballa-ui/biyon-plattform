@@ -70,7 +70,7 @@ $('#login-form').addEventListener('submit', async (e) => {
   const btn = $('#login-send'); btn.disabled = true; btn.textContent = 'Wird gesendet …'; setMsg('');
   const redirect = location.origin + location.pathname;
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirect } });
-  btn.disabled = false; btn.textContent = 'Login-Mail erneut senden';
+  btn.disabled = false; btn.textContent = 'Anmelde-Mail erneut senden';
   if (error) {
     const m = error.message || '';
     if (/signup|not allowed|not found/i.test(m)) setMsg('Diese E-Mail hat keinen Zugang zur Plattform.', true);
@@ -207,5 +207,5 @@ const { data: { session } } = await sb.auth.getSession();
 if (session) enter(session);
 else if (hashErr.get('error_code') === 'otp_expired' || hashErr.get('error')) {
   history.replaceState(null, '', location.pathname + location.search);
-  showLogin('Der Login-Link ist abgelaufen oder wurde schon benutzt. Bitte einen neuen anfordern.', true);
+  showLogin('Der Anmelde-Link ist abgelaufen oder wurde schon benutzt. Bitte einen neuen anfordern.', true);
 } else { showLogin(sessionStorage.getItem('biyon.abgemeldet') ? 'Du bist abgemeldet.' : ''); sessionStorage.removeItem('biyon.abgemeldet'); }
