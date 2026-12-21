@@ -128,7 +128,7 @@ function render(von, bis, tage) {
     ${werbePanel()}
     <section class="panel"><div class="panel-h"><h2>Verkäufe pro ${woche ? 'Woche' : 'Tag'}</h2><span class="chart-leg">${KURSE.map(([k, n]) => `<span><i style="background:${FARBE[k]}"></i>${esc(n)}</span>`).join('')}<span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
       <div class="panel-b"><div class="chart" id="k-chart"></div></div></section>
-    <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Erstattete Bestellungen zählen nicht als verkauft. Umsatz brutto ist der Bestellwert inklusive aller Raten. Werbekosten sind die Meta-Ausgaben der Kurs-Kampagnen im gewählten Zeitraum; „Beide Kurse“ enthält auch die Lead-Kampagne „7 Tage ohne negative Gedanken“.${werbSync ? ` Werbedaten Stand ${new Date(werbSync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p></div>
+    <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Erstattete Bestellungen zählen nicht als verkauft. Umsatz brutto ist der Bestellwert inklusive aller Raten. Werbekosten sind die Meta-Ausgaben der Kurs-Kampagnen im gewählten Zeitraum; „Beide Kurse“ enthält auch die Kampagne „7 Tage ohne negative Gedanken“.${werbSync ? ` Werbedaten Stand ${new Date(werbSync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p></div>
     ${kurs7Html(k7)}`;
   if ($('#k-chart')) saeulenDiagramm($('#k-chart'), diagramm);
 }
@@ -138,7 +138,7 @@ function werbePanel() {
   if (!werbung.length) return '';
   const je = new Map();
   for (const w of werbung) je.set(w.kampagne, { bereich: w.bereich, summe: (je.get(w.kampagne)?.summe || 0) + Number(w.ausgaben) });
-  const NAME = { lebensfreude: 'Lebensfreude', klick: 'Klick im Kopf', kurs_leads: 'Leads (7-Tage-Kurs)' };
+  const NAME = { lebensfreude: 'Lebensfreude', klick: 'Klick im Kopf', kurs_leads: 'Anmeldungen (7-Tage-Kurs)' };
   const liste = [...je].sort((a, b) => b[1].summe - a[1].summe);
   return `<section class="panel" style="margin-bottom:12px"><div class="panel-h"><h2>Werbekampagnen im Zeitraum</h2></div><div class="tbl-wrap"><table class="t"><thead><tr><th>Kampagne</th><th>Kurs</th><th class="num">Ausgaben</th></tr></thead><tbody>
     ${liste.map(([n, x]) => `<tr><td>${esc(n)}</td><td>${NAME[x.bereich] || ''}</td><td class="num">${eur.format(x.summe)}</td></tr>`).join('')}</tbody></table></div></section>`;

@@ -114,7 +114,7 @@ function render() {
         <div class="post-m"><span class="chip ${PLATT[p.plattform] ? '' : FORMAT_CLASS[p._fmt]}">${PLATT[p.plattform] || p._fmt}</span>${p.hashtag ? `<span>#${esc(p.hashtag)}</span>` : ''}${p.autor ? `<span>@${esc(p.autor)}</span>` : ''}</div>
         <div class="post-s" style="grid-template-columns:1fr 1fr auto;align-items:end">
           <div><b>${p.likes == null ? '–' : nf.format(p.likes)}</b><span>Likes</span></div>
-          <div><b>${p.views != null ? nf.format(p.views) : p.reposts != null ? nf.format(p.reposts) : p.kommentare == null ? '–' : nf.format(p.kommentare)}</b><span>${p.views != null ? 'Views' : p.reposts != null ? 'Reposts' : 'Kommentare'}</span></div>
+          <div><b>${p.views != null ? nf.format(p.views) : p.reposts != null ? nf.format(p.reposts) : p.kommentare == null ? '–' : nf.format(p.kommentare)}</b><span>${p.views != null ? 'Aufrufe' : p.reposts != null ? 'Geteilt' : 'Kommentare'}</span></div>
           ${darf('inspirationen') ? `<button class="btn" type="button" data-save="${esc(p.id)}" title="Zu Inspirationen hinzufügen">Merken</button>` : ''}
         </div>
         ${d ? `<div class="post-m">${TAGE[weekday(d)]}, ${dm(d)}</div>` : ''}

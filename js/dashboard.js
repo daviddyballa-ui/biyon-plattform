@@ -94,7 +94,7 @@ export async function loadDashboard() {
       q(sb.from('rp_eintraege').select('*').gte('datum', t).lte('datum', addDays(t, 20)).order('datum')),
       q(sb.from('wp_items').select('*').eq('woche', wk).order('position')),
       q(sb.from('wp_legende').select('*').order('position')),
-      q(sb.from('termine').select('*').gte('beginn', addDays(wk, -1)).lte('beginn', addDays(wk, 8)).order('beginn')),
+      q(sb.from('termine').select('*').eq('kalender', 'Biyon David').gte('beginn', addDays(wk, -1)).lte('beginn', addDays(wk, 8)).order('beginn')),
     ]);
     posts.forEach((p) => { p._day = berlinDay(p.zeit); p._fmt = format(p); p._eng = eng(p); });
     // Werbung ist optional: fehlt sie, bleibt der Rest des Dashboards sichtbar
@@ -233,16 +233,16 @@ function renderAds() {
   box.innerHTML = `<div class="ads-kpis">
       <div><div class="kpi-l"><span>Ausgaben</span></div><div class="kpi-v">${eur.format(ausgaben)}</div><div style="margin-top:6px">${spark(t.map((r) => Number(r.ausgaben)))}</div></div>
       <div><div class="kpi-l"><span>Ergebnisse</span></div><div class="kpi-v ads-erg">${ergText}</div></div>
-      <div><div class="kpi-l"><span>Link-Klicks</span></div><div class="kpi-v">${nf.format(klicks)}</div><div class="kpi-d">${impr ? `CTR ${nf2.format((klicks / impr) * 100)} %` : ''}</div></div>
+      <div><div class="kpi-l"><span>Link-Klicks</span></div><div class="kpi-v">${nf.format(klicks)}</div><div class="kpi-d">${impr ? `Klickrate ${nf2.format((klicks / impr) * 100)} %` : ''}</div></div>
       <div><div class="kpi-l"><span>Kampagnen</span></div><div class="kpi-v">${k.filter((c) => c.status === 'ACTIVE').length} aktiv</div><div class="kpi-d">${k.length} mit Ausgaben oder aktiv</div></div>
     </div>
-    <div class="tbl-wrap"><table class="t ads-tbl"><thead><tr><th>Kampagne</th><th>Status</th><th class="num">Ausgaben</th><th class="num">Reichweite</th><th class="num">Klicks</th><th class="num">CTR</th><th class="num">Ergebnisse</th><th class="num">Kosten je Ergebnis</th><th class="num">Tagesbudget</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="tbl-wrap"><table class="t ads-tbl"><thead><tr><th>Kampagne</th><th>Status</th><th class="num">Ausgaben</th><th class="num">Reichweite</th><th class="num">Klicks</th><th class="num">Klickrate</th><th class="num">Ergebnisse</th><th class="num">Kosten je Ergebnis</th><th class="num">Tagesbudget</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function delta(c, p, opts = {}) {
   if (!S.compare) return '';
   if (c == null || p == null) return `<span>kein Vergleich möglich</span>`;
-  if (p === 0) return c === 0 ? `<span>wie im Vorzeitraum</span>` : `<span>Vorzeitraum: 0</span>`;
+  if (p === 0) return c === 0 ? `<span>wie im Vorzeitraum</span>` : `<span>davor keine Zahlen</span>`;
   const ch = ((c - p) / Math.abs(p)) * 100;
   const cls = ch > 0.05 ? 'up' : ch < -0.05 ? 'down' : '';
   const arrow = ch > 0.05 ? '▲' : ch < -0.05 ? '▼' : '';
@@ -311,23 +311,23 @@ function renderKpis(c, p) {
     {
       l: 'Follower', v: noFol ? '–' : nf.format(c.follower), n: noFol ? null : c.follower,
       d: noFol ? '' : delta(c.follower, p.follower),
-      x: noFol ? `<div class="kpi-x">Noch kein Stand. Bis der Insights-Zugang verbunden ist, hier eintragen:</div>${folForm}`
+      x: noFol ? `<div class="kpi-x">Noch kein Stand. Bis die Instagram-Statistiken verbunden sind, hier eintragen:</div>${folForm}`
         : `<div class="kpi-x">Stand ${dmy(c.followerDatum)} · <button type="button" data-fol-open>aktualisieren</button></div>`,
       s: noFol ? '' : spark(folDay),
     },
     {
       l: 'Wachstum', v: c.growth == null ? '–' : signed(c.growth), n: c.growth, f: { signDisplay: 'exceptZero' },
       d: c.growth == null ? '' : delta(c.growth, p.growth),
-      x: c.growth == null ? `<div class="kpi-x">Entsteht ab dem zweiten Follower-Stand oder mit Insights-Zugang.</div>` : '',
+      x: c.growth == null ? `<div class="kpi-x">Entsteht ab dem zweiten Follower-Stand oder mit den Instagram-Statistiken.</div>` : '',
       s: c.growth == null ? '' : spark(folDay.map((v, i) => (v == null || folDay[i - 1] == null ? null : v - folDay[i - 1]))),
     },
     {
-      l: 'Engagement-Rate', v: c.er == null ? '–' : `${nf2.format(c.er)} %`, n: c.er, f: { minimumFractionDigits: 2, maximumFractionDigits: 2 }, suf: ' %',
+      l: 'Interaktionsrate', v: c.er == null ? '–' : `${nf2.format(c.er)} %`, n: c.er, f: { minimumFractionDigits: 2, maximumFractionDigits: 2 }, suf: ' %',
       d: c.er == null ? '' : delta(c.er, p.er),
       x: c.er == null ? `<div class="kpi-x">${noFol ? 'Braucht die Follower-Zahl.' : 'Keine Beiträge im Zeitraum.'}</div>` : '',
       s: c.er == null ? '' : spark(erDay), title: 'Interaktionen pro Beitrag geteilt durch Follower, Durchschnitt aller Beiträge im Zeitraum',
     },
-    { l: 'Interaktionen', v: nf.format(c.eng), n: c.eng, d: delta(c.eng, p.eng), s: spark(byDay('_eng')), title: 'Likes + Kommentare (+ Saves und Shares, sobald Insights verbunden sind)' },
+    { l: 'Interaktionen', v: nf.format(c.eng), n: c.eng, d: delta(c.eng, p.eng), s: spark(byDay('_eng')), title: 'Likes, Kommentare, gespeicherte und geteilte Beiträge' },
     { l: 'Likes', v: nf.format(c.likes), n: c.likes, d: delta(c.likes, p.likes), s: spark(byDay('likes')) },
     { l: 'Kommentare', v: nf.format(c.kommentare), n: c.kommentare, d: delta(c.kommentare, p.kommentare), s: spark(byDay('kommentare')) },
   ];
@@ -343,7 +343,7 @@ function renderKpis(c, p) {
   const ins = $('#kpis-insights');
   if (c.hasInsights || p.hasInsights) {
     ins.hidden = false; $('#insights-note').hidden = true;
-    ins.innerHTML = [['Reichweite', 'reichweite'], ['Views', 'views'], ['Saves', 'saves'], ['Shares', 'shares']].map(([l, k]) => `
+    ins.innerHTML = [['Reichweite', 'reichweite'], ['Aufrufe', 'views'], ['Gespeichert', 'saves'], ['Geteilt', 'shares']].map(([l, k]) => `
       <div class="kpi" style="min-height:0"><div class="kpi-l"><span>${l}</span></div><div class="kpi-v">${nf.format(c[k])}</div><div class="kpi-d">${delta(c[k], p[k]) || '&nbsp;'}</div><div style="margin-top:8px">${spark(byDay(k))}</div></div>`).join('');
   } else { ins.hidden = true; $('#insights-note').hidden = false; }
 
@@ -434,7 +434,7 @@ function renderFolChart() {
   if (before && (!pts.length || pts[0].datum !== before.datum)) pts.unshift({ ...before, datum: S.from, _carried: true });
   $('#fol-sub').textContent = D.follower.length ? `${nf.format(D.follower.length)} ${D.follower.length === 1 ? 'Stand' : 'Stände'} gespeichert` : '';
   if (pts.length < 2) {
-    box.innerHTML = `<div class="empty">${D.follower.length ? 'Der Verlauf erscheint, sobald es im Zeitraum mindestens zwei Follower-Stände gibt.' : 'Noch keine Follower-Stände.'}<br>Mit dem Insights-Zugang wird der Stand jeden Tag automatisch gespeichert. Bis dahin oben im Feld „Follower“ eintragen.</div>`;
+    box.innerHTML = `<div class="empty">${D.follower.length ? 'Der Verlauf erscheint, sobald es im Zeitraum mindestens zwei Follower-Stände gibt.' : 'Noch keine Follower-Stände.'}<br>Mit den Instagram-Statistiken wird der Stand jeden Tag automatisch gespeichert. Bis dahin oben im Feld „Follower“ eintragen.</div>`;
     return;
   }
   const W = Math.max(260, box.clientWidth - 32), H = 220, L = 56, B = 24, T = 10, R = 8;

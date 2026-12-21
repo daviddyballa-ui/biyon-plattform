@@ -64,7 +64,7 @@ function render() {
       <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${[[7, '7 Tage'], [30, '30 Tage'], [90, '90 Tage']].map(([k, l]) => `<button type="button" data-pz="${k}" aria-pressed="${zeitraum === k}">${l}</button>`).join('')}</div></div>
       <div class="kpis vier">
         ${kpi('Streams', nf.format(summe(jetzt, 'streams')), delta(summe(jetzt, 'streams'), summe(vor, 'streams')))}
-        ${kpi('Starts', nf.format(summe(jetzt, 'starts')), delta(summe(jetzt, 'starts'), summe(vor, 'starts')))}
+        ${kpi('Gestartet', nf.format(summe(jetzt, 'starts')), delta(summe(jetzt, 'starts'), summe(vor, 'starts')))}
         ${kpi('Follower', follower != null ? nf.format(follower) : '–', follower != null && followerVor != null ? `${follower >= followerVor ? '+' : ''}${nf.format(follower - followerVor)} in ${zeitraum} Tagen` : '&nbsp;')}
         ${kpi('Neue Folgen', nf.format(neueFolgen), `${nf.format(folgen.length)} Folgen insgesamt`)}
       </div>
@@ -73,7 +73,7 @@ function render() {
     </div>
     <section class="panel" data-sub="Folgen"><div class="panel-h"><h2>Folgen</h2><span class="spacer"></span>
       <div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Streams']].map(([k, l]) => `<button type="button" data-ps="${k}" aria-pressed="${sortierung === k}">${l}</button>`).join('')}</div></div>
-      ${sortiert.length ? `<div class="p-kopf"><span>Folge</span><span>Thema</span><span>Streams</span></div><ul class="p-folgen">${sortiert.map((f) => `<li title="${f.starts != null ? `${nf.format(f.starts)} Starts` : ''}${f.hoerer != null ? `, ${nf.format(f.hoerer)} Hörer` : ''}">
+      ${sortiert.length ? `<div class="p-kopf"><span>Folge</span><span>Thema</span><span>Streams</span></div><ul class="p-folgen">${sortiert.map((f) => `<li title="${f.starts != null ? `${nf.format(f.starts)} mal gestartet` : ''}${f.hoerer != null ? `, ${nf.format(f.hoerer)} Hörer` : ''}">
         <div class="p-f-titel"><b>${esc(f.name)}</b><span class="t-sub">${f.veroeffentlicht ? dmy(f.veroeffentlicht) : ''}${f.dauer_s ? ' · ' + dauer(f.dauer_s) : ''}</span></div>
         <input class="p-thema${f.thema ? '' : ' leer'}" data-thema="${esc(f.id)}" value="${esc(f.thema || '')}" placeholder="Thema eintragen" list="p-themen" aria-label="Thema von ${esc(f.name)}">
         <div class="p-balken"><i style="width:${((f.streams || 0) / maxFolge) * 100}%"></i><span>${f.streams != null ? nf.format(f.streams) : '–'}</span></div></li>`).join('')}</ul>` : '<div class="empty">Noch keine Folgen.</div>'}
@@ -87,7 +87,7 @@ function render() {
       punkte: jetzt.map((t) => ({ d: t.datum, t, werte: { s: t.streams || 0 }, markiert: neu.has(t.datum) })),
       reihen: [{ k: 's', name: 'Streams', farbe: DIAGRAMM_FARBEN.rose }],
       achse: (d) => dm(d),
-      titel: (p) => `<b>${TAGE[weekday(p.d)]}, ${dmy(p.d)}</b><br>${nf.format(p.t.streams || 0)} Streams${p.t.starts != null ? `<br>${nf.format(p.t.starts)} Starts` : ''}${p.t.hoerer != null ? `<br>${nf.format(p.t.hoerer)} Hörer` : ''}${p.markiert ? `<br>Neue Folge: ${esc(neu.get(p.d) || '')}` : ''}`,
+      titel: (p) => `<b>${TAGE[weekday(p.d)]}, ${dmy(p.d)}</b><br>${nf.format(p.t.streams || 0)} Streams${p.t.starts != null ? `<br>${nf.format(p.t.starts)} mal gestartet` : ''}${p.t.hoerer != null ? `<br>${nf.format(p.t.hoerer)} Hörer` : ''}${p.markiert ? `<br>Neue Folge: ${esc(neu.get(p.d) || '')}` : ''}`,
     });
   }
 }

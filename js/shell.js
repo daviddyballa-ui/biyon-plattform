@@ -31,7 +31,7 @@ function eintraege() {
       const view = document.querySelector(`[data-view="${v}"]`);
       const titel = v === a.dataset.tab ? name : (view?.querySelector('h1')?.textContent.trim() || v);
       const icon = a.querySelector('use')?.getAttribute('href') || '#i-chart';
-      liste.push({ id: v, titel, pfad: v === a.dataset.tab ? '' : name, href: `#${v}`, icon });
+      liste.push({ id: v, titel, pfad: a.closest('.side-unter') ? 'Social Media' : v === a.dataset.tab ? '' : name, href: `#${v}`, icon });
       if (!view) continue;
       const subs = [];
       for (const el of view.querySelectorAll('[data-sub]')) {
@@ -118,6 +118,7 @@ export function initShell() {
   // Schublade
   $('#nav-open')?.addEventListener('click', () => schublade(!$('#side').hasAttribute('data-auf')));
   $('#side-scrim')?.addEventListener('click', () => schublade(false));
+  $('#nav-zu')?.addEventListener('click', () => { schublade(false); $('#nav-open')?.focus(); });
   $('#side')?.addEventListener('click', (e) => { if (e.target.closest('.tabs a')) navSchliessen(); });
   schmal.addEventListener('change', () => schublade(false));
   schublade(false);

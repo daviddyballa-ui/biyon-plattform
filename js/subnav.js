@@ -44,10 +44,21 @@ export function subnav(view) {
   }
   if (signatur.get(view) !== sig) {
     signatur.set(view, sig);
-    bar.innerHTML = reiter.map((r) => `<a href="#${name}/${r.s}"${r.s === aktiv ? ' aria-current="true"' : ''}>${r.l}</a>`).join('');
+    bar.innerHTML = reiter.map((r) => `<a href="#${name}/${r.s}"${r.s === aktiv ? ' aria-current="true"' : ''}>${r.l}</a>`).join('')
+      + `<label class="subnav-wahl"><span>Ansicht</span><select class="select">${reiter.map((r) => `<option value="${r.s}"${r.s === aktiv ? ' selected' : ''}>${r.l}</option>`).join('')}</select></label>`;
+    bar.querySelector('select').addEventListener('change', (e) => { location.hash = `#${name}/${e.target.value}`; });
+    passend(bar);
   }
   for (const el of teile) el.classList.toggle('sub-aus', slug(el.dataset.sub) !== aktiv);
 }
+
+// Passen die Reiter am Handy nicht nebeneinander, wird daraus ein Auswahlfeld.
+const handy = matchMedia('(max-width: 760px)');
+function passend(bar) {
+  bar.classList.remove('eng');
+  if (handy.matches && bar.clientWidth) bar.classList.toggle('eng', [...bar.querySelectorAll('a')].some((a) => a.scrollWidth > a.clientWidth + 1) || bar.scrollWidth > bar.clientWidth + 1);
+}
+addEventListener('resize', () => document.querySelectorAll('.page:not([hidden]) > .subnav').forEach(passend));
 
 /** Beim Klick auf einen Reiter: merken, anzeigen, nach oben. */
 export function subWaehlen(view, s) {

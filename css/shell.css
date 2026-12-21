@@ -98,7 +98,7 @@ dialog:not(.cmdk)[open]::backdrop { animation: dlg-bg 220ms ease; }
 .toast {
   position: absolute; right: 0; bottom: 0; width: 100%;
   display: flex; align-items: center; gap: 14px; padding: 12px 14px;
-  background: var(--ink); color: #fff; border-radius: 10px; font-size: 13px; line-height: 1.4;
+  background: #fffdf9; color: var(--ink); border-radius: 10px; font-size: 13px; line-height: 1.4;
   box-shadow: 0 8px 28px rgba(24, 24, 27, .22), 0 1px 3px rgba(24, 24, 27, .2);
   transform-origin: 50% 100%; touch-action: pan-y; user-select: none;
   transition: transform 400ms ease, opacity 400ms ease;
@@ -106,8 +106,8 @@ dialog:not(.cmdk)[open]::backdrop { animation: dlg-bg 220ms ease; }
 }
 .toast span { flex: 1; }
 .toast[data-hinten] > * { opacity: 0; transition: opacity 200ms ease; }
-.toast button { border: 0; background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; cursor: pointer; padding: 5px 10px; border-radius: 6px; font-size: 12.5px; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
-.toast button:hover { background: rgba(255, 255, 255, .2); }
+.toast button { border: 0; background: var(--wine); color: #fff; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 99px; font-size: 12.5px; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
+.toast button:hover { background: color-mix(in oklab, var(--wine) 85%, #fff); }
 .toast button:active { transform: scale(.97); }
 @media (max-width: 760px) { .toaster { right: 16px; bottom: 16px; } }
 

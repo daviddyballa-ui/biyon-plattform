@@ -18,6 +18,8 @@ import { initTrends, loadTrends } from './trends.js';
 import { initPosten, loadPosten } from './posten.js';
 import { initNotizen, loadNotizen } from './notizen.js';
 import { initPlanen } from './planen.js';
+import { initStories } from './stories.js';
+import { initKanaele, loadKanal, KANAELE } from './kanaele.js';
 import { initShell } from './shell.js';
 import { initMail } from './mail.js';
 
@@ -45,8 +47,9 @@ const VIEWS = {
   posten: { load: loadPosten },
   notizen: { load: loadNotizen },
   team: { load: loadTeam },
+  ...Object.fromEntries(Object.keys(KANAELE).map((k) => [k, { load: (quiet) => loadKanal(k, quiet) }])),
 };
-const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', podcast: 'Podcast', shop: 'Shop', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen', team: 'Team' };
+const TITEL = { dashboard: 'Übersicht', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', podcast: 'Podcast', shop: 'Shop', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen', team: 'Team', ...Object.fromEntries(Object.entries(KANAELE).map(([k, v]) => [k, v.name])) };
 let entered = false;
 let lastEmail = localStorage.getItem('biyon.email') || '';
 
@@ -111,7 +114,7 @@ async function doEnter(session) {
   $('#login').hidden = true; $('#app').hidden = false;
   $('#who').textContent = zugang().name;
   initShell();
-  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initMail(sb); if (zugang().admin) initTeam(sb);
+  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initStories(sb); initKanaele(sb); initMail(sb); if (zugang().admin) initTeam(sb);
   bereicheFiltern();
   // erst nach dem Start entfernen, die Seiten hängen dort ihre Klicks an
   $$('[data-braucht]').forEach((el) => { if (!darf(el.dataset.braucht)) el.remove(); });
@@ -128,8 +131,22 @@ function bereicheFiltern() {
     a.dataset.tab = erlaubt[0]; a.hash = erlaubt[0];
     if (erlaubt.length > 1) a.dataset.gruppe = erlaubt.join(' '); else delete a.dataset.gruppe;
   });
-  $$('.tabs .side-h').forEach((h) => { if (!h.nextElementSibling?.matches('a')) h.remove(); });
+  if (!$('#side-social-u a')) { $('#side-social')?.remove(); $('#side-social-u')?.remove(); }
+  $$('.tabs .side-h').forEach((h) => { if (!h.nextElementSibling?.matches('a, .side-ober')) h.remove(); });
 }
+
+// Obermenü Social Media: auf- und zuklappen, Stand merken. Ist eine der Seiten offen, bleibt das Menü auf.
+const SOZIAL = 'biyon.social.zu';
+function sozialMenue(v) {
+  const knopf = $('#side-social'), liste = $('#side-social-u'); if (!knopf) return;
+  const auf = !!liste.querySelector(`[data-tab="${v}"]`) || localStorage.getItem(SOZIAL) !== '1';
+  knopf.setAttribute('aria-expanded', String(auf)); liste.hidden = !auf;
+}
+$('#side-social').addEventListener('click', (e) => {
+  const auf = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+  e.currentTarget.setAttribute('aria-expanded', String(auf)); $('#side-social-u').hidden = !auf;
+  localStorage.setItem(SOZIAL, auf ? '0' : '1');
+});
 
 // Hauptreiter mit mehreren Seiten (z. B. Social Media: Redaktionsplan und Trends) bekommen oben eine Umschaltleiste.
 function gruppenNav(v) {
@@ -160,6 +177,7 @@ function route() {
     const gruppe = (a.dataset.gruppe || a.dataset.tab).split(' ');
     if (gruppe.includes(v)) { a.setAttribute('aria-current', 'page'); if (a.dataset.gruppe) a.href = '#' + v; } else a.removeAttribute('aria-current');
   });
+  sozialMenue(v);
   gruppenNav(v);
   document.title = TITEL[v] + ' · Biyon Plattform';
   VIEWS[v].load(loaded.has(v)); loaded.add(v);
@@ -171,7 +189,7 @@ window.addEventListener('hashchange', () => { if (!/access_token|error/.test(loc
 async function syncStatus() {
   const { data } = await sb.from('plattform_sync').select('*');
   if (!data?.length) return;
-  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Insights', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', trends_x: 'X-Trends', trends_threads: 'Threads-Trends', 'kalender-mac': 'Kalender vom Mac', tour_fluege: 'Flugsuche', trends_woche: 'Ideen der Woche', leads: 'Leads', storrito: 'Storrito', scheduled: 'Scheduled' };
+  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Statistiken', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', trends_x: 'X-Trends', trends_threads: 'Threads-Trends', threads_ideen: 'Threads-Ideen', 'kalender-mac': 'Kalender vom Mac', tour_fluege: 'Flugsuche', trends_woche: 'Ideen der Woche', leads: 'Interessenten', storrito: 'Storrito', scheduled: 'Scheduled', youtube: 'YouTube', 'kalender-biyon': 'Biyons Kalender' };
   const ig = data.find((r) => r.quelle === 'instagram') || data[0];
   const old = Date.now() - Date.parse(ig.letzter_lauf) > 36 * 3600e3;
   const el = $('#sync-status');

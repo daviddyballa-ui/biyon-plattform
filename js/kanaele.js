@@ -1,0 +1,205 @@
+// Social Media: eine Seite je Kanal (Instagram, TikTok, Facebook, YouTube, Threads) und eine für Storys.
+// Jede Seite zeigt, was geplant, als Entwurf gespeichert, fehlgeschlagen und gepostet ist, dazu den Knopf zum Planen.
+// Die Seite YouTube zeigt außerdem die Kanalzahlen (Google-Login über die Edge Function "youtube").
+import { addDays, today, berlinDay, berlinTime, dmy, dm, nf, esc, icon, toast, weekday, TAGE, previewHtml, $ } from './util.js';
+import { appIcon, holeKonten, kontoName, STATUS, FEHLER, WEG } from './planen.js';
+import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
+import { zugang } from './rechte.js';
+import { initThreads, ladeThreads } from './threads.js';
+
+export const KANAELE = {
+  instagram: { name: 'Instagram', knopf: 'Beitrag planen' },
+  tiktok: { name: 'TikTok', knopf: 'Beitrag planen' },
+  facebook: { name: 'Facebook', knopf: 'Beitrag planen' },
+  youtube: { name: 'YouTube', knopf: 'Video planen' },
+  threads: { name: 'Threads', knopf: 'Beitrag planen' },
+  stories: { name: 'Storys', knopf: 'Story planen' },
+};
+let sb;
+const Y = { tage: 28, sort: 'neu', daten: null };
+
+export function initKanaele(client) {
+  sb = client;
+  for (const [k, v] of Object.entries(KANAELE)) {
+    const el = $(`#view-${k}`);
+    el.innerHTML = `<div class="page-head">${k === 'stories' ? '' : appIcon(k)}<h1>${v.name}</h1><span class="sub" id="kn-${k}"></span><span class="spacer"></span>
+      <button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button></div>
+      <div id="kb-${k}"></div>`;
+    el.addEventListener('click', onClick);
+  }
+  initThreads(sb);
+  const neu = () => { const k = offen(); if (k) loadKanal(k, true); };
+  window.addEventListener('geplant:geaendert', neu);
+  sb.channel('kanaele').on('postgres_changes', { event: '*', schema: 'public', table: 'geplante_posts' }, neu).subscribe();
+  // Rückkehr vom Google-Login
+  const q = new URLSearchParams(location.search), erg = q.get('youtube');
+  if (erg) {
+    q.delete('youtube');
+    history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash);
+    toast({ ok: 'YouTube ist verbunden', teilweise: 'YouTube ist verbunden, aber noch nicht alle Zahlen sind da', abgebrochen: 'Der YouTube-Login wurde abgebrochen', abgelaufen: 'Der Login hat zu lange gedauert. Bitte noch einmal starten.', rechte: 'Bitte beim Google-Login beide Häkchen setzen' }[erg] || 'Der YouTube-Login hat nicht geklappt');
+  }
+}
+const offen = () => Object.keys(KANAELE).find((k) => !$(`#view-${k}`).hidden);
+
+async function onClick(e) {
+  const z = e.target.closest('[data-yz]'); if (z) { Y.tage = Number(z.dataset.yz); zeichneYoutube(); return; }
+  const s = e.target.closest('[data-ys]'); if (s) { Y.sort = s.dataset.ys; zeichneYoutube(); return; }
+  const v = e.target.closest('[data-yt-verbinden]');
+  if (v) {
+    v.disabled = true;
+    const r = await youtube('verbinden');
+    if (r.ok && /^https:\/\/accounts\.google\.com\//.test(r.url)) { location.href = r.url; return; }
+    v.disabled = false;
+    toast(r.reason || 'Der Login konnte nicht gestartet werden');
+  }
+}
+async function youtube(action) {
+  const { data, error } = await sb.functions.invoke('youtube', { body: { action } });
+  if (!error) return data || { ok: false };
+  let reason = error.message;
+  try { reason = (await error.context?.json?.())?.reason || reason; } catch { /* egal */ }
+  return { ok: false, reason };
+}
+
+/* ---------- Seite laden ---------- */
+export async function loadKanal(k, quiet) {
+  const box = $(`#kb-${k}`);
+  if (!quiet && !(k === 'threads' && $('#th-woche'))) box.innerHTML = `<section class="panel"><div class="panel-b">${'<div class="sk kn-sk">.</div>'.repeat(4)}</div></section>`;
+  const [posts, extra, fremd] = await Promise.all([
+   
+    sb.from('geplante_posts').select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,vorschau_url,storrito_id,plattformen:daten->connections')
+      .or(`geplant_fuer.gte.${addDays(today(), -60)},geplant_fuer.is.null`).order('geplant_fuer', { ascending: true }).limit(500),
+    k === 'instagram' ? sb.from('ig_posts').select('*').order('zeit', { ascending: false }).limit(10)
+      : k === 'stories' ? sb.from('ig_stories').select('*').order('zeit', { ascending: false }).limit(10)
+        : k === 'youtube' ? ladeYoutube() : null,
+    k === 'stories' ? sb.from('storrito_stories').select('*').eq('status', 'scheduled').limit(40) : null,
+  ]);
+  if (posts.error) { box.innerHTML = `<div class="note">${icon('info')}<span>Konnte nicht geladen werden: ${esc(posts.error.message)}</span></div>`; return; }
+  const meine = posts.data.filter((r) => !WEG.has(r.status) && (k === 'stories' ? r.art === 'story' : r.art !== 'story' && (r.plattformen || []).some((c) => c?.plattform === k)));
+  const plan = meine.filter((r) => r.status === 'scheduled'), entwurf = meine.filter((r) => r.status === 'draft');
+  const fehler = meine.filter((r) => FEHLER.has(r.status)).reverse(), fertig = meine.filter((r) => r.status === 'published').reverse();
+  const eigene = new Set(posts.data.map((r) => r.storrito_id).filter(Boolean));
+  const direkt = (fremd?.data || []).filter((x) => !eigene.has(x.id)).sort((x, y) => String(x.geplant_fuer || '9').localeCompare(String(y.geplant_fuer || '9')));
+  const planung = `<div id="kn-hinweis-${k}"></div>
+    ${fehler.length ? gruppe('Fehlgeschlagen', fehler, k) : ''}
+    <section class="panel"><div class="panel-h"><h2>Geplant</h2><span class="sub">${plan.length ? `${plan.length} ${plan.length === 1 ? 'Eintrag' : 'Einträge'}` : ''}</span></div>
+      ${plan.length ? liste(plan, k) : `<div class="empty">${k === 'stories' ? 'Noch keine Story geplant.' : `Für ${KANAELE[k].name} ist noch nichts geplant.`}</div>`}</section>
+    ${direkt.length ? direktBeiStorrito(direkt) : ''}
+    ${entwurf.length ? gruppe('Entwürfe', entwurf, k) : ''}
+    ${zuletzt(k, extra?.data, fertig)}`;
+  if (k === 'threads') {
+    // Die Woche bleibt stehen, damit angefangene Texte nicht neu gezeichnet werden
+    if (!$('#th-woche')) box.innerHTML = '<section class="panel" id="th-woche" aria-label="Threads-Woche"></section><section class="panel" id="th-ideen" aria-label="Ideen"></section><div id="th-rest"></div>';
+    $('#th-rest').innerHTML = planung;
+    if (!document.activeElement?.closest('.th-tag')) ladeThreads();
+  } else box.innerHTML = k === 'youtube' ? `<div data-sub="Zahlen" id="yt-zahlen"></div><div data-sub="Planen">${planung}</div>` : planung;
+  if (k === 'youtube') zeichneYoutube();
+  verbindung(k);
+}
+
+const gruppe = (titel, rows, k) => `<section class="panel"><div class="panel-h"><h2>${titel}</h2></div>${liste(rows, k)}</section>`;
+
+/** Storys, die jemand direkt in Storrito geplant hat. Den Termin gibt Storrito nicht immer weiter. */
+const direktBeiStorrito = (l) => `<section class="panel"><div class="panel-h"><h2>Direkt in Storrito geplant</h2><span class="sub">Verschieben und löschen geht nur dort</span><span class="spacer"></span><a class="btn ghost" href="https://storrito.com/ui/" target="_blank" rel="noopener">Storrito öffnen</a></div>
+  <ul class="kn-liste">${l.map((x) => `<li><div class="kn-zeile"><span class="kn-bild">${x.vorschau_url ? `<img src="${esc(x.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon('story')}</span><span class="kn-text"><b>Story</b><span class="t-sub">${x.geplant_fuer ? `${dmy(berlinDay(x.geplant_fuer))}, ${berlinTime(x.geplant_fuer)} Uhr` : 'Termin steht in Storrito'}</span></span></div></li>`).join('')}</ul></section>`;
+
+function liste(rows, k) {
+  return `<ul class="kn-liste">${rows.map((r) => {
+    const tag = r.geplant_fuer ? berlinDay(r.geplant_fuer) : null;
+    const art = r.art === 'story' ? 'Story' : r.art === 'reel' ? (k === 'youtube' || k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    const andere = (r.plattformen || []).map((c) => c?.plattform).filter((p) => p && (k === 'stories' || p !== k));
+    return `<li><button type="button" class="kn-zeile" data-gp="${esc(r.id)}">
+      <span class="kn-bild">${r.vorschau_url ? `<img src="${esc(r.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(r.art === 'story' ? 'story' : r.art === 'reel' ? 'reel' : 'bild')}</span>
+      <span class="kn-text"><b>${esc((r.caption || '').split('\n')[0] || `${art} ohne Text`)}</b>
+        <span class="t-sub">${tag ? `${TAGE[weekday(tag)].slice(0, 2)}, ${dmy(tag)}, ${berlinTime(r.geplant_fuer)} Uhr` : 'ohne Termin'}${r.fehler ? ` · <span class="kn-fehler">${esc(r.fehler)}</span>` : ''}</span></span>
+      ${andere.length ? `<span class="kn-apps">${andere.map((p) => appIcon(p, 'mini')).join('')}</span>` : ''}
+      <span class="chip">${art}</span>${r.status === 'scheduled' ? '' : `<span class="chip${FEHLER.has(r.status) ? ' kn-chip-f' : ''}">${esc(STATUS[r.status] || r.status)}</span>`}
+    </button></li>`;
+  }).join('')}</ul>`;
+}
+
+function zuletzt(k, extern, fertig) {
+  if (k === 'instagram' || k === 'stories') {
+    if (!extern?.length) return fertig.length ? gruppe('Zuletzt gepostet', fertig, k) : '';
+    return `<section class="panel"><div class="panel-h"><h2>Zuletzt gepostet</h2><span class="spacer"></span>${k === 'instagram' ? '<a class="btn ghost" href="#dashboard">Zahlen in der Übersicht</a>' : ''}</div>
+      <div class="panel-b"><div class="posts kn-posts">${extern.map((p) => `<a class="post" href="${esc(p.permalink || '#')}" target="_blank" rel="noopener"><div class="post-img">${previewHtml(p)}</div>
+        <div class="post-b"><div class="post-t">${esc((p.caption || '').split('\n')[0] || (k === 'stories' ? 'Story' : 'Ohne Text'))}</div><div class="t-sub">${dmy(berlinDay(p.zeit))}, ${berlinTime(p.zeit)}</div></div></a>`).join('')}</div></div></section>`;
+  }
+  return fertig.length ? gruppe('Zuletzt gepostet', fertig.slice(0, 20), k) : '';
+}
+
+/** Kontoname im Kopf und Hinweis, wenn der Kanal fehlt. */
+async function verbindung(k) {
+  const pf = k === 'stories' ? 'instagram' : k;
+  const r = await holeKonten();
+  const kopf = $(`#kn-${k}`), box = $(`#kn-hinweis-${k}`);
+  if (!box) return;
+  const name = kontoName(pf, k === 'stories');
+  if (name) { kopf.textContent = k === 'stories' ? `${name}, über Storrito` : name; box.innerHTML = ''; return; }
+  const beiStorrito = k === 'threads' || k === 'stories';
+  const grund = beiStorrito ? r.storritoFehler : r.scheduledFehler;
+  const wo = beiStorrito ? ['Storrito', 'https://storrito.com/ui/'] : ['scheduled.so', 'https://app.scheduled.so'];
+  box.innerHTML = `<div class="note kn-note">${icon('info')}<span>${grund ? esc(grund) : `${KANAELE[k].name} ist bei ${wo[0]} noch nicht verbunden. Sobald das Konto dort hinzugefügt ist, könnt ihr hier planen.`}</span><a class="btn" href="${wo[1]}" target="_blank" rel="noopener">${wo[0]} öffnen</a></div>`;
+}
+
+/* ---------- YouTube-Zahlen ---------- */
+async function ladeYoutube() {
+  const [k, t, v, s] = await Promise.all([
+    sb.from('youtube_kanal').select('*').limit(1),
+    sb.from('youtube_tage').select('*').gte('datum', addDays(today(), -400)).order('datum'),
+    sb.from('youtube_videos').select('*').order('veroeffentlicht_am', { ascending: false }).limit(200),
+    sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'youtube').maybeSingle(),
+  ]);
+  Y.daten = { kanal: k.data?.[0] || null, tage: t.data || [], videos: v.data || [], sync: s.data };
+}
+const summe = (l, f) => l.reduce((s, x) => s + (Number(x[f]) || 0), 0);
+const minSek = (s) => (s == null ? '–' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+
+function zeichneYoutube() {
+  const box = $('#yt-zahlen'); if (!box || !Y.daten) return;
+  const { kanal, tage, videos, sync } = Y.daten;
+  const admin = zugang().admin;
+  const knopf = (l, cls = '') => (admin ? `<button type="button" class="btn ${cls}" data-yt-verbinden>${l}</button>` : '');
+  if (!kanal) {
+    box.innerHTML = `<section class="panel kn-start">${appIcon('youtube')}<h2>YouTube-Zahlen anzeigen</h2>
+      <p>Meldet euch einmal mit dem Google-Konto des Kanals an. Danach stehen hier Abonnenten, Aufrufe, Wiedergabezeit und die Zahlen je Video. Die Plattform darf nur lesen, nichts ändern.</p>
+      ${knopf('YouTube verbinden', 'primary') || '<p class="t-sub">Verbinden kann nur ein Admin.</p>'}</section>`;
+    return;
+  }
+  const abgelaufen = /abgelaufen/.test(sync?.info || '');
+  // Google liefert die letzten zwei bis drei Tage erst später
+  const bis = tage.at(-1)?.datum || today(), von = addDays(bis, -(Y.tage - 1)), vorVon = addDays(von, -Y.tage);
+  const jetzt = tage.filter((t) => t.datum >= von), vor = tage.filter((t) => t.datum >= vorVon && t.datum < von);
+  const delta = (f) => { const a = summe(jetzt, f), b = summe(vor, f); return b ? `<span class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))} %</span> ggü. ${Y.tage} Tagen davor` : '&nbsp;'; };
+  const netto = summe(jetzt, 'abos_neu') - summe(jetzt, 'abos_weg');
+  const kpi = (l, v, d) => `<div class="kpi"><div class="kpi-l"><span>${l}</span></div><div class="kpi-v">${v}</div><div class="kpi-d">${d}</div></div>`;
+  const seit = videos.filter((v) => v.veroeffentlicht_am && berlinDay(v.veroeffentlicht_am) >= von).length;
+  const sortiert = [...videos].sort(Y.sort === 'beliebt' ? (a, b) => (b.aufrufe || 0) - (a.aufrufe || 0) : (a, b) => String(b.veroeffentlicht_am).localeCompare(String(a.veroeffentlicht_am))).slice(0, 50);
+  box.innerHTML = `
+    ${abgelaufen ? `<div class="note kn-note">${icon('info')}<span>Der YouTube-Login ist abgelaufen. Die Zahlen sind von ${dmy(berlinDay(kanal.updated_at))}.</span>${knopf('Neu verbinden')}</div>` : ''}
+    <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${[[7, '7 Tage'], [28, '28 Tage'], [90, '90 Tage']].map(([n, l]) => `<button type="button" data-yz="${n}" aria-pressed="${Y.tage === n}">${l}</button>`).join('')}</div></div>
+    <div class="kpis vier">
+      ${kpi('Abonnenten', kanal.abos != null ? nf.format(kanal.abos) : '–', `${netto >= 0 ? '+' : '−'}${nf.format(Math.abs(netto))} in ${Y.tage} Tagen`)}
+      ${kpi('Aufrufe', nf.format(summe(jetzt, 'aufrufe')), delta('aufrufe'))}
+      ${kpi('Wiedergabezeit', `${nf.format(Math.round(summe(jetzt, 'minuten') / 60))} <small>Std.</small>`, delta('minuten'))}
+      ${kpi('Neue Videos', nf.format(seit), kanal.videos != null ? `${nf.format(kanal.videos)} insgesamt` : '&nbsp;')}
+    </div>
+    <section class="panel"><div class="panel-h"><h2>Aufrufe pro Tag</h2><span class="chart-leg"><span><i style="background:#e09a5f"></i>Neues Video</span><span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
+      <div class="panel-b">${jetzt.length ? '<div class="chart" id="yt-chart"></div>' : '<div class="empty">Noch keine Tageswerte.</div>'}</div></section>
+    <section class="panel"><div class="panel-h"><h2>Videos</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Aufrufe']].map(([n, l]) => `<button type="button" data-ys="${n}" aria-pressed="${Y.sort === n}">${l}</button>`).join('')}</div></div>
+      ${sortiert.length ? `<div class="yt-tab"><table class="t"><thead><tr><th>Video</th><th class="r">Aufrufe</th><th class="r">Likes</th><th class="r">Kommentare</th><th class="r">Ø angesehen</th></tr></thead><tbody>${sortiert.map((v) => `<tr>
+        <td><a class="yt-video" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">${v.bild_url ? `<img src="${esc(v.bild_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span><b>${esc(v.titel)}</b><span class="t-sub">${v.veroeffentlicht_am ? dmy(berlinDay(v.veroeffentlicht_am)) : ''}${v.dauer_s ? ` · ${minSek(v.dauer_s)} Min.` : ''}</span></span></a></td>
+        <td class="r num">${v.aufrufe != null ? nf.format(v.aufrufe) : '–'}</td><td class="r num">${v.likes != null ? nf.format(v.likes) : '–'}</td><td class="r num">${v.kommentare != null ? nf.format(v.kommentare) : '–'}</td>
+        <td class="r num">${v.schnitt_prozent != null ? `${nf.format(Math.round(v.schnitt_prozent))} % <span class="t-sub">${minSek(v.schnitt_s)}</span>` : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Noch keine öffentlichen Videos.</div>'}</section>
+    <p class="tour-hinweis">Stand ${dmy(berlinDay(kanal.updated_at))}, ${berlinTime(kanal.updated_at)} Uhr. Tageswerte liefert YouTube zwei bis drei Tage später nach.</p>`;
+  if (jetzt.length) {
+    const neu = new Map(videos.filter((v) => v.veroeffentlicht_am).map((v) => [berlinDay(v.veroeffentlicht_am), v.titel]));
+    saeulenDiagramm($('#yt-chart'), {
+      label: 'YouTube-Aufrufe pro Tag', durchschnitt: true, einheit: 'Aufrufe',
+      punkte: jetzt.map((t) => ({ d: t.datum, t, werte: { a: t.aufrufe || 0 }, markiert: neu.has(t.datum) })),
+      reihen: [{ k: 'a', name: 'Aufrufe', farbe: DIAGRAMM_FARBEN.rose }],
+      achse: (d) => dm(d),
+      titel: (p) => `<b>${TAGE[weekday(p.d)]}, ${dmy(p.d)}</b><br>${nf.format(p.t.aufrufe)} Aufrufe<br>${nf.format(Math.round(p.t.minuten / 60))} Std. angesehen<br>+${nf.format(p.t.abos_neu)} / −${nf.format(p.t.abos_weg)} Abos${p.markiert ? `<br>Neues Video: ${esc(neu.get(p.d))}` : ''}`,
+    });
+  }
+}

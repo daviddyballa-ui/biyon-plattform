@@ -436,11 +436,8 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 0 0 1px color-mix(in oklab, var(--bg) 50%, transparent), 0 1px 2px rgba(60, 40, 20, .05);
 }
 .rp td.cell-wrap > * { position: relative; z-index: 1; }
-.rp td.cell-wrap > .cbtn { position: absolute; z-index: 2; }
 .rp td.cell-wrap.has-bg { padding: 5px; }
-.rp td.cell-wrap.has-bg > .cell { padding: 7px 10px; border-radius: 12px; }
 .rp td.cell-wrap.has-bg::before { background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 62%, #fff) 0%, color-mix(in oklab, var(--bg) 22%, #fffdf9) 100%); }
-.rp td.cell-wrap.has-bg > :not(.cell):not(.cbtn) { margin: 0 2px 3px; }
 .rp .cell:focus { border-radius: 10px; }
 
 /* ---------- Hover-Werkzeuge als schwebende Pille über dem Eintrag (verdeckt keinen Text mehr) ---------- */
@@ -457,18 +454,6 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
   .item:hover .item-tools, .item:focus-within .item-tools { transform: none; }
   .item-tools button { width: 26px; height: 26px; border-radius: 99px; color: var(--ink-2); }
   .item-tools button:hover { background: rgba(120, 90, 60, .1); }
-
-  /* Redaktionsplan: Farbknopf genauso als kleine Pille an der Ecke */
-  .rp td.cell-wrap:hover, .rp td.cell-wrap:focus-within { z-index: 3; }
-  .cell-wrap .cbtn {
-    top: -11px; right: 8px; width: 28px; height: 28px; border-radius: 99px; z-index: 4;
-    background: rgba(255, 253, 249, .94); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-    box-shadow: 0 0 0 1px rgba(120, 90, 60, .12), 0 6px 16px rgba(40, 25, 10, .12); color: var(--ink-2);
-    transform: translateY(3px) scale(.97); transition: opacity 140ms ease-out, transform 180ms cubic-bezier(.23, 1, .32, 1);
-  }
-  .cell-wrap:hover .cbtn, .cell-wrap:focus-within .cbtn { transform: none; }
-  .cell-wrap .cbtn:hover { background: #fff; color: var(--ink); }
-  .rp td.cell-wrap > .cbtn { position: absolute; }
 }
 
 /* Seiten-Umschalter (z. B. Inspirationen / Trends) sieht aus wie jede andere Unterleiste */

@@ -1,10 +1,10 @@
-// Reels und Beiträge für Instagram, TikTok und Facebook über scheduled.so planen (Stories bleiben bei Storrito).
-// Alles läuft über die Edge Function "scheduled-api"; der API-Schlüssel liegt nur dort.
+// Reels, Beiträge und Videos planen: Instagram, TikTok, Facebook und YouTube über scheduled.so (Edge Function "scheduled-api"),
+// Threads über Storrito (Edge Function "storrito-api"). Storys plant js/stories.js. Die API-Schlüssel liegen nur in den Functions.
 // Exporte: initPlanen(sb), openPlanen(datumISO?), ladeGeplante(sb, lo, hi), geplanteChips(liste)
 import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.js';
 
 const FN = 'scheduled-api';
-const MAX = 2200;
+const MAX = 2200, MAX_THREADS = 500;
 const BUCKET = 'geplante-medien';
 const LS_PF = 'biyon.gp.plattformen';
 // Reihenfolge der App-Schalter oben im Dialog
@@ -12,21 +12,27 @@ const PF = {
   instagram: { name: 'Instagram', svg: '<rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="16.1" cy="7.9" r="1.05" fill="#fff"/>' },
   tiktok: { name: 'TikTok', svg: '<path fill="#fff" d="M16.4 5.6a4 4 0 0 1-.9-2.6h-2.9v11.6a2.45 2.45 0 1 1-2.45-2.45c.25 0 .5.04.73.1V9.3a5.4 5.4 0 1 0 4.62 5.34V8.83a6.9 6.9 0 0 0 4.05 1.3V7.25a4 4 0 0 1-3.15-1.65z"/>' },
   facebook: { name: 'Facebook', svg: '<path fill="#fff" d="M13.3 20v-7h2.35l.36-2.75h-2.7V8.5c0-.8.22-1.33 1.36-1.33h1.45V4.72a19 19 0 0 0-2.1-.11c-2.08 0-3.5 1.27-3.5 3.6v2.04H8.15V13h2.37v7z"/>' },
+  youtube: { name: 'YouTube', svg: '<path fill="#fff" d="M9.2 7.4v9.2l8-4.6z"/>' },
+  threads: { name: 'Threads', svg: '<path fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" d="M17.6 8.4C16.9 5.6 15 4.2 12.2 4.2c-4 0-6.2 2.9-6.2 7.8s2.2 7.8 6.2 7.8c3.3 0 5.6-1.8 5.6-4.4 0-2.7-2.3-4-5-4-2.3 0-3.7 1-3.7 2.6 0 1.4 1.1 2.3 2.6 2.3 2.1 0 3.2-1.4 3.2-3.8 0-2.3-1-3.5-2.9-3.5-1.2 0-2 .4-2.6 1.3"/>' },
 };
 export const appIcon = (k, cls = '') => PF[k] ? `<span class="gp-app gp-app-${k} ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24">${PF[k].svg}</svg></span>` : '';
 const handle = (k) => (k?.label || '').replace(/^[A-Z]{2}@/, '@') || k?.name || '';
-const kontoFuer = (pf) => (konten || []).find((k) => k.plattform === pf);
+const kontoFuer = (pf) => (pf === 'threads' ? storrito : konten || [])?.find((k) => k.plattform === pf && !k.getrennt);
+/** Kontoname für die Kanalseiten, null wenn nicht verbunden. Storys laufen über das Instagram-Konto bei Storrito. */
+export const kontoName = (pf, story) => { const k = story ? storrito.find((x) => x.plattform === 'instagram' && !x.getrennt) : kontoFuer(pf); return k ? handle(k) : null; };
 const MB = 1024 * 1024;
 const TYPEN = {
-  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 1024 * MB, hint: 'Ein Video (MP4 oder MOV, bis 1 GB, so viel nimmt Instagram an). Hochformat 9:16 passt am besten.' },
+  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 500 * MB, hint: 'Ein Video (MP4 oder MOV, bis 500 MB). Hochformat 9:16 passt am besten.' },
   beitrag: { accept: 'image/jpeg,image/png', mimes: ['image/jpeg', 'image/png'], max: 30 * MB, hint: 'Ein Bild (JPG oder PNG, bis 30 MB). Am sichersten ist JPG.' },
 };
-const STATUS = { draft: 'Entwurf', scheduled: 'geplant', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
-const WEG = new Set(['deleted', 'soft_deleted', 'cancelled', 'canceled']);
-const FEHLER = new Set(['failed', 'validation_failed', 'linkedin_limit_exceeded']);
+export const STATUS = { draft: 'Entwurf', scheduled: 'geplant', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
+export const WEG = new Set(['deleted', 'soft_deleted', 'cancelled', 'canceled']);
+export const FEHLER = new Set(['failed', 'validation_failed', 'linkedin_limit_exceeded']);
 
 let sb, dlg;
-let konten = null; // [{id,label,platform,plattform,name,instagram}]
+let konten = null; // scheduled.so: [{id,label,platform,plattform,name,instagram}]
+let storrito = []; // Storrito: [{id,plattform,name,getrennt,facebook,…}]
+let kontenLauf = null;
 let s = null;      // Zustand des offenen Dialogs
 
 /* ---------- Start ---------- */
@@ -55,15 +61,15 @@ export function initPlanen(client) {
     const chip = e.target.closest('[data-gp]');
     if (chip) { e.preventDefault(); openGeplant(chip.dataset.gp); return; }
     const neu = e.target.closest('[data-gp-neu]');
-    if (neu) { e.preventDefault(); openPlanen(neu.dataset.gpNeu || undefined); }
+    if (neu) { e.preventDefault(); openPlanen(neu.dataset.gpNeu || undefined, neu.dataset.gpPf); }
   });
 }
 
-/** Neuen Reel/Beitrag planen, optional mit vorausgewähltem Tag ('JJJJ-MM-TT'). */
-export function openPlanen(datumISO) {
+/** Neuen Reel/Beitrag planen, optional mit vorausgewähltem Tag ('JJJJ-MM-TT') und Kanal. */
+export function openPlanen(datumISO, kanal, text = '') {
   if (!dlg) throw new Error('initPlanen(sb) zuerst aufrufen');
   const d = /^\d{4}-\d{2}-\d{2}$/.test(datumISO || '') ? datumISO : today();
-  s = neuerZustand({ datum: d < today() ? today() : d, zeit: startZeit(d) });
+  s = neuerZustand({ caption: text, datum: d < today() ? today() : d, zeit: startZeit(d), ...(PF[kanal] ? { plattformen: [kanal], vonKanal: true } : {}) });
   zeichne();
   dlg.showModal();
   ladeKonten();
@@ -74,6 +80,8 @@ async function openGeplant(id) {
   if (!dlg) return;
   const { data: row, error } = await sb.from('geplante_posts').select('*').eq('id', id).maybeSingle();
   if (error || !row) { toast('Eintrag nicht gefunden'); return; }
+  // Storys und Threads-Beiträge zeigt js/stories.js
+  if (row.storrito_id) { window.dispatchEvent(new CustomEvent('storrito:oeffnen', { detail: row })); return; }
   const t = row.geplant_fuer ? new Date(row.geplant_fuer) : null;
   s = neuerZustand({
     row,
@@ -84,6 +92,7 @@ async function openGeplant(id) {
     zeit: t ? berlinTime(t) : '18:00',
     plattformen: (row.daten?.connections || (row.daten?.connection ? [{ ...row.daten.connection, plattform: row.daten.connection.plattform || 'instagram' }] : [])).map((c) => c.plattform).filter(Boolean),
     medienName: row.daten?.media?.[0]?.name || '',
+    ytTitel: row.daten?.youtube?.titel || '', ytSichtbar: row.daten?.youtube?.sichtbar || 'public',
   });
   zeichne();
   dlg.showModal();
@@ -93,7 +102,8 @@ async function openGeplant(id) {
 function neuerZustand(x) {
   return Object.assign({
     row: null, art: 'reel', trial: false, caption: '', datum: today(), zeit: '18:00', sofort: false,
-    plattformen: gemerkt(), medienName: '',
+    plattformen: gemerkt(), medienName: '', vonKanal: false,
+    ytTitel: '', ytSichtbar: 'public', threadsText: '', link: null, storritoUrl: null, threadsId: crypto.randomUUID(),
     mediaId: null, datei: null, preview: null, upload: null, busy: false, msg: null, loeschen: false,
     key: crypto.randomUUID(),
   }, x);
@@ -103,6 +113,12 @@ function gemerkt() {
   return ['instagram'];
 }
 const mitIG = () => s?.plattformen.includes('instagram');
+const mitYT = () => s?.plattformen.includes('youtube');
+const mitThreads = () => s?.plattformen.includes('threads');
+const mitScheduled = () => s?.plattformen.some((p) => p !== 'threads');
+const nurThreads = () => mitThreads() && !mitScheduled();
+const maxText = () => (nurThreads() ? MAX_THREADS : MAX);
+const artName = (art, trial, pfs = []) => (art === 'story' ? 'Story' : art === 'reel' ? (trial ? 'Trial-Reel' : pfs.length && pfs.every((p) => p === 'youtube' || p === 'threads') ? 'Video' : 'Reel') : 'Beitrag');
 const istFertig = () => s?.row?.status === 'published';
 const istEntwurf = () => s?.row?.status === 'draft';
 
@@ -111,7 +127,7 @@ const istEntwurf = () => s?.row?.status === 'draft';
 export async function ladeGeplante(client, lo, hi) {
   const c = client || sb;
   const { data, error } = await c.from('geplante_posts')
-    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,plattformen:daten->connections')
+    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,storrito_id,plattformen:daten->connections')
     .gte('geplant_fuer', lo).lte('geplant_fuer', hi).order('geplant_fuer');
   if (error) return [];
   return data.filter((r) => !WEG.has(r.status));
@@ -123,22 +139,37 @@ export async function renderGeplante(client, lo, hi) {
   return m;
 }
 /** HTML-Chips für einen Tag (Liste aus ladeGeplante). Klick öffnet den Dialog. */
+/** Geplanten Eintrag auf einen anderen Termin legen, auch beim jeweiligen Dienst. Liefert {ok, reason, dienst}. */
+export async function umplanen(row, tag, zeit) {
+  const wann = berlinISO(tag, zeit);
+  if (row.status === 'draft') {
+    const { error } = await sb.from('geplante_posts').update({ geplant_fuer: wann }).eq('id', row.id);
+    return error ? { ok: false, reason: error.message } : { ok: true };
+  }
+  if (Date.parse(wann) < Date.now() + 3 * 60e3) return { ok: false, reason: `${zeit} Uhr ist an diesem Tag schon vorbei. Bitte im Eintrag eine spätere Uhrzeit wählen.` };
+  const r = row.storrito_id ? await rufe('storrito-api', 'umplanen', { id: row.id, wann }) : await call('post_update', { id: row.id, scheduled_for: wann });
+  return { ...r, dienst: row.storrito_id ? 'Storrito' : 'scheduled.so' };
+}
+/** Verschieben geht, solange der Beitrag noch nicht raus ist. */
+const ziehbar = (r) => !r.laeuft && (r.status === 'draft' || (r.status === 'scheduled' && Date.parse(r.geplant_fuer) > Date.now() + 60e3));
 export function geplanteChips(list) {
   if (!list?.length) return '';
   return `<div class="ext gp-ext">${list.map((r) => {
-    const name = r.art === 'reel' ? (r.trial_reel ? 'Trial-Reel' : 'Reel') : 'Beitrag';
     const st = STATUS[r.status] || r.status || '';
     const cls = r.status === 'scheduled' ? 'geplant' : FEHLER.has(r.status) ? 'fehler' : r.status === 'draft' ? 'entwurf' : '';
     const titel = (r.caption || '').split('\n')[0].slice(0, 90);
     const pfs = Array.isArray(r.plattformen) ? r.plattformen.map((c) => c?.plattform).filter((x) => PF[x]) : [];
-    return `<button type="button" class="x gp-chip ${cls}" data-gp="${esc(r.id)}" title="${esc(titel || name)}${pfs.length ? ' · ' + pfs.map((x) => PF[x].name).join(', ') : ''}${r.fehler ? ' · ' + esc(r.fehler) : ''}">${icon(r.art === 'reel' ? 'reel' : 'bild')}<span>${name} <small>${esc(st)} ${r.geplant_fuer ? berlinTime(r.geplant_fuer) : ''}</small></span>${pfs.length ? `<span class="gp-chip-apps">${pfs.map((x) => appIcon(x, 'mini')).join('')}</span>` : ''}</button>`;
+    const name = artName(r.art, r.trial_reel, pfs);
+    return `<button type="button" class="x gp-chip ${cls}${r.laeuft ? ' laeuft' : ''}" ${ziehbar(r) ? 'draggable="true" ' : ''}data-gp="${esc(r.id)}" title="${esc(titel || name)}${pfs.length ? ' · ' + pfs.map((x) => PF[x].name).join(', ') : ''}${r.fehler ? ' · ' + esc(r.fehler) : ''}">${icon(r.art === 'story' ? 'story' : r.art === 'reel' ? 'reel' : 'bild')}<span>${name} <small>${r.laeuft ? 'wird umgeplant' : esc(st)} ${r.geplant_fuer ? berlinTime(r.geplant_fuer) : ''}</small></span>${pfs.length ? `<span class="gp-chip-apps">${pfs.map((x) => appIcon(x, 'mini')).join('')}</span>` : ''}</button>`;
   }).join('')}</div>`;
 }
 
 /* ---------- Server ---------- */
-async function call(action, payload = {}) {
+const call = (action, payload) => rufe(FN, action, payload);
+/** Edge Function aufrufen, Antwort immer als {ok, reason, …}. */
+export async function rufe(fn, action, payload = {}) {
   try {
-    const { data, error } = await sb.functions.invoke(FN, { body: { action, ...payload } });
+    const { data, error } = await sb.functions.invoke(fn, { body: { action, ...payload } });
     if (error) {
       let reason = error.message || 'Unbekannter Fehler';
       try { const b = await error.context?.json?.(); if (b?.reason) reason = b.reason; } catch { /* egal */ }
@@ -149,20 +180,33 @@ async function call(action, payload = {}) {
 }
 const ohneToken = (r) => /SCHEDULED_API_TOKEN/.test(r?.reason || '');
 
+/** Verbundene Konten beider Dienste, einmal je Sitzung. Fehlgeschlagenes wird beim nächsten Mal neu versucht. */
+export function holeKonten() {
+  kontenLauf ||= Promise.all([rufe(FN, 'connections'), rufe('storrito-api', 'konten')]).then(([a, b]) => {
+    if (a.ok) konten = a.connections || [];
+    if (b.ok) storrito = b.konten || [];
+    if (!a.ok || !b.ok) kontenLauf = null;
+    return {
+      scheduledFehler: a.ok ? null : ohneToken(a) ? 'Scheduled ist noch nicht verbunden. Es fehlt der API-Schlüssel in Supabase (Secret SCHEDULED_API_TOKEN).' : 'Konten konnten nicht geladen werden: ' + a.reason,
+      storritoFehler: b.ok ? null : 'Storrito antwortet nicht: ' + b.reason,
+      storrito, stickerJs: b.sticker_js || null,
+    };
+  });
+  return kontenLauf;
+}
 async function ladeKonten() {
-  if (konten) { zeichneKonten(); return; }
-  const r = await call('connections');
+  const r = await holeKonten();
   if (!s) return;
-  if (!r.ok) {
-    s.msg = ohneToken(r)
-      ? { art: 'info', text: 'Scheduled ist noch nicht verbunden. Sobald der API-Schlüssel in Supabase hinterlegt ist (Secret SCHEDULED_API_TOKEN), könnt ihr hier Reels und Beiträge planen.' }
-      : { art: 'err', text: 'Konten konnten nicht geladen werden: ' + r.reason };
-    s.keinZugang = true;
+  if (r.scheduledFehler) {
+    s.msg = { art: 'err', text: r.scheduledFehler };
+    s.keinZugang = !storrito.some((k) => k.plattform === 'threads');
+    konten ||= [];
     zeichne();
     return;
   }
-  konten = r.connections || [];
-  zeichneKonten();
+  // Nicht verbundene Kanäle nicht vorauswählen
+  if (!s.row) s.plattformen = s.plattformen.filter(kontoFuer);
+  zeichne();
 }
 
 /* ---------- Upload ---------- */
@@ -170,10 +214,19 @@ async function waehleDatei(file) {
   if (!s || istFertig()) return;
   const t = TYPEN[s.art];
   if (!t.mimes.includes(file.type)) { setMsg('err', s.art === 'reel' ? 'Bitte ein Video im Format MP4 oder MOV wählen.' : 'Bitte ein Bild im Format JPG oder PNG wählen.'); return; }
-  if (file.size > t.max) { setMsg('err', s.art === 'reel' ? 'Das Video ist größer als 1 GB, das nimmt Instagram nicht an. Bitte kleiner exportieren (z. B. 1080 × 1920, H.264).' : `Die Datei ist zu groß (höchstens ${Math.round(t.max / MB)} MB).`); return; }
+  if (file.size > t.max) { setMsg('err', s.art === 'reel' ? 'Das Video ist größer als 500 MB. Bitte kleiner exportieren (z. B. 1080 × 1920, H.264).' : `Die Datei ist zu groß (höchstens ${Math.round(t.max / MB)} MB).`); return; }
   if (s.preview) URL.revokeObjectURL(s.preview);
-  Object.assign(s, { datei: file, preview: URL.createObjectURL(file), mediaId: null, medienName: file.name, upload: { p: 0, text: 'Wird hochgeladen …' }, msg: null, busy: true });
-  zeichneMedium(); zeichneKnoepfe();
+  Object.assign(s, { datei: file, preview: URL.createObjectURL(file), mediaId: null, link: null, storritoUrl: null, medienName: file.name, msg: null });
+  // Nur Threads gewählt: hochgeladen wird erst beim Planen, direkt zu Storrito
+  if (!mitScheduled()) { s.upload = null; zeichneMedium(); zeichneMsg(); zeichneKnoepfe(); return; }
+  try { await zuScheduled(); } catch (e) { setMsg('err', 'Hochladen fehlgeschlagen: ' + (e.message || e)); }
+}
+
+/** Gewählte Datei zu scheduled.so laden (setzt s.mediaId). */
+async function zuScheduled() {
+  const file = s.datei;
+  Object.assign(s, { upload: { p: 0, text: 'Wird hochgeladen …' }, msg: null, busy: true });
+  zeichneMedium(); zeichneKnoepfe(); zeichneMsg();
   const meins = s;
   try {
     const id = await hochladen(file, (p, text) => { if (s !== meins) return; s.upload = { p, text: text || s.upload?.text }; zeichneFortschritt(); });
@@ -182,8 +235,8 @@ async function waehleDatei(file) {
     s.upload = { p: 1, text: 'Hochgeladen' };
   } catch (e) {
     if (s !== meins) return;
-    s.upload = null; s.datei = null; s.medienName = '';
-    setMsg('err', 'Hochladen fehlgeschlagen: ' + (e.message || e));
+    s.upload = null;
+    throw e;
   } finally {
     if (s === meins) { s.busy = false; zeichneMedium(); zeichneKnoepfe(); }
   }
@@ -195,7 +248,9 @@ async function nimmLink() {
   const url = $('#gp-link', dlg)?.value.trim();
   if (!url) { setMsg('err', 'Bitte einen Dropbox- oder Google-Drive-Link einfügen.'); $('#gp-link', dlg)?.focus(); return; }
   if (s.preview) URL.revokeObjectURL(s.preview);
-  Object.assign(s, { datei: null, preview: null, mediaId: null, medienName: '', upload: { p: 0.05, text: 'Link wird geprüft …' }, msg: null, busy: true });
+  Object.assign(s, { datei: null, preview: null, mediaId: null, storritoUrl: null, link: url, medienName: 'Video aus dem Link', upload: null, msg: null });
+  if (!mitScheduled()) { zeichneMedium(); zeichneMsg(); zeichneKnoepfe(); return; }
+  Object.assign(s, { upload: { p: 0.05, text: 'Link wird geprüft …' }, busy: true });
   zeichneMedium(); zeichneKnoepfe();
   const meins = s;
   try {
@@ -215,10 +270,9 @@ async function nimmLink() {
     if (s !== meins) return;
     const mb = r.size_bytes ? ` (${Math.round(r.size_bytes / MB)} MB)` : '';
     Object.assign(s, { mediaId: r.media_id, medienName: (r.filename || 'Video') + mb, upload: { p: 1, text: 'Übernommen' } });
-    if (r.size_bytes > 1024 * MB) setMsg('err', 'Achtung: Das Video ist größer als 1 GB. Instagram lehnt es wahrscheinlich ab.');
   } catch (e) {
     if (s !== meins) return;
-    s.upload = null;
+    s.upload = null; s.link = null; s.medienName = '';
     setMsg('err', 'Link konnte nicht übernommen werden: ' + (e.message || e));
   } finally {
     if (s === meins) { s.busy = false; zeichneMedium(); zeichneKnoepfe(); }
@@ -244,6 +298,17 @@ async function hochladen(file, onP) {
   const st = await call('media_status', { media_id: c.media_id });
   if (st.ok && /fail|error|reject/i.test(st.status || '')) throw new Error('scheduled.so hat die Datei nicht angenommen (' + st.status + ')');
   return c.media_id;
+}
+
+/** Datei zu Storrito laden, liefert das Medium für storrito-api. Blockiert der Browser den Weg, geht es über Supabase. */
+export async function zuStorrito(file, onP) {
+  const r = await rufe('storrito-api', 'hochladen', { mime: file.type, groesse: file.size });
+  if (!r.ok) throw new Error(r.reason);
+  const video = file.type.startsWith('video/');
+  try { await xhr('PUT', r.upload_url, file, { 'Content-Type': file.type }, onP); return { url: r.url, video, name: file.name }; } catch (e) {
+    if (e.status !== 0) throw e;
+    return { pfad: await inStorage(file, onP), video, name: file.name };
+  }
 }
 
 function xhr(method, url, body, headers, onProgress) {
@@ -278,11 +343,15 @@ async function inStorage(file, onP) {
 async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   if (!s || s.busy) return;
   const caption = s.caption;
-  if (caption.length > MAX) return setMsg('err', `Der Text ist ${caption.length - MAX} Zeichen zu lang.`);
+  if (caption.length > maxText()) return setMsg('err', `Der Text ist ${caption.length - maxText()} Zeichen zu lang.`);
   const neu = !s.row;
-  const conns = s.plattformen.map((p) => { const k = kontoFuer(p); return k ? { id: k.id, label: k.label || k.name, plattform: p } : null; }).filter(Boolean);
-  if (neu && !conns.length) return setMsg('err', 'Bitte oben mindestens eine Plattform wählen.');
-  if (neu && !s.mediaId) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video hochladen.' : 'Bitte zuerst ein Bild hochladen.');
+  const conns = s.plattformen.filter((p) => p !== 'threads').map((p) => { const k = kontoFuer(p); return k ? { id: k.id, label: k.label || k.name, plattform: p } : null; }).filter(Boolean);
+  if (neu && !conns.length && !mitThreads()) return setMsg('err', 'Bitte oben mindestens eine Plattform wählen.');
+  if (neu && !s.mediaId && !s.datei && !s.link) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video wählen.' : 'Bitte zuerst ein Bild wählen.');
+  if (neu && modus === 'entwurf' && mitThreads()) return setMsg('err', 'Threads kennt keine Entwürfe. Bitte Threads abwählen oder gleich planen.');
+  if (mitYT() && modus === 'planen' && !s.ytTitel.trim()) { setMsg('err', 'Bitte einen Titel für YouTube eintragen.'); $('#gp-yt-titel', dlg)?.focus(); return; }
+  const threadsText = (s.threadsText.trim() || caption).trim();
+  if (neu && mitThreads() && threadsText.length > MAX_THREADS) { setMsg('err', `Threads erlaubt höchstens ${MAX_THREADS} Zeichen. Bitte unten einen kürzeren Text für Threads eintragen.`); return; }
   let when = null;
   if (modus === 'planen' && !s.sofort) {
     if (!s.datum || !s.zeit) return setMsg('err', 'Bitte Datum und Uhrzeit wählen.');
@@ -290,15 +359,23 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
     if (Date.parse(when) < Date.now() + 3 * 60e3) return setMsg('err', 'Der Zeitpunkt muss mindestens 3 Minuten in der Zukunft liegen. Für sofort nehmt „Sofort posten“.');
   }
   const wunsch = s.datum && s.zeit ? berlinISO(s.datum, s.zeit) : null;
-  s.busy = true; s.msg = null; zeichneKnoepfe(modus); zeichneMsg();
   try {
-    let r;
+    if (neu && conns.length && !s.mediaId && s.datei) await zuScheduled();
+    if (neu && conns.length && !s.mediaId) throw new Error('Bitte den Link noch einmal mit „Übernehmen“ bestätigen.');
+  } catch (e) { setMsg('err', e.message || String(e)); return; }
+  s.busy = true; s.msg = null; zeichneKnoepfe(modus); zeichneMsg();
+  const pfs = [...s.plattformen];
+  let teil = false; // scheduled.so ist durch, Threads noch nicht
+  try {
+    let r = { ok: true };
     if (modus === 'retry') {
       r = await call('post_retry', { id: s.row.id });
     } else if (neu) {
+      if (conns.length) {
       const base = {
         art: s.art, trial_reel: s.art === 'reel' && s.trial && mitIG(), caption, connections: conns,
         media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }],
+        ...(mitYT() ? { video_title: s.ytTitel.trim(), visibility: s.ytSichtbar } : {}),
       };
       if (modus === 'entwurf') Object.assign(base, { draft: true, scheduled_for: wunsch });
       else if (s.sofort) base.publish_now = true;
@@ -309,9 +386,22 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
         if (dry.valid === false) throw new Error(dry.reason || 'scheduled.so lehnt den Beitrag ab' + (dry.code ? ` (${dry.code})` : ''));
       }
       r = await call('post_create', { ...base, idempotency_key: s.key });
-      if (!r.ok) s.key = crypto.randomUUID();
+      if (!r.ok) { s.key = crypto.randomUUID(); throw new Error(r.reason + (r.code ? ` (${r.code})` : '')); }
+      }
+      if (mitThreads()) {
+        teil = conns.length > 0;
+        if (!s.storritoUrl) {
+          if (s.datei) {
+            s.upload = { p: 0, text: 'Wird für Threads hochgeladen …' }; zeichneFortschritt();
+            s.storritoUrl = await zuStorrito(s.datei, (p) => { if (s) { s.upload = { p, text: 'Wird für Threads hochgeladen …' }; zeichneFortschritt(); } });
+          } else s.storritoUrl = { link: s.link, video: true, name: s.medienName };
+        }
+        const th = await rufe('storrito-api', 'threads_planen', { id: s.threadsId, ...(s.sofort ? { sofort: true } : { wann: when }), text: threadsText, medium: s.storritoUrl });
+        if (!th.ok) throw new Error(th.reason);
+        r = r.row ? r : th;
+      }
     } else {
-      const upd = { id: s.row.id, caption, trial_reel: s.art === 'reel' && mitIG() ? s.trial : undefined };
+      const upd = { id: s.row.id, caption, trial_reel: s.art === 'reel' && mitIG() ? s.trial : undefined, ...(mitYT() ? { video_title: s.ytTitel.trim(), visibility: s.ytSichtbar } : {}) };
       if (s.mediaId) Object.assign(upd, { media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }] });
       if (modus === 'planen') { if (s.sofort) upd.publish_now = true; else upd.scheduled_for = when; }
       r = await call('post_update', upd);
@@ -321,7 +411,7 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
       // Entwurf bleibt Entwurf; gewünschten Tag lokal merken
       if (wunsch) await sb.from('geplante_posts').update({ geplant_fuer: wunsch }).eq('id', s.row.id);
     }
-    const name = (s.art === 'reel' ? (s.trial && mitIG() ? 'Trial-Reel' : 'Reel') : 'Beitrag') + (s.plattformen.length > 1 ? ` (${s.plattformen.map((p) => PF[p]?.name).join(', ')})` : '');
+    const name = artName(s.art, s.trial && mitIG(), pfs) + (pfs.length > 1 ? ` (${pfs.map((p) => PF[p]?.name).join(', ')})` : '');
     const row = r.row || s.row;
     const sofort = s.sofort;
     s.busy = false;
@@ -334,6 +424,15 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   } catch (e) {
     if (!s) return;
     s.busy = false;
+    if (teil) {
+      // Der erste Teil steht schon: nur Threads bleibt zum erneuten Versuch gewählt
+      s.plattformen = ['threads']; s.vonKanal = true;
+      if (s.caption.length > MAX_THREADS) s.caption = threadsText;
+      zeichne();
+      setMsg('err', `${pfs.filter((p) => p !== 'threads').map((p) => PF[p].name).join(', ')} ist geplant. Nur Threads hat nicht geklappt: ${e.message || e}`);
+      window.dispatchEvent(new CustomEvent('geplant:geaendert'));
+      return;
+    }
     setMsg('err', e.message || String(e));
     zeichneKnoepfe();
   }
@@ -359,9 +458,9 @@ function onClick(e) {
   if (b.dataset.art && !s.row && !s.busy) {
     if (s.art !== b.dataset.art) {
       s.art = b.dataset.art;
-      if (s.art !== 'reel') s.trial = false;
+      if (s.art !== 'reel') { s.trial = false; s.plattformen = s.plattformen.filter((p) => p !== 'youtube'); }
       if (s.preview) URL.revokeObjectURL(s.preview);
-      Object.assign(s, { mediaId: null, datei: null, preview: null, upload: null, medienName: '' });
+      Object.assign(s, { mediaId: null, datei: null, preview: null, upload: null, medienName: '', link: null, storritoUrl: null });
       zeichne();
     }
     return;
@@ -369,8 +468,8 @@ function onClick(e) {
   if (b.dataset.pf && !s.row && !s.busy) {
     const p = b.dataset.pf;
     s.plattformen = s.plattformen.includes(p) ? s.plattformen.filter((x) => x !== p) : Object.keys(PF).filter((x) => x === p || s.plattformen.includes(x));
-    localStorage.setItem(LS_PF, JSON.stringify(s.plattformen));
-    zeichnePlattformen(); zeichneTrial();
+    if (!s.vonKanal) localStorage.setItem(LS_PF, JSON.stringify(s.plattformen));
+    zeichnePlattformen(); zeichneTrial(); zeichneExtra(); zeichneZaehler(); zeichneKnoepfe();
     return;
   }
   if (b.dataset.wann) { s.sofort = b.dataset.wann === 'sofort'; zeichneWann(); zeichneKnoepfe(); return; }
@@ -387,11 +486,14 @@ function onClick(e) {
 function onInput(e) {
   if (!s) return;
   if (e.target.id === 'gp-caption') { s.caption = e.target.value; zeichneZaehler(); }
+  else if (e.target.id === 'gp-yt-titel') s.ytTitel = e.target.value;
+  else if (e.target.id === 'gp-th-text') { s.threadsText = e.target.value; const z = $('#gp-th-n', dlg); z.textContent = `${s.threadsText.length} / ${MAX_THREADS}`; }
 }
 function onChange(e) {
   if (!s) return;
   const t = e.target;
   if (t.id === 'gp-trial') s.trial = t.checked;
+  else if (t.id === 'gp-yt-sicht') s.ytSichtbar = t.value;
   else if (t.id === 'gp-datum') s.datum = t.value;
   else if (t.id === 'gp-zeit') s.zeit = t.value;
   else if (t.id === 'gp-file' && t.files?.[0]) { waehleDatei(t.files[0]); t.value = ''; }
@@ -403,7 +505,7 @@ function zeichne() {
   if (!s) return;
   const r = s.row;
   const fertig = istFertig();
-  const titel = !r ? 'Reel oder Beitrag planen' : fertig ? 'Gepostet' : istEntwurf() ? 'Entwurf bearbeiten' : 'Geplanten Beitrag bearbeiten';
+  const titel = !r ? (s.vonKanal && s.plattformen.length === 1 ? `Für ${PF[s.plattformen[0]].name} planen` : 'Beitrag planen') : fertig ? 'Gepostet' : istEntwurf() ? 'Entwurf bearbeiten' : 'Geplanten Beitrag bearbeiten';
   dlg.innerHTML = `
   <form method="dialog" class="gp-form" novalidate>
     <header class="gp-h">
@@ -425,7 +527,7 @@ function zeichne() {
       <div class="gp-row">
         <span class="gp-l" id="gp-art-l">Art</span>
         <div class="seg" role="group" aria-labelledby="gp-art-l">
-          ${['reel', 'beitrag'].map((a) => `<button type="button" data-art="${a}" aria-pressed="${s.art === a}" ${r ? 'disabled' : ''}>${icon(a === 'reel' ? 'reel' : 'bild')}${a === 'reel' ? 'Reel' : 'Beitrag'}</button>`).join('')}
+          ${['reel', 'beitrag'].map((a) => `<button type="button" data-art="${a}" aria-pressed="${s.art === a}" ${r ? 'disabled' : ''}>${icon(a === 'reel' ? 'reel' : 'bild')}${a === 'reel' ? 'Reel/Video' : 'Bild'}</button>`).join('')}
         </div>
       </div>
 
@@ -443,6 +545,7 @@ function zeichne() {
           <div class="gp-count num" id="gp-count" aria-live="polite"></div>
         </div>
       </div>
+      <div id="gp-extra"></div>
 
       ${fertig ? '' : `
       <div class="gp-row gp-top">
@@ -452,22 +555,35 @@ function zeichne() {
     </div>
     <footer class="gp-f" id="gp-f"></footer>
   </form>`;
-  zeichneMsg(); zeichnePlattformen(); zeichneTrial(); zeichneMedium(); zeichneZaehler(); zeichneWann(); zeichneKnoepfe();
+  zeichneMsg(); zeichnePlattformen(); zeichneTrial(); zeichneMedium(); zeichneExtra(); zeichneZaehler(); zeichneWann(); zeichneKnoepfe();
 }
 
-function zeichneKonten() { zeichnePlattformen(); zeichneKnoepfe(); }
+/** Zusatzfelder: Titel und Sichtbarkeit für YouTube, eigener kurzer Text für Threads. */
+function zeichneExtra() {
+  const box = $('#gp-extra', dlg); if (!box || !s) return;
+  const fest = istFertig() ? 'disabled' : '';
+  box.innerHTML = `${mitYT() ? `<div class="gp-row gp-top"><label class="gp-l" for="gp-yt-titel">YouTube</label><div class="gp-felder">
+      <input class="input" id="gp-yt-titel" maxlength="100" value="${esc(s.ytTitel)}" placeholder="Titel des Videos" ${fest}>
+      <label class="sr" for="gp-yt-sicht">Sichtbarkeit</label>
+      <select class="select" id="gp-yt-sicht" ${fest}>${[['public', 'Öffentlich'], ['unlisted', 'Nicht gelistet'], ['private', 'Privat']].map(([k, l]) => `<option value="${k}"${s.ytSichtbar === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="gp-hint">Der Text oben wird zur Beschreibung.</span></div></div>` : ''}
+    ${mitThreads() && !s.row ? `<div class="gp-row gp-top"><label class="gp-l" for="gp-th-text">Threads</label><div class="gp-cap">
+      ${nurThreads() ? '' : `<textarea class="input gp-kurz" id="gp-th-text" rows="3" maxlength="${MAX_THREADS}" placeholder="Eigener Text für Threads. Leer lassen, dann gilt der Text oben.">${esc(s.threadsText)}</textarea><div class="gp-count num" id="gp-th-n">${s.threadsText.length} / ${MAX_THREADS}</div>`}
+      <span class="gp-hint">Threads bekommt das Bild oder Video im Hochformat 9:16 und lässt sich nach dem Planen nur noch löschen.</span></div></div>` : ''}`;
+}
 
 function zeichnePlattformen() {
   const box = $('#gp-pf', dlg); if (!box || !s) return;
   const fix = !!s.row;
-  const geladen = !!konten;
+  const geladen = !!konten || !!s.keinZugang;
   box.innerHTML = `<div class="gp-pf" role="group" aria-labelledby="gp-pf-l">${Object.keys(PF).map((p) => {
     const k = kontoFuer(p);
     const an = s.plattformen.includes(p);
     const fehlt = geladen && !k;
-    const aus = fix || s.keinZugang || !geladen || fehlt;
-    const unter = fehlt ? 'nicht verbunden' : k ? handle(k) : '';
-    return `<button type="button" class="gp-pfb ${an && !fehlt ? 'an' : ''}" data-pf="${p}" aria-pressed="${an && !fehlt}" ${aus ? 'disabled' : ''} title="${esc(fehlt ? `${PF[p].name} ist bei scheduled.so nicht verbunden` : PF[p].name)}">
+    const nurVideo = p === 'youtube' && s.art !== 'reel';
+    const aus = fix || !geladen || fehlt || nurVideo;
+    const unter = fehlt ? 'nicht verbunden' : nurVideo ? 'nur Videos' : k ? handle(k) : '';
+    return `<button type="button" class="gp-pfb ${an && !fehlt ? 'an' : ''}" data-pf="${p}" aria-pressed="${an && !fehlt}" ${aus ? 'disabled' : ''} title="${esc(fehlt ? `${PF[p].name} ist bei ${p === 'threads' ? 'Storrito' : 'scheduled.so'} nicht verbunden` : PF[p].name)}">
       ${appIcon(p)}<span class="gp-pft"><b>${PF[p].name}</b>${unter ? `<small>${esc(unter)}</small>` : ''}</span></button>`;
   }).join('')}</div>`;
 }
@@ -481,7 +597,7 @@ function zeichneTrial() {
     <label class="gp-switch">
       <input type="checkbox" role="switch" id="gp-trial" ${s.trial ? 'checked' : ''} ${istFertig() ? 'disabled' : ''} aria-describedby="gp-trial-h">
       <span class="gp-track" aria-hidden="true"></span>
-      <span><b>Trial-Reel${nurIG ? ' auf Instagram' : ''}</b><small id="gp-trial-h">Wird zuerst nur Nicht-Followern gezeigt. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.${nurIG ? ` Auf ${s.plattformen.filter((p) => p !== 'instagram').map((p) => PF[p].name).join(' und ')} erscheint es normal.` : ''}</small></span>
+      <span><b>Trial-Reel${nurIG ? ' auf Instagram' : ''}</b><small id="gp-trial-h">Wird zuerst nur Nicht-Followern gezeigt. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.${nurIG ? ` Auf ${s.plattformen.filter((p) => p !== 'instagram').map((p) => PF[p].name).join(', ')} erscheint es normal.` : ''}</small></span>
     </label>
   </div>`;
 }
@@ -495,8 +611,8 @@ function zeichneMedium() {
     inhalt = s.art === 'reel'
       ? `<video class="gp-pv" src="${esc(s.preview)}" muted playsinline controls preload="metadata"></video>`
       : `<img class="gp-pv" src="${esc(s.preview)}" alt="Vorschau">`;
-  } else if (s.row || s.mediaId) {
-    inhalt = `<div class="gp-vorhanden">${icon(s.art === 'reel' ? 'reel' : 'bild')}<span>${esc(s.medienName || (s.art === 'reel' ? 'Video' : 'Bild'))} ist bei scheduled.so hinterlegt</span></div>`;
+  } else if (s.row || s.mediaId || s.link) {
+    inhalt = `<div class="gp-vorhanden">${icon(s.art === 'reel' ? 'reel' : 'bild')}<span>${esc(s.medienName || (s.art === 'reel' ? 'Video' : 'Bild'))}${s.row || s.mediaId ? ' ist bei scheduled.so hinterlegt' : ''}</span></div>`;
   } else inhalt = '';
   box.innerHTML = `
     ${inhalt}
@@ -528,7 +644,7 @@ function zeichneFortschritt() {
 
 function zeichneZaehler() {
   const el = $('#gp-count', dlg); if (!el || !s) return;
-  const n = s.caption.length;
+  const n = s.caption.length, MAX = maxText();
   el.textContent = `${n.toLocaleString('de-DE')} / ${MAX.toLocaleString('de-DE')}`;
   el.classList.toggle('over', n > MAX);
   el.classList.toggle('nah', n > MAX - 100 && n <= MAX);
@@ -569,7 +685,7 @@ function zeichneKnoepfe(laeuft) {
        <button type="button" class="btn ghost" data-act="nicht-loeschen" ${s.busy ? 'disabled' : ''}>Nein</button>`
     : `<button type="button" class="btn ghost gp-danger-text" data-act="loeschen" ${s.busy ? 'disabled' : ''}>Löschen</button>`) : '';
   const retry = r && FEHLER.has(r.status) ? `<button type="button" class="btn" data-act="retry" ${aus}>${warte('retry', 'Wird versucht …', 'Erneut versuchen')}</button>` : '';
-  const entwurf = !r || istEntwurf() ? `<button type="button" class="btn" data-act="entwurf" ${aus}>${warte('entwurf', 'Wird gespeichert …', 'Als Entwurf speichern')}</button>` : '';
+  const entwurf = (!r && !nurThreads()) || istEntwurf() ? `<button type="button" class="btn" data-act="entwurf" ${aus}>${warte('entwurf', 'Wird gespeichert …', 'Als Entwurf speichern')}</button>` : '';
   const planLabel = s.sofort ? 'Jetzt posten' : r && !istEntwurf() ? 'Änderungen speichern' : 'Planen';
   f.innerHTML = `${loesch}<span class="spacer"></span>
     ${s.loeschen ? '' : `<button type="button" class="btn ghost" data-act="abbrechen" ${s.busy ? 'disabled' : ''}>Abbrechen</button>${retry}${entwurf}

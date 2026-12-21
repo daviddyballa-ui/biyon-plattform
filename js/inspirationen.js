@@ -119,7 +119,7 @@ function kiHtml(x, p, offen) {
   if (aLaeuft) teile.push(`<p class="ki-stand"><span class="ki-dot"></span>Video wird analysiert, das dauert ein bis zwei Minuten.</p>`);
   if (x.transkript_info) teile.push(`<p class="ki-info">${icon('info')}<span>${esc(x.transkript_info)}</span></p>`);
   if (x.analyse_info && x.analyse_status === 'fehler') teile.push(`<p class="ki-info">${icon('info')}<span>Analyse: ${esc(x.analyse_info)}</span></p>`);
-  if (x.hook) teile.push(`<p class="ki-hook"><span class="ki-l">Hook</span>„${esc(x.hook)}“</p>`);
+  if (x.hook) teile.push(`<p class="ki-hook"><span class="ki-l">Einstieg</span>„${esc(x.hook)}“</p>`);
   if (x.biyon_text) teile.push(`<div class="ki-biyon"><div class="ki-kopf"><span class="ki-l">In Biyons Worten</span><button class="btn ghost sm" type="button" data-copy="biyon_text">${icon('copy')}Kopieren</button></div><p>${esc(x.biyon_text)}</p></div>`);
   if (x.uebersetzung) teile.push(`<details data-k="ue"${auf('ue')}><summary>Übersetzung</summary><div class="ki-text">${esc(x.uebersetzung)}</div></details>`);
   if (x.transkript) teile.push(`<details data-k="tr"${auf('tr')}><summary>${x.transkript_status === 'keine_sprache' ? 'Liedtext' : textPost ? 'Originaltext' : 'Transkript'}${x.sprache ? ` <span class="ki-sp">${esc(x.sprache)}</span>` : ''}</summary><div class="ki-text">${esc(x.transkript)}</div><button class="btn ghost sm" type="button" data-copy="transkript">${icon('copy')}Kopieren</button></details>`);
@@ -145,7 +145,7 @@ function analyseHtml(a, auf) {
   const zeilen = [];
   const z = (titel, v) => { const h = wert(v); if (h) zeilen.push(`<div class="ki-z"><span class="ki-l">${titel}</span><div>${h}</div></div>`); };
   z('Worum es geht', a.summary);
-  z('Hook', a.hook);
+  z('Einstieg', a.hook);
   z('Format', a.format);
   z('Aufbau', a.structure);
   const pc = a.pacing;

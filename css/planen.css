@@ -141,3 +141,7 @@ img.gp-pv { background: var(--bg-2); }
 @media (prefers-reduced-motion: reduce) { .gp-pfb, .gp-app { transition: none; } }
 .gp-link { display: flex; gap: 8px; margin-top: 8px; }
 .gp-link .input { flex: 1; min-width: 0; height: 34px; }
+.gp-felder { display: grid; gap: 8px; }
+.gp-felder .select { width: auto; justify-self: start; }
+.gp-felder .gp-hint { margin: 0; }
+.gp-cap textarea.gp-kurz { min-height: 70px; }

@@ -64,7 +64,7 @@ function neuesRetreat(btn) {
 function retreatLoeschen(btn) {
   const r = retreats.find((x) => x.id === aktiv); if (!r) return;
   popover(btn, `<h4>„${esc(r.name)}“ löschen?</h4>
-    <p class="pop-hint">Das Retreat und seine To-do-Liste werden endgültig gelöscht. Zugeordnete Werbekampagnen bleiben erhalten, sind dann aber keinem Retreat mehr zugeordnet. Leads in der Lead-App bleiben unverändert.</p>
+    <p class="pop-hint">Das Retreat und seine To-do-Liste werden endgültig gelöscht. Zugeordnete Werbekampagnen bleiben erhalten, sind dann aber keinem Retreat mehr zugeordnet. Interessenten in der Lead-App bleiben unverändert.</p>
     <div class="row" style="gap:6px;padding:4px 6px 2px"><button class="btn" type="button" data-v="nein">Abbrechen</button><button class="btn danger" type="button" data-v="ja">Endgültig löschen</button></div>`,
   async (v) => {
     if (v === 'nein') { closePop(); return; }
@@ -123,25 +123,25 @@ function render() {
     </section>
 
     <div class="kpis">
-      ${kpi('Leads', nf.format(totalLeads), r.lead_quelle ? `${neu7} neu in den letzten 7 Tagen` : 'laut Meta-Kampagne')}
-      ${kpi('Von Kahled kontaktiert', r.lead_quelle ? `${nf.format(kont.length)} <small class="of">von ${nf.format(ls.length)}</small>` : '–', r.lead_quelle ? (ls.length - kont.length ? `<b class="down">${nf.format(ls.length - kont.length)} noch offen</b>` : '<b class="up">alle kontaktiert</b>') : 'keine Lead-Liste verbunden')}
+      ${kpi('Interessenten', nf.format(totalLeads), r.lead_quelle ? `${neu7} neu in den letzten 7 Tagen` : 'laut Meta-Kampagne')}
+      ${kpi('Von Kahled kontaktiert', r.lead_quelle ? `${nf.format(kont.length)} <small class="of">von ${nf.format(ls.length)}</small>` : '–', r.lead_quelle ? (ls.length - kont.length ? `<b class="down">${nf.format(ls.length - kont.length)} noch offen</b>` : '<b class="up">alle kontaktiert</b>') : 'keine Liste verbunden')}
       ${kpi('Fix dabei', nf.format(buyers.length), frei != null ? `${nf.format(frei)} von ${nf.format(r.plaetze)} Plätzen frei` : '')}
       ${kpi('Umsatz', umsatz ? eur.format(umsatz) : '–', ls.length ? `Abschlussquote ${nf2.format((buyers.length / ls.length) * 100)} %` : '')}
       ${kpi('Werbekosten', spend ? eur.format(spend) : '–', ksAktiv.length ? `${ksAktiv.length} Kampagne aktiv · ${eur.format(ksAktiv.reduce((s, k) => s + (Number(k.tagesbudget) || 0), 0))} pro Tag` : ks.length ? 'Kampagne pausiert' : 'keine Kampagne zugeordnet')}
-      ${kpi('Kosten pro Lead', cpl ? eur.format(cpl) : '–', cplMeta && r.lead_quelle ? `laut Meta: ${eur.format(cplMeta)} (${nf.format(metaLeads)} Leads)` : cpl ? `${nf.format(seitStart)} Leads seit Kampagnenstart${kStart ? ' am ' + dmy(kStart) : ''}` : spend ? 'noch keine Leads seit Kampagnenstart' : '', 'Meta-Werbekosten geteilt durch die Leads, die seit Start der Kampagne reingekommen sind')}
+      ${kpi('Kosten pro Interessent', cpl ? eur.format(cpl) : '–', cplMeta && r.lead_quelle ? `laut Meta: ${eur.format(cplMeta)} (${nf.format(metaLeads)} Interessenten)` : cpl ? `${nf.format(seitStart)} Interessenten seit Kampagnenstart${kStart ? ' am ' + dmy(kStart) : ''}` : spend ? 'noch keine Interessenten seit Kampagnenstart' : '', 'Meta-Werbekosten geteilt durch die Interessenten, die seit Start der Kampagne reingekommen sind')}
     </div>
     ${kSync ? `<div class="sync-line">Werbedaten Stand ${dm(berlinDay(kSync))}, ${berlinTime(kSync)} Uhr · ${ks.map((k) => esc(k.name)).join(' · ')}</div>` : ''}
 
     </div>
-    <div data-sub="Leads">
+    <div data-sub="Interessenten">
     ${r.lead_quelle ? `<div class="grid2">
-      <section class="panel"><div class="panel-h"><h2>Leads</h2><span class="sub">${nf.format(ls.length)} seit ${r.leads_ab ? dmy(r.leads_ab) : 'Start'}</span><span class="spacer"></span>
+      <section class="panel"><div class="panel-h"><h2>Interessenten</h2><span class="sub">${nf.format(ls.length)} seit ${r.leads_ab ? dmy(r.leads_ab) : 'Start'}</span><span class="spacer"></span>
         <div class="seg" id="lead-filter" role="group" aria-label="Filter">${[['alle', 'Alle'], ['offen', 'Nicht kontaktiert'], ['kontaktiert', 'Kontaktiert'], ['gebucht', 'Gebucht']].map(([k, l]) => `<button type="button" data-lf="${k}" aria-pressed="${leadFilter === k}">${l}</button>`).join('')}</div></div>
         <div class="panel-b tbl-wrap" id="lead-table"></div></section>
       <div style="display:flex;flex-direction:column;gap:12px">
-        <section class="panel"><div class="panel-h"><h2>Woher die Leads kommen</h2></div><div class="panel-b">${Object.entries(quellen).sort((a, b) => b[1] - a[1]).map(([q, n]) => `<div class="hbar"><div class="lab">${esc(QUELLE[q] || q)}</div><div class="track"><div class="fill" style="width:${(n / ls.length) * 100}%"></div></div><div class="v">${nf.format(n)}</div></div>`).join('') || '<div class="empty">Noch keine Leads.</div>'}</div></section>
+        <section class="panel"><div class="panel-h"><h2>Woher die Interessenten kommen</h2></div><div class="panel-b">${Object.entries(quellen).sort((a, b) => b[1] - a[1]).map(([q, n]) => `<div class="hbar"><div class="lab">${esc(QUELLE[q] || q)}</div><div class="track"><div class="fill" style="width:${(n / ls.length) * 100}%"></div></div><div class="v">${nf.format(n)}</div></div>`).join('') || '<div class="empty">Noch keine Interessenten.</div>'}</div></section>
         <section class="panel"><div class="panel-h"><h2>Fix dabei</h2><span class="sub">gekauft</span></div><div class="panel-b"><ul class="upnext">${buyers.map((l) => `<li><div class="d"><b>${TAGE[weekday(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))]}</b>${dmy(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))}</div><div class="x"><div>${esc(l.name || 'Ohne Namen')}</div><div style="color:var(--muted);font-size:12.5px">${l.betrag ? eur.format(l.betrag) : ''}${l.zahlart ? ' · ' + esc(l.zahlart) : ''}</div></div></li>`).join('') || '<li class="empty" style="display:block">Noch keine Buchung.</li>'}</ul></div></section>
-      </div></div>` : `<div class="note" style="margin-bottom:12px">${icon('info')}<span>${ks.length ? 'Für dieses Retreat liefen die Leads nur über das Meta-Formular. Eine Lead-Liste mit Kontaktstatus gibt es dafür nicht in der Lead-App.' : `Noch keine Werbekampagne zugeordnet. Meta-Lead-Kampagnen mit „${esc(r.name)}“ im Namen werden beim nächsten Abgleich automatisch hier angezeigt.`}</span></div>`}
+      </div></div>` : `<div class="note" style="margin-bottom:12px">${icon('info')}<span>${ks.length ? 'Für dieses Retreat liefen die Anfragen nur über das Meta-Formular. Eine Liste mit Kontaktstatus gibt es dafür nicht in der Lead-App.' : `Noch keine Werbekampagne zugeordnet. Meta-Kampagnen mit „${esc(r.name)}“ im Namen werden beim nächsten Abgleich automatisch hier angezeigt.`}</span></div>`}
 
     </div>
     ${/n[äa]chste schritt/i.test(r.name) && raten.length ? `<div data-sub="Zahlungen">${zahlungenHtml()}</div>` : ''}
@@ -172,7 +172,7 @@ function fact(label, f, v, type) {
 
 function renderLeads(ls) {
   const list = ls.filter((l) => leadFilter === 'alle' || (leadFilter === 'offen' ? !kontaktiert(l) && !gebucht(l) : leadFilter === 'kontaktiert' ? kontaktiert(l) : gebucht(l)));
-  if (!list.length) { $('#lead-table').innerHTML = '<div class="empty">Keine Leads in dieser Auswahl.</div>'; return; }
+  if (!list.length) { $('#lead-table').innerHTML = '<div class="empty">Keine Interessenten in dieser Auswahl.</div>'; return; }
   $('#lead-table').innerHTML = `<table class="t"><thead><tr><th>Eingang</th><th>Name</th><th>Quelle</th><th>Kontakt</th><th>Status</th></tr></thead><tbody>
     ${list.slice(0, 200).map((l) => { const d = berlinDay(l.created_at); return `<tr>
       <td style="white-space:nowrap">${TAGE[weekday(d)]}, ${dm(d)}<br><span style="color:var(--muted)">${berlinTime(l.created_at)} Uhr</span></td>

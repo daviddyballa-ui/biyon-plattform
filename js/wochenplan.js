@@ -1,4 +1,4 @@
-// Wochenplan: Montag bis Sonntag, To-dos mit Farbe, Legende, Priorität, Drag & Drop, Termine aus „Team Biyon“.
+// Wochenplan: Montag bis Sonntag, To-dos mit Farbe, Legende, Priorität, Drag & Drop, Termine aus Biyons Kalender.
 import { zeigeAbrechnungsErinnerung } from './erinnerung.js';
 import { initDaily, loadDaily } from './daily.js';
 import {
@@ -98,7 +98,7 @@ export async function loadWochenplan(quiet) {
   const [a, b, c] = await Promise.all([
     sb.from('wp_items').select('*').eq('woche', week).order('position'),
     sb.from('wp_legende').select('*').order('position'),
-    sb.from('termine').select('*').gte('beginn', addDays(week, -1)).lte('beginn', addDays(week, 8)).order('beginn'),
+    sb.from('termine').select('*').eq('kalender', 'Biyon David').gte('beginn', addDays(week, -1)).lte('beginn', addDays(week, 8)).order('beginn'),
   ]);
   const err = a.error || b.error || c.error;
   if (err) { $('#wp-week').innerHTML = `<div class="note" style="margin:16px">${icon('info')}<span>Wochenplan konnte nicht geladen werden: ${esc(err.message)}</span></div>`; return; }
@@ -122,7 +122,7 @@ function render() {
       <div class="day-h"><h2>${name}</h2><span>${dm(d)}</span></div>
       ${BEREICHE.filter((b) => b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
       <hr class="day-rule">
-      ${tm.length ? `<div class="termine">${tm.map((x) => { const mac = String(x.id || '').startsWith('mac:'); return `<div class="termin${mac ? ' termin-mac' : ''}" title="Termin aus „${esc(x.kalender)}“${mac ? ' (vom Mac)' : ''}">${icon('cal')}<span><b>${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}${mac ? '<i class="termin-k">Kalender</i>' : ''}</span></div>`; }).join('')}</div>` : ''}
+      ${tm.length ? `<div class="termine">${tm.map((x) => { const mac = x.kalender === 'Biyon David' || String(x.id || '').startsWith('mac:'); return `<div class="termin${mac ? ' termin-mac' : ''}" title="Termin aus „${esc(x.kalender)}“">${icon('cal')}<span><b>${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}${mac ? '<i class="termin-k">Kalender</i>' : ''}</span></div>`; }).join('')}</div>` : ''}
       ${BEREICHE.filter((b) => !b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
     </section>`;
   }).join('');
