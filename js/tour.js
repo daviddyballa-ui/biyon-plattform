@@ -370,13 +370,12 @@ function erwarteteAbrechnungen() {
 }
 
 // PDF des Veranstalters im Browser auslesen (pdf.js). Gespeichert werden nur die erkannten Zahlen, nicht die Datei.
-const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
 let pdfVorschau = null;
 const geldLesen = (t) => Number(t.replace(/[€\s]/g, '').replace(/\./g, '').replace(',', '.'));
 async function pdfZeilen(file) {
-  const pdfjs = await import(PDFJS + 'pdf.min.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
-  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdfjs = await import('./vendor/pdf-4.10.38.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker-4.10.38.min.mjs', import.meta.url).href;
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const zeilen = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const inhalt = await (await doc.getPage(n)).getTextContent();

@@ -44,7 +44,7 @@ function syncControls() {
 }
 
 // Zahlen rollen beim Wechsel des Zeitraums zum neuen Wert (NumberFlow), statt hart zu springen
-const numberFlow = import('https://esm.sh/number-flow@0.6.2').catch(() => null);
+const numberFlow = import('./vendor/number-flow-0.6.2.js').catch(() => null);
 const letzteZahl = new Map();
 async function zahlenBeleben(root) {
   if (!(await numberFlow)) return;

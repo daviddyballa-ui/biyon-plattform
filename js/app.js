@@ -1,5 +1,5 @@
 // Start, Anmeldung per Magic Link, Navigation.
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from './vendor/supabase-2.120.1.js';
 import { $, $$, esc, berlinDay, berlinTime, dm, today, toast, closePop } from './util.js';
 import { subnav, subWaehlen } from './subnav.js';
 import { setzeZugang, zugang, darf } from './rechte.js';

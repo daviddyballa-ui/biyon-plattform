@@ -67,6 +67,7 @@ export function initStories(client) {
   window.addEventListener('message', (e) => {
     const f = $('#st-frame', dlg);
     if (!f || e.source !== f.contentWindow || !e.data?.story || !s) return;
+    if (e.data.da) { f.contentWindow.postMessage({ skript: stickerJs }, '*'); return; }
     if (e.data.bereit) { s.rahmen = true; vorschau(); return; }
     if (s.voll !== !!e.data.voll) { s.voll = !!e.data.voll; zeichneVoll(); }
   });
@@ -227,17 +228,13 @@ function storyHtml(src, alsVideo) {
 function rahmen() {
   const b = $('#st-rahmen', dlg);
   if (!b || !s || !stickerJs || !(s.bild || s.link || s.sticker.length) || $('#st-frame', b)) return;
-  b.innerHTML = '<iframe id="st-frame" title="Vorschau der Story" sandbox="allow-scripts" tabindex="-1"></iframe>';
+  b.innerHTML = '<iframe id="st-frame" src="story-rahmen.html" title="Vorschau der Story" sandbox="allow-scripts" tabindex="-1"></iframe>';
   s.rahmen = false;
-  $('#st-frame', b).srcdoc = `<!doctype html><html lang="de"><meta charset="utf-8"><style>body{margin:0;overflow:hidden}</style><body><div id="w"></div>
-<script src="${esc(stickerJs)}"></` + `script><script>
-addEventListener('message', function (e) { if (e.source !== parent) return; document.getElementById('w').innerHTML = e.data; setTimeout(function () { var c = document.querySelector('[data-spalte]'), h = 0; if (c) { h = c.scrollHeight > c.clientHeight + 2; } parent.postMessage({ story: 1, voll: h }, '*'); }, 350); });
-parent.postMessage({ story: 1, bereit: 1 }, '*');</` + 'script></body></html>';
 }
 let takt;
 function vorschau() {
   clearTimeout(takt);
-  takt = setTimeout(() => { const f = $('#st-frame', dlg); if (f && s?.rahmen) f.contentWindow.postMessage(storyHtml(s.bild || '', false), '*'); }, 120);
+  takt = setTimeout(() => { const f = $('#st-frame', dlg); if (f && s?.rahmen) f.contentWindow.postMessage({ html: storyHtml(s.bild || '', false) }, '*'); }, 120);
 }
 
 /* ---------- Planen ---------- */

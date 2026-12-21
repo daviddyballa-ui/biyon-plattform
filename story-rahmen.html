@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Vorschau einer Story. Läuft nur abgeschottet (iframe sandbox="allow-scripts") in js/stories.js; nur hier darf das Sticker-Skript von Storrito laufen. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://*.storrito.com; style-src 'unsafe-inline' https://*.storrito.com; img-src https: data: blob:; media-src https: data: blob:; font-src https: data:; base-uri 'none'; form-action 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Vorschau der Story</title>
+  <style>body{margin:0;overflow:hidden}</style>
+</head>
+<body><div id="w"></div>
+<script>
+(function () {
+  // Ohne Abschottung hätte der Inhalt Zugriff auf die Anmeldung der Plattform: dann gar nichts tun.
+  if (self.origin !== 'null' || parent === self) return;
+  // Storritos Skript zeichnet auf Retina-Bildschirmen doppelt so groß, die Sticker ragen dann aus der Story.
+  Object.defineProperty(window, 'devicePixelRatio', { value: 1 });
+  var heim = new URL(location.href).origin, geladen = false;
+  addEventListener('message', function (e) {
+    if (e.source !== parent || e.origin !== heim || !e.data) return;
+    if (e.data.skript && !geladen) {
+      geladen = true;
+      var js = document.createElement('script');
+      js.src = e.data.skript;
+      js.onload = js.onerror = function () { parent.postMessage({ story: 1, bereit: 1 }, heim); };
+      document.body.appendChild(js);
+      return;
+    }
+    if (typeof e.data.html !== 'string') return;
+    document.getElementById('w').innerHTML = e.data.html;
+    setTimeout(function () {
+      var c = document.querySelector('[data-spalte]');
+      parent.postMessage({ story: 1, voll: !!c && c.scrollHeight > c.clientHeight + 2 }, heim);
+    }, 350);
+  });
+  parent.postMessage({ story: 1, da: 1 }, heim);
+})();
+</script>
+</body>
+</html>
