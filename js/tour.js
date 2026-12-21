@@ -479,9 +479,13 @@ function flugHtml(t) {
   if (!r) return `${kopf}<span class="fl-info">Über 5 Stunden Fahrt: Flüge ab Köln/Bonn oder Düsseldorf werden gesucht …</span>`;
   const neu = `<button type="button" class="btn ghost fl-neu" data-flug-neu="${esc(flugKey(t))}">Neu suchen</button>`;
   if (r.fehler) return `${kopf}<span class="fl-info">Flugsuche fehlgeschlagen: ${esc(r.fehler)}</span>${neu}`;
-  const ziel = (r.flughaefen || []).map((f) => `${esc(f.name)} (${esc(f.code)}, ${f.km} km)`).join(', ');
+  const namen = { CGN: 'Köln-Bonn', DUS: 'Düsseldorf', ...Object.fromEntries((r.flughaefen || []).map((f) => [f.code, f.name])), ...(r.namen || {}) };
+  const fh = (code) => code ? `${esc(namen[code] || code)} (${esc(code)})` : '';
+  const zuShow = new Map((r.flughaefen || []).map((f) => [f.code, f]));
+  const ziel = (r.flughaefen || []).map((f) => fh(f.code)).join(', ');
+  const weiter = (code) => { const f = zuShow.get(code); return f?.fahrt_min != null ? `<em class="fl-weiter">dann ${dauer(f.fahrt_min)} Fahrt nach ${esc(t.stadt)}${f.fahrt_km != null ? ` (${nf.format(Math.round(f.fahrt_km))} km)` : ''}</em>` : ''; };
   const wann = r.tag === 'show' ? `am Showtag früh, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}` : `am Vortag, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}`;
-  const liste = (r.fluege || []).map((f) => `<li><b>${esc(f.ab)}</b> ${esc(f.von)} → <b>${esc(f.an)}</b> ${esc(f.nach)}${f.ueber_nacht ? ' (+1)' : ''}<span>${esc(f.airline)}${f.nummer ? ` ${esc(f.nummer)}` : ''} · ${f.stopps ? `${f.stopps} Umstieg${f.umstieg ? ` in ${esc(f.umstieg)}` : ''}` : 'Direkt'}${f.dauer ? ` · ${esc(f.dauer)}` : ''}${f.preis ? ` · ab ${eur0.format(f.preis)}` : ''}</span></li>`).join('');
+  const liste = (r.fluege || []).map((f) => `<li><b>${esc(f.ab)}</b> ${fh(f.von)} → <b>${esc(f.an)}</b> ${fh(f.nach)}${f.ueber_nacht ? ' (+1)' : ''}${weiter(f.nach)}<span>${esc(f.airline)}${f.nummer ? ` ${esc(f.nummer)}` : ''} · ${f.stopps ? `${f.stopps} Umstieg${f.umstieg ? ` in ${String(f.umstieg).split(/,\s*/).map(fh).join(', ')}` : ''}` : 'Direkt'}${f.dauer ? ` · Flug ${esc(f.dauer)}` : ''}${f.preis ? ` · ab ${eur0.format(f.preis)}` : ''}</span></li>`).join('');
   const stand = r.gesucht_at ? new Date(r.gesucht_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   return `${kopf}<div class="fl-box">
     <div class="fl-kopf">${(r.fluege || []).length ? `Flüge ${wann}` : `Keine Flüge gefunden (${wann})`} nach ${ziel}</div>

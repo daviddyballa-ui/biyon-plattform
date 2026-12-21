@@ -1020,8 +1020,9 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .bl-flug .fl-box { grid-column: 2 / -1; display: grid; gap: 6px; }
 .bl-flug .fl-kopf { font-weight: 600; }
 .bl-flug ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.bl-flug li { font-variant-numeric: tabular-nums; }
+.bl-flug ul li { display: block; padding: 0; border: 0; font-variant-numeric: tabular-nums; }
 .bl-flug li span { display: block; color: var(--muted); font-size: 11.5px; }
 .bl-flug .fl-fuss { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 12px; }
 .bl-flug .fl-fuss span { color: var(--muted); }
 .bl-flug .fl-neu { height: 24px; font-size: 11.5px; }
+.bl-flug .fl-weiter { display: block; font-style: normal; color: var(--ink, inherit); font-size: 12px; margin-top: 1px; }
