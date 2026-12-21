@@ -9,12 +9,21 @@ let week = monday(today());
 let items = [], legende = [], termine = [];
 let pendingReload = false;
 const BEREICHE = [
+  { k: 'kopf', l: 'Oben unter dem Tag', kopf: true },
   { k: 'top', l: 'Wichtigste To-Dos', open: true },
   { k: 'routine', l: 'Routine Aufgaben' },
   { k: 'lesen', l: 'Lesen / Lernen' },
   { k: 'notizen', l: 'Notizen' },
 ];
 const PRIO = { 1: 'Hoch', 2: 'Mittel', 3: 'Niedrig' };
+/** Schrift wie in Notion: orange fett für Wichtiges, gelb, nur fett. */
+const SCHRIFT = [
+  { k: 'normal', l: 'Normal', v: { textfarbe: null, fett: false } },
+  { k: 'wichtig', l: 'Wichtig (orange, fett)', v: { textfarbe: '#C8640F', fett: true } },
+  { k: 'gelb', l: 'Gelb', v: { textfarbe: '#A87A12', fett: false } },
+  { k: 'fett', l: 'Fett', v: { textfarbe: null, fett: true } },
+];
+const schriftVon = (it) => SCHRIFT.find((x) => (x.v.textfarbe || null) === (it.textfarbe || null) && x.v.fett === !!it.fett)?.k || 'normal';
 const openSecs = new Set(JSON.parse(localStorage.getItem('biyon.wp.open') || '[]'));
 
 export function initWochenplan(client) {
@@ -79,8 +88,10 @@ function render() {
     const tm = termine.filter((x) => berlinDay(x.beginn) === d);
     return `<section class="day ${d === t ? 'today' : d < t ? 'past' : ''}" data-tag="${tag}" aria-label="${name}, ${dm(d)}">
       <div class="day-h"><h2>${name}</h2><span>${dm(d)}</span></div>
+      ${BEREICHE.filter((b) => b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
+      <hr class="day-rule">
       ${tm.length ? `<div class="termine">${tm.map((x) => `<div class="termin" title="Termin aus „${esc(x.kalender)}“">${icon('cal')}<span><b>${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}</span></div>`).join('')}</div>` : ''}
-      ${BEREICHE.map((b) => sectionHtml(tag, b, m)).join('')}
+      ${BEREICHE.filter((b) => !b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
     </section>`;
   }).join('');
 }
@@ -89,7 +100,8 @@ function sectionHtml(tag, b, m) {
   const list = listOf(tag, b.k);
   const lis = list.map((it) => itemHtml(it, m)).join('');
   const add = `<div class="add">${icon('plus')}<label class="sr" for="add-${tag}-${b.k}">Neue Aufgabe in ${b.l}, ${TAGE[tag]}</label><input id="add-${tag}-${b.k}" data-add data-tag="${tag}" data-bereich="${b.k}" placeholder="${b.k === 'notizen' ? 'Notiz' : 'Aufgabe'} hinzufügen" autocomplete="off"></div>`;
-  if (b.open) return `<div class="sec"><div class="sec-h">${b.l}${list.length ? ` <span class="cnt">${list.filter((x) => x.erledigt).length}/${list.length}</span>` : ''}</div><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</div>`;
+  if (b.kopf) return `<ul class="items kopf" data-tag="${tag}" data-bereich="${b.k}" aria-label="${b.l}">${lis}</ul>`;
+  if (b.open) return `<div class="sec"><div class="sec-h"><span class="sec-mark">${b.l}</span>${list.length ? ` <span class="cnt">${list.filter((x) => x.erledigt).length}/${list.length}</span>` : ''}</div><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</div>`;
   const key = `${b.k}`;
   const open = list.length > 0 || openSecs.has(key);
   return `<details class="sec" data-k="${key}" ${open ? 'open' : ''}><summary class="sec-h">${icon('right')}${b.l}${list.length ? ` <span class="cnt">${list.length}</span>` : ''}</summary><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</details>`;
@@ -98,15 +110,16 @@ function sectionHtml(tag, b, m) {
 function itemHtml(it, m) {
   const c = colorOf(it, m);
   const lg = it.legende_id ? m.get(it.legende_id) : null;
-  return `<li class="item ${it.erledigt ? 'done' : ''} ${it.prio ? 'has-prio' : ''}" draggable="true" data-id="${it.id}">
+  const st = [it.textfarbe ? `color:${it.textfarbe}` : '', it.fett ? 'font-weight:650' : ''].filter(Boolean).join(';');
+  return `<li class="item ${it.erledigt ? 'done' : ''} ${it.prio ? 'has-prio' : ''} ${it.ebene ? 'sub' : ''} ${c ? 'has-bg' : ''}" draggable="true" data-id="${it.id}" ${c ? `style="--bg:${c}"` : ''}>
     <input type="checkbox" class="cb" ${it.erledigt ? 'checked' : ''} aria-label="Erledigt: ${esc(it.text)}">
-    <div class="txt ${c ? 'hl' : ''}" contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-label="Aufgabe" ${c ? `style="background:${c}"` : ''}>${esc(it.text)}</div>
+    <div class="txt" contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-label="Aufgabe" ${st ? `style="${st}"` : ''}>${esc(it.text)}</div>
     <div class="item-tools">
       <button type="button" data-act="prio" aria-haspopup="dialog" aria-expanded="false" title="Priorität" aria-label="Priorität setzen">${icon('flag')}</button>
       <button type="button" data-act="color" aria-haspopup="dialog" aria-expanded="false" title="Farbe und Legende" aria-label="Farbe setzen">${icon('palette')}</button>
       <button type="button" data-act="more" aria-haspopup="dialog" aria-expanded="false" title="Verschieben oder löschen" aria-label="Weitere Aktionen">${icon('dots')}</button>
     </div>
-    <div class="item-meta">${it.prio ? `<span class="prio p${it.prio}">P${it.prio} ${PRIO[it.prio]}</span>` : ''}${lg ? `<span class="lgtag">${esc(lg.name)}</span>` : ''}</div>
+    <div class="item-meta">${it.prio ? `<span class="prio p${it.prio}" title="Priorität ${PRIO[it.prio]}">P${it.prio}</span>` : ''}${lg && !c ? `<span class="lgtag">${esc(lg.name)}</span>` : ''}</div>
   </li>`;
 }
 
@@ -161,6 +174,12 @@ function onKey(e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); t.blur(); }
     if (e.key === 'Escape') { t.textContent = t.dataset.orig ?? t.textContent; t.blur(); }
     if ((e.metaKey || e.ctrlKey) && ['0', '1', '2', '3'].includes(e.key)) { e.preventDefault(); const li = t.closest('.item'); setPrio(li.dataset.id, +e.key || null); }
+    if (e.key === 'Tab') {
+      // Tab rückt ein (Unteraufgabe), Shift+Tab wieder aus, wie in Notion
+      e.preventDefault(); const li = t.closest('.item'); const it = items.find((x) => x.id === li.dataset.id);
+      const ebene = e.shiftKey ? 0 : 1;
+      if (it && it.ebene !== ebene) { li.classList.toggle('sub', !!ebene); patch(it.id, { ebene }); }
+    }
   }
 }
 function onBlur(e) {
@@ -188,12 +207,14 @@ function onClick(e) {
     (v) => { closePop(); setPrio(id, +v || null); });
   }
   if (b.dataset.act === 'color') {
-    popover(b, `<h4>Legende</h4>${legende.map((l) => `<button class="opt" data-v="lg:${l.id}" aria-pressed="${it.legende_id === l.id && !it.farbe}"><i style="background:${l.farbe}"></i>${esc(l.name)}</button>`).join('') || '<div style="padding:4px 6px;color:var(--muted)">Noch keine Legende</div>'}
+    popover(b, `<h4>Schrift</h4>${SCHRIFT.map((x) => `<button class="opt" data-v="s:${x.k}" aria-pressed="${schriftVon(it) === x.k}"><span class="schrift-${x.k}">Aa</span>${x.l}</button>`).join('')}
+      <hr><h4>Legende</h4>${legende.map((l) => `<button class="opt" data-v="lg:${l.id}" aria-pressed="${it.legende_id === l.id && !it.farbe}"><i style="background:${l.farbe}"></i>${esc(l.name)}</button>`).join('') || '<div style="padding:4px 6px;color:var(--muted)">Noch keine Legende</div>'}
       <hr><h4>Eigene Farbe</h4><div class="row">${FARBEN.map((f) => `<button class="swatch" data-v="c:${f.farbe}" style="background:${f.farbe}" aria-pressed="${it.farbe === f.farbe}" title="${f.name}" aria-label="${f.name}"></button>`).join('')}</div>
       <hr><button class="opt" data-v="none">Keine Farbe</button>`,
     (v) => {
       closePop();
-      if (v === 'none') patch(id, { farbe: null, legende_id: null }).then(render);
+      if (v.startsWith('s:')) patch(id, SCHRIFT.find((x) => x.k === v.slice(2)).v).then(render);
+      else if (v === 'none') patch(id, { farbe: null, legende_id: null }).then(render);
       else if (v.startsWith('lg:')) patch(id, { legende_id: v.slice(3), farbe: null }).then(render);
       else patch(id, { farbe: v.slice(2), legende_id: null }).then(render);
     });
@@ -205,9 +226,11 @@ function onClick(e) {
         <label class="sr" for="mv-day">Tag</label><select class="select" id="mv-day">${dayOpts}</select>
         <label class="sr" for="mv-sec">Bereich</label><select class="select" id="mv-sec">${secOpts}</select>
         <button class="btn primary" data-v="move" style="justify-content:center">Verschieben</button></div>
-      <hr><button class="opt danger" data-v="del">Löschen</button>`,
+      <hr><button class="opt" data-v="ebene">${it.ebene ? 'Ausrücken' : 'Als Unteraufgabe einrücken'}</button>
+      <button class="opt danger" data-v="del">Löschen</button>`,
     async (v, el, pop) => {
       if (v === 'del') { closePop(); remove(id); }
+      if (v === 'ebene') { closePop(); await patch(id, { ebene: it.ebene ? 0 : 1 }); render(); }
       if (v === 'move') {
         const dv = pop.querySelector('#mv-day').value, sec = pop.querySelector('#mv-sec').value; closePop();
         if (dv === 'next') {
