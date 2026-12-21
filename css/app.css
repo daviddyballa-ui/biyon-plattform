@@ -953,3 +953,39 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .s-p-spur i { display: block; height: 100%; background: var(--wine); border-radius: 3px; }
 .s-p-zahl { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 620px) { .s-prod li { grid-template-columns: 1fr 70px 70px; } .s-p-spur { display: none; } }
+
+/* ---------- inspirationen: Transkript, Biyon-Fassung, Analyse ---------- */
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; gap: 6px; }
+.btn.sm svg { width: 14px; height: 14px; }
+.insp-ki { margin: 4px 4px 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.ki-l { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.ki-stand { display: flex; align-items: center; gap: 8px; color: var(--ink-2); margin: 0; font-size: 13px; }
+.ki-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wine); animation: kiPuls 1.2s ease-in-out infinite; flex: none; }
+@keyframes kiPuls { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .ki-dot { animation: none; } }
+.ki-info { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; color: var(--muted); }
+.ki-info svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.ki-hook { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink); }
+.ki-biyon { background: var(--wine-soft); border-radius: var(--radius-s); padding: 10px 12px; }
+.ki-biyon p { margin: 0; white-space: pre-wrap; line-height: 1.55; color: var(--ink); }
+.ki-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.ki-kopf .ki-l { margin: 0; color: var(--wine); }
+.insp-ki details { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 12px; background: #fff; }
+.insp-ki details[open] { padding-bottom: 10px; }
+.insp-ki summary { cursor: pointer; padding: 8px 0; font-weight: 500; color: var(--ink-2); }
+.insp-ki details details { margin-top: 8px; }
+.ki-sp { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+.ki-text { white-space: pre-wrap; line-height: 1.55; color: var(--ink-2); margin-bottom: 8px; }
+.ki-z { padding: 6px 0; border-top: 1px dashed var(--line); }
+.ki-z:first-of-type { border-top: 0; }
+.ki-z > div { color: var(--ink-2); line-height: 1.5; }
+.ki-z ul { margin: 2px 0; padding-left: 18px; }
+.ki-kv { display: inline; margin-right: 6px; }
+.ki-kv b { font-weight: 600; color: var(--ink); }
+.ki-shots { overflow-x: auto; }
+.ki-shots table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ki-shots th, .ki-shots td { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
+.ki-shots th { color: var(--muted); font-weight: 600; border-top: 0; }
+.ki-shots td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ki-knoepfe { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ki-preis { font-size: 12px; color: var(--faint); margin-left: 4px; }
