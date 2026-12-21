@@ -33,6 +33,16 @@ export function initTrends(client) {
     const b = e.target.closest('[data-tag]'); if (!b) return;
     sel = b.dataset.tag; localStorage.setItem('biyon.trend.tag', sel); render();
   });
+  $('#trend-woche')?.addEventListener('click', async (e) => {
+    const c = e.target.closest('[data-wi-copy]');
+    if (c) { const x = $('#trend-woche')._ideen?.[+c.dataset.wiCopy]; if (x) { await navigator.clipboard.writeText(`${x.hook}\n\n${x.text}`); toast('Text kopiert'); } return; }
+    const b = e.target.closest('#trend-woche-neu'); if (!b) return;
+    b.disabled = true; b.textContent = 'Wird erstellt …';
+    const { data, error } = await sb.functions.invoke('trends-wochenbericht', { body: {} });
+    b.disabled = false; b.textContent = 'Neu erstellen';
+    if (error || !data?.ok) { toast('Nicht erstellt: ' + (data?.reason || error?.message || 'Fehler')); return; }
+    toast(`${data.anzahl} neue Ideen`); ladeWoche();
+  });
   $('#trend-platt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; platt = b.dataset.p; localStorage.setItem('biyon.trend.platt', platt); render(); });
   $('#trend-posts').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-save]'); if (!b) return;
@@ -48,7 +58,28 @@ export function initTrends(client) {
   });
 }
 
+// Wochen-Zusammenfassung (Funktion trends-wochenbericht, montags per Cron): 5 deutsche Post-Ideen aus den stärksten US-Beiträgen
+const PLATT_NAME = { x: 'X', threads: 'Threads', tiktok: 'TikTok', instagram: 'Instagram' };
+async function ladeWoche() {
+  const box = $('#trend-woche'); if (!box) return;
+  const { data, error } = await sb.from('trend_wochenbericht').select('*').order('woche', { ascending: false }).limit(1).maybeSingle();
+  if (error) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!data) { $('#trend-woche-sub').textContent = ''; $('#trend-woche-body').innerHTML = `<p class="merch-ok">Jeden Montag früh entstehen hier 5 Post-Ideen auf Deutsch aus den stärksten US-Beiträgen der Woche.</p>`; return; }
+  $('#trend-woche-sub').textContent = `Woche ab ${dm(data.woche)} · erstellt ${dm(berlinDay(data.erstellt_at))}`;
+  $('#trend-woche-body').innerHTML = `<ol class="wi-liste">${(data.ideen || []).map((x, i) => `<li class="wi">
+    <div class="wi-kopf"><span class="wi-format">${esc(x.format || '')}</span><b>${esc(x.titel || '')}</b></div>
+    <p class="wi-hook">${esc(x.hook || '')}</p>
+    <p class="wi-text">${esc(x.text || '').replace(/\n/g, '<br>')}</p>
+    <div class="wi-fuss"><span>${esc(x.warum || '')}</span>
+      ${x.quelle?.permalink ? `<a href="${esc(x.quelle.permalink)}" target="_blank" rel="noopener">Original auf ${esc(PLATT_NAME[x.quelle.plattform] || x.quelle.plattform)}${x.quelle.likes ? ` · ${nf.format(x.quelle.likes)} Likes` : ''}</a>` : ''}
+      <button type="button" class="btn ghost" data-wi-copy="${i}">Text kopieren</button></div>
+  </li>`).join('')}</ol>`;
+  box._ideen = data.ideen || [];
+}
+
 export async function loadTrends() {
+  ladeWoche();
   const [a, b, c, d] = await Promise.all([
     sb.from('trend_hashtags').select('*').order('position'),
     sb.from('trend_posts').select('*').order('likes', { ascending: false }).limit(600),

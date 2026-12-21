@@ -1030,3 +1030,25 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .termin.termin-mac { background: #fbe9e7; }
 .termin.termin-mac svg { color: #b3261e; }
 .termin-k { display: inline-block; margin-left: 6px; font-style: normal; font-size: 10.5px; font-weight: 600; color: #8c1d18; background: #f6d2cd; border-radius: 999px; padding: 0 6px; vertical-align: 1px; }
+.abr-drop { display: grid; gap: 2px; justify-items: start; border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; cursor: pointer; font-size: 13px; }
+.abr-drop b { color: var(--wine); font-weight: 600; }
+.abr-drop span { color: var(--muted); font-size: 12px; }
+.abr-drop:hover, .abr-drop.over { background: var(--wine-soft, #f7eef0); }
+.abr-pdf { border: 1px solid #e8c9a0; background: #fdf6ea; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: grid; gap: 8px; }
+.abr-pdf .abr-zahlen { margin: 4px 0; }
+.abr-gut { font-size: 12px; color: #2f6b3f; margin: 0; }
+.abr-warn { font-size: 12px; color: #b3261e; margin: 0; }
+/* Erinnerung an überfällige Abrechnungen */
+.erinnerung { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; margin-bottom: 12px; border-radius: 10px; background: #fdecea; color: #8c1d18; font-size: 13px; text-decoration: none; }
+.erinnerung svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.erinnerung b { display: block; color: #b3261e; }
+.erinnerung:hover { background: #fbdcd8; }
+/* Ideen der Woche (Trends) */
+.wi-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wi { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
+.wi-kopf { display: flex; gap: 8px; align-items: baseline; }
+.wi-format { font-size: 11px; font-weight: 600; color: var(--wine); background: var(--wine-soft, #f7eef0); border-radius: 999px; padding: 1px 8px; }
+.wi-hook { margin: 0; font-weight: 600; color: var(--ink); }
+.wi-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); max-width: 70ch; }
+.wi-fuss { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: var(--muted); }
+.wi-fuss span { flex: 1 1 260px; }

@@ -1,4 +1,5 @@
 // Dashboard: Instagram-Kennzahlen für einen wählbaren Zeitraum, Woche, Redaktionsplan, Newsletter.
+import { zeigeAbrechnungsErinnerung } from './erinnerung.js';
 import {
   TAGE, berlinDay, berlinHour, berlinTime, today, addDays, weekday, monday, diffDays, dm, dmy, days, rangeLabel,
   nf, nf1, nf2, signed, esc, icon, debounce, $, $$, format, FORMAT_FARBE, FORMAT_CLASS, previewHtml, toast, tip,
@@ -46,6 +47,7 @@ function syncControls() {
 }
 
 export async function loadDashboard() {
+  zeigeAbrechnungsErinnerung(sb, $('#dash-erinnerung')).catch(() => {});
   if (S.preset !== 'custom') applyPreset();
   syncControls();
   const t = today(), wk = monday(t);

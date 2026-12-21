@@ -369,6 +369,89 @@ function erwarteteAbrechnungen() {
   return bloecke;
 }
 
+// PDF des Veranstalters im Browser auslesen (pdf.js). Gespeichert werden nur die erkannten Zahlen, nicht die Datei.
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+let pdfVorschau = null;
+const geldLesen = (t) => Number(t.replace(/[€\s]/g, '').replace(/\./g, '').replace(',', '.'));
+async function pdfZeilen(file) {
+  const pdfjs = await import(PDFJS + 'pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const zeilen = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const inhalt = await (await doc.getPage(n)).getTextContent();
+    const reihen = [];
+    for (const it of inhalt.items) {
+      if (!it.str?.trim()) continue;
+      const y = it.transform[5], x = it.transform[4];
+      let reihe = reihen.find((r) => Math.abs(r.y - y) < 3);
+      if (!reihe) reihen.push(reihe = { y, teile: [] });
+      reihe.teile.push({ x, t: it.str });
+    }
+    reihen.sort((a, b) => b.y - a.y).forEach((r) => zeilen.push(r.teile.sort((a, b) => a.x - b.x).map((t) => t.t).join(' ').replace(/\s+/g, ' ').trim()));
+  }
+  return zeilen;
+}
+function abrechnungAusZeilen(zeilen) {
+  const BETRAG = /-?\d{1,3}(?:\.\d{3})*,\d{2}\s*€/g;
+  const posten = [], ohne = [];
+  let summe = null;
+  for (const z of zeilen) {
+    const betraege = (z.match(BETRAG) || []).map(geldLesen);
+    const d = z.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(.*)$/);
+    if (!d) { if (!summe && betraege.length >= 6) summe = betraege; continue; }
+    const datum = `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`;
+    const ort = d[4].split(/\s-?\d{1,3}(?:\.\d{3})*,\d{2}\s*€/)[0].trim();
+    if (betraege.length < 6) { ohne.push(ort); continue; }
+    // 7 Spalten: Einnahmen, Kosten, Gewinn, Anteil, Abschlag, Quellensteuer, Restgage (fehlt der Anteil, wird er errechnet)
+    const [einnahmen, kosten, gewinn, ...rest] = betraege;
+    const [anteil, abschlag, quellensteuer, restgage] = rest.length >= 4 ? rest : [Math.round((rest[0] + rest[1] + rest[2]) * 100) / 100, ...rest];
+    posten.push({ datum, ort, einnahmen, kosten, gewinn, anteil, abschlag, quellensteuer, restgage });
+  }
+  posten.sort((a, b) => (a.datum < b.datum ? -1 : 1));
+  const sum = (k) => Math.round(posten.reduce((s, p) => s + p[k], 0) * 100) / 100;
+  const s = { einnahmen: sum('einnahmen'), kosten: sum('kosten'), gewinn: sum('gewinn'), anteil: sum('anteil'), abschlag: sum('abschlag'), quellensteuer: sum('quellensteuer'), restgage: sum('restgage') };
+  // Steht im PDF eine vollständige Gesamtzeile, gelten deren Beträge (keine Rundungsdifferenzen)
+  const pdfSumme = summe && summe.length === 7 ? { einnahmen: summe[0], kosten: summe[1], gewinn: summe[2], anteil: summe[3], abschlag: summe[4], quellensteuer: summe[5], restgage: summe[6] } : null;
+  const zeilenFehler = posten.filter((p) => Math.abs(p.anteil - p.abschlag - p.quellensteuer - p.restgage) > 0.05).map((p) => p.ort);
+  // Gesamtzeile des PDFs (falls vorhanden) gegenprüfen: Einnahmen und Restgage
+  const gesamtOk = !summe || (Math.abs(summe[0] - s.einnahmen) < 1 && Math.abs(summe.at(-1) - s.restgage) < 1);
+  return { posten, ohne, summen: gesamtOk && pdfSumme ? pdfSumme : s, zeilenFehler, gesamtOk, gesamtZeile: !!summe };
+}
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const zeitraumTitel = (von, bis) => {
+  const [jv, mv] = von.split('-').map(Number), [jb, mb] = bis.split('-').map(Number);
+  if (jv === jb && mv === mb) return `${MONATE[mv - 1]} ${jv}`;
+  return jv === jb ? `${MONATE[mv - 1]} bis ${MONATE[mb - 1]} ${jb}` : `${MONATE[mv - 1]} ${jv} bis ${MONATE[mb - 1]} ${jb}`;
+};
+function vorschauHtml(v) {
+  if (v.laedt) return '<div class="abr-pdf"><p class="merch-ok">PDF wird gelesen …</p></div>';
+  if (v.fehler) return `<div class="abr-pdf"><div class="note">${icon('info')}<span>${esc(v.fehler)}</span></div><button type="button" class="btn ghost" data-pdf-weg>Schließen</button></div>`;
+  const { posten, ohne, summen: s, zeilenFehler, gesamtOk, gesamtZeile } = v;
+  const von = posten[0].datum, bis = posten.at(-1).datum;
+  const doppelt = abrechnungen.find((x) => x.von === von && x.bis === bis);
+  const pruef = zeilenFehler.length || !gesamtOk
+    ? `<p class="abr-warn">Bitte prüfen: ${zeilenFehler.length ? `Bei ${zeilenFehler.map(esc).join(', ')} geht die Rechnung nicht auf. ` : ''}${!gesamtOk ? 'Die Summe weicht von der Gesamtzeile im PDF ab.' : ''}</p>`
+    : `<p class="abr-gut">Alles stimmt: jede Zeile rechnet sich${gesamtZeile ? ' und die Summen passen zur Gesamtzeile im PDF' : ''}.</p>`;
+  return `<form class="abr-pdf" data-pdf-form>
+    <b>Erkannt: ${posten.length} Shows vom ${dmy(von)} bis ${dmy(bis)}</b>
+    <dl class="abr-zahlen">
+      <div><dt>Einnahmen</dt><dd>${geld(s.einnahmen)}</dd></div><div><dt>Gewinn</dt><dd>${geld(s.gewinn)}</dd></div>
+      <div><dt>Anteil Biyon 60 %</dt><dd>${geld(s.anteil, true)}</dd></div><div><dt>Abschläge</dt><dd>${geld(s.abschlag)}</dd></div>
+      <div><dt>Quellensteuer</dt><dd>${geld(s.quellensteuer)}</dd></div><div><dt>Restgage</dt><dd>${geld(s.restgage, true)}</dd></div>
+    </dl>
+    ${pruef}
+    ${ohne.length ? `<p class="abr-info">Ohne Zahlen: ${ohne.map(esc).join(', ')}</p>` : ''}
+    ${doppelt ? `<p class="abr-warn">Für diesen Zeitraum gibt es schon eine Abrechnung („${esc(doppelt.titel)}“).</p>` : ''}
+    <div class="merch-felder">
+      <label>Titel<input class="input" name="titel" required maxlength="80" value="${esc(zeitraumTitel(von, bis))}"></label>
+      <label>Erhalten am<input class="input" name="erhalten" type="date" value="${today()}"></label>
+      <button class="btn" type="submit">Abrechnung speichern</button>
+      <button class="btn ghost" type="button" data-pdf-weg>Verwerfen</button>
+    </div>
+  </form>`;
+}
+
 function renderAbrechnungen() {
   const box = $('#tour-abr'); if (!box) return;
   const heute = today();
@@ -426,13 +509,39 @@ function renderAbrechnungen() {
       <label>Erhalten am<input class="input" name="erhalten" type="date" value="${heute}"></label>
       <button class="btn" type="submit">Speichern</button>
     </form></details>`;
-  box.innerHTML = erwHtml + karten + formHtml;
+  const pdfHtml = pdfVorschau ? vorschauHtml(pdfVorschau) : `<label class="abr-drop" data-pdf-drop><input type="file" accept="application/pdf" data-pdf hidden><b>Abrechnung als PDF hochladen</b><span>oder hierher ziehen · die Zahlen werden automatisch ausgelesen</span></label>`;
+  box.innerHTML = erwHtml + pdfHtml + karten + formHtml;
+}
+
+async function pdfLesen(file) {
+  if (!file) return;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { toast('Bitte eine PDF-Datei wählen'); return; }
+  pdfVorschau = { laedt: true }; renderAbrechnungen();
+  try {
+    const erg = abrechnungAusZeilen(await pdfZeilen(file));
+    pdfVorschau = erg.posten.length ? erg : { fehler: 'In der PDF wurden keine Show-Zeilen erkannt (Datum, Ort, Beträge). Bitte die Zahlen unten von Hand eintragen.' };
+  } catch (err) { pdfVorschau = { fehler: 'Die PDF konnte nicht gelesen werden: ' + (err.message || err) }; }
+  renderAbrechnungen();
 }
 
 function initAbrechnungen() {
   const box = $('#tour-abr'); if (!box) return;
+  box.addEventListener('change', (e) => { if (e.target.matches('[data-pdf]')) pdfLesen(e.target.files[0]); });
+  box.addEventListener('dragover', (e) => { const z = e.target.closest('[data-pdf-drop]'); if (z) { e.preventDefault(); z.classList.add('over'); } });
+  box.addEventListener('dragleave', (e) => e.target.closest?.('[data-pdf-drop]')?.classList.remove('over'));
+  box.addEventListener('drop', (e) => { const z = e.target.closest('[data-pdf-drop]'); if (!z) return; e.preventDefault(); z.classList.remove('over'); pdfLesen(e.dataTransfer.files[0]); });
   box.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (e.target.matches('[data-pdf-form]')) {
+      const f = e.target, v = pdfVorschau, s = v.summen;
+      f.querySelector('button[type=submit]').disabled = true;
+      const { data, error } = await sb.from('tour_abrechnungen').insert({ titel: f.titel.value.trim(), von: v.posten[0].datum, bis: v.posten.at(-1).datum, erhalten_am: f.erhalten.value || null, shows: v.posten.length, ...s, posten: v.posten, notiz: v.ohne.length ? 'Ohne Zahlen in dieser Abrechnung: ' + v.ohne.join(', ') + '.' : null }).select().single();
+      if (error) { f.querySelector('button[type=submit]').disabled = false; toast('Speichern fehlgeschlagen: ' + error.message); return; }
+      pdfVorschau = null;
+      abrechnungen = [data, ...abrechnungen].sort((x, y) => ((x.bis || '') < (y.bis || '') ? 1 : -1));
+      renderAbrechnungen(); toast(`Abrechnung ${data.titel} gespeichert`);
+      return;
+    }
     const f = e.target, z = (n) => (f[n].value.trim() ? betragLesen(f[n].value) : null);
     const shows = Number(f.shows.value || f.shows.placeholder) || null;
     const werte = { einnahmen: z('einnahmen'), kosten: z('kosten'), anteil: z('anteil'), abschlag: z('abschlag'), quellensteuer: z('quellensteuer'), restgage: z('restgage') };
@@ -449,6 +558,7 @@ function initAbrechnungen() {
     renderAbrechnungen(); toast(`Abrechnung ${data.titel} gespeichert`);
   });
   box.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-pdf-weg]')) { pdfVorschau = null; renderAbrechnungen(); return; }
     const d = e.target.closest('[data-abr-del]'); if (!d) return;
     if (!d.classList.contains('sicher')) { d.classList.add('sicher'); d.textContent = 'Wirklich löschen?'; setTimeout(() => { if (d.isConnected) { d.classList.remove('sicher'); d.textContent = 'Löschen'; } }, 4000); return; }
     const { error } = await sb.from('tour_abrechnungen').delete().eq('id', d.dataset.abrDel);
@@ -472,23 +582,23 @@ function naechsterBlock() {
 // Zwischen den Terminen eines Blocks wird gefahren, deshalb nur für die erste Show.
 const FLUG_AB_MIN = 300;
 const fluege = new Map();
-const flugKey = (t) => `${t.stadt}|${t.datum}`;
+const flugKey = (t) => `${t.rueck ? 'rueck:' : ''}${t.stadt}|${t.datum}`;
 function flugHtml(t) {
   const r = fluege.get(flugKey(t));
-  const kopf = '<span class="fl-tag">Flug</span>';
-  if (!r) return `${kopf}<span class="fl-info">Über 5 Stunden Fahrt: Flüge ab Köln/Bonn oder Düsseldorf werden gesucht …</span>`;
+  const kopf = `<span class="fl-tag">${t.rueck ? 'Rückflug' : 'Flug'}</span>`;
+  if (!r) return `${kopf}<span class="fl-info">Über 5 Stunden Fahrt: ${t.rueck ? 'Rückflüge nach Köln/Bonn oder Düsseldorf' : 'Flüge ab Köln/Bonn oder Düsseldorf'} werden gesucht …</span>`;
   const neu = `<button type="button" class="btn ghost fl-neu" data-flug-neu="${esc(flugKey(t))}">Neu suchen</button>`;
   if (r.fehler) return `${kopf}<span class="fl-info">Flugsuche fehlgeschlagen: ${esc(r.fehler)}</span>${neu}`;
   const namen = { CGN: 'Köln-Bonn', DUS: 'Düsseldorf', ...Object.fromEntries((r.flughaefen || []).map((f) => [f.code, f.name])), ...(r.namen || {}) };
   const fh = (code) => code ? `${esc(namen[code] || code)} (${esc(code)})` : '';
   const zuShow = new Map((r.flughaefen || []).map((f) => [f.code, f]));
   const ziel = (r.flughaefen || []).map((f) => fh(f.code)).join(', ');
-  const weiter = (code) => { const f = zuShow.get(code); return f?.fahrt_min != null ? `<em class="fl-weiter">dann ${dauer(f.fahrt_min)} Fahrt nach ${esc(t.stadt)}${f.fahrt_km != null ? ` (${nf.format(Math.round(f.fahrt_km))} km)` : ''}</em>` : ''; };
-  const wann = r.tag === 'show' ? `am Showtag früh, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}` : `am Vortag, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}`;
-  const liste = (r.fluege || []).map((f) => `<li><b>${esc(f.ab)}</b> ${fh(f.von)} → <b>${esc(f.an)}</b> ${fh(f.nach)}${f.ueber_nacht ? ' (+1)' : ''}${weiter(f.nach)}<span>${esc(f.airline)}${f.nummer ? ` ${esc(f.nummer)}` : ''} · ${f.stopps ? `${f.stopps} Umstieg${f.umstieg ? ` in ${String(f.umstieg).split(/,\s*/).map(fh).join(', ')}` : ''}` : 'Direkt'}${f.dauer ? ` · Flug ${esc(f.dauer)}` : ''}${f.preis ? ` · ab ${eur0.format(f.preis)}` : ''}</span></li>`).join('');
+  const weiter = (code) => { const f = zuShow.get(code); return f?.fahrt_min != null ? `<em class="fl-weiter">${t.rueck ? `vorher ${dauer(f.fahrt_min)} Fahrt von ${esc(t.stadt)} zum Flughafen` : `dann ${dauer(f.fahrt_min)} Fahrt nach ${esc(t.stadt)}`}${f.fahrt_km != null ? ` (${nf.format(Math.round(f.fahrt_km))} km)` : ''}</em>` : ''; };
+  const wann = r.tag === 'danach' ? `am Tag nach der Show, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}` : r.tag === 'show' ? `am Showtag früh, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}` : `am Vortag, ${TAGE[weekday(r.flugdatum)].slice(0, 2)}. ${kurz(r.flugdatum)}`;
+  const liste = (r.fluege || []).map((f) => `<li><b>${esc(f.ab)}</b> ${fh(f.von)} → <b>${esc(f.an)}</b> ${fh(f.nach)}${f.ueber_nacht ? ' (+1)' : ''}${weiter(t.rueck ? f.von : f.nach)}<span>${esc(f.airline)}${f.nummer ? ` ${esc(f.nummer)}` : ''} · ${f.stopps ? `${f.stopps} Umstieg${f.umstieg ? ` in ${String(f.umstieg).split(/,\s*/).map(fh).join(', ')}` : ''}` : 'Direkt'}${f.dauer ? ` · Flug ${esc(f.dauer)}` : ''}${f.preis ? ` · ab ${eur0.format(f.preis)}` : ''}</span></li>`).join('');
   const stand = r.gesucht_at ? new Date(r.gesucht_at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   return `${kopf}<div class="fl-box">
-    <div class="fl-kopf">${(r.fluege || []).length ? `Flüge ${wann}` : `Keine Flüge gefunden (${wann})`} nach ${ziel}</div>
+    <div class="fl-kopf">${(r.fluege || []).length ? `${t.rueck ? 'Rückflüge' : 'Flüge'} ${wann}` : `Keine Flüge gefunden (${wann})`} ${t.rueck ? `ab ${ziel} nach Köln-Bonn (CGN) oder Düsseldorf (DUS)` : `nach ${ziel}`}</div>
     ${liste ? `<ul>${liste}</ul>` : ''}
     <div class="fl-fuss"><a href="${esc(r.link || '#')}" target="_blank" rel="noopener">In Google Flights ansehen</a>${stand ? `<span>Stand ${stand}</span>` : ''}${neu}</div>
   </div>`;
@@ -499,9 +609,9 @@ async function ladeFluege(ziele, neu) {
   if (neu) fehlt.forEach((t) => fluege.delete(flugKey(t)));
   const zeichne = () => fehlt.forEach((t) => { const li = document.querySelector(`[data-flug="${CSS.escape(flugKey(t))}"]`); if (li) li.innerHTML = flugHtml(t); });
   zeichne();
-  const { data, error } = await sb.functions.invoke('tour-fluege', { body: { ziele: fehlt.map((t) => ({ stadt: t.stadt, datum: t.datum })), neu: !!neu } });
+  const { data, error } = await sb.functions.invoke('tour-fluege', { body: { ziele: fehlt.map((t) => ({ stadt: t.stadt, datum: t.datum, rueck: !!t.rueck })), neu: !!neu } });
   const liste = data?.fluege || [];
-  for (const t of fehlt) fluege.set(flugKey(t), liste.find((x) => x.stadt === t.stadt && x.datum === t.datum) || { fehler: error?.message || data?.reason || 'Keine Antwort' });
+  for (const t of fehlt) fluege.set(flugKey(t), liste.find((x) => x.stadt === t.stadt && x.datum === t.datum && !!x.rueck === !!t.rueck) || { fehler: error?.message || data?.reason || 'Keine Antwort' });
   zeichne();
 }
 const dauer = (min) => { if (min == null) return '–'; const m = Math.round(min / 5) * 5, h = Math.floor(m / 60), r = m % 60; return h ? `${h} Std.${r ? ` ${r} Min.` : ''}` : `${r} Min.`; };
@@ -543,15 +653,17 @@ async function renderBlock() {
       zeilen.push(`<li class="bl-fahrt">${leg(i + 1)}<span class="bl-strecke">${esc(t.stadt)} → ${esc(naechste.stadt)}${frei > 0 ? ` <em>${frei === 1 ? '1 freier Tag' : `${frei} freie Tage`} dazwischen</em>` : ''}</span></li>${flug(i + 1)}`);
     }
   });
-  zeilen.push(`<li class="bl-fahrt">${leg(block.length)}<span class="bl-strecke">${esc(block.at(-1).stadt)} → ${esc(start)}</span></li>`);
+  // Heimweg nach der letzten Show: über 5 Stunden Fahrt → Rückflug am Tag danach
+  const rueck = (strecken[block.length]?.minuten || 0) > FLUG_AB_MIN && block.at(-1).datum >= heute ? { ...block.at(-1), rueck: true } : null;
+  zeilen.push(`<li class="bl-fahrt">${leg(block.length)}<span class="bl-strecke">${esc(block.at(-1).stadt)} → ${esc(start)}</span></li>${rueck ? `<li class="bl-flug" data-flug="${esc(flugKey(rueck))}">${flugHtml(rueck)}</li>` : ''}`);
   const sumMin = strecken.reduce((s, x) => s + (x.minuten || 0), 0), sumKm = strecken.reduce((s, x) => s + (Number(x.km) || 0), 0);
   $('#block-body').innerHTML = r.fehler
     ? `<div class="note">${icon('info')}<span>Fahrzeiten konnten nicht berechnet werden: ${esc(r.fehler)}</span></div>`
-    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.${block.some((t, i) => flugNoetig(i)) ? ' Weil die Anreise zum ersten Termin über 5 Stunden dauert, stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: am Showtag mit Abflug vor 13 Uhr, sonst am Vortag. Preise je Person, Stand der Suche.' : ''}</p>`;
+    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.${block.some((t, i) => flugNoetig(i)) ? ' Weil die Anreise zum ersten Termin über 5 Stunden dauert, stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: am Showtag mit Abflug vor 13 Uhr, sonst am Vortag.' : ''}${rueck ? ' Weil der Heimweg nach der letzten Show über 5 Stunden dauert, stehen Rückflüge am Tag danach dabei.' : ''}${block.some((t, i) => flugNoetig(i)) || rueck ? ' Preise je Person, Stand der Suche.' : ''}</p>`;
   if (!r.fehler) {
     const body = $('#block-body');
-    if (!body.dataset.fl) { body.dataset.fl = '1'; body.addEventListener('click', (e) => { const b = e.target.closest('[data-flug-neu]'); if (!b) return; const t = termine.find((x) => flugKey(x) === b.dataset.flugNeu); if (t) ladeFluege([t], true); }); }
-    ladeFluege(block.filter((t, i) => flugNoetig(i)));
+    if (!body.dataset.fl) { body.dataset.fl = '1'; body.addEventListener('click', (e) => { const b = e.target.closest('[data-flug-neu]'); if (!b) return; const k = b.dataset.flugNeu, zurueck = k.startsWith('rueck:'); const t = termine.find((x) => flugKey(x) === k.replace(/^rueck:/, '')); if (t) ladeFluege([zurueck ? { ...t, rueck: true } : t], true); }); }
+    ladeFluege([...block.filter((t, i) => flugNoetig(i)), ...(rueck ? [rueck] : [])]);
   }
 }
 

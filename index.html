@@ -94,6 +94,7 @@
 
     <!-- Dashboard -->
     <main class="page" id="view-dashboard" data-view="dashboard" hidden>
+      <div id="dash-erinnerung"></div>
       <div class="rangebar">
         <div class="seg" id="range-presets" role="group" aria-label="Zeitraum">
           <button type="button" data-days="7">7 Tage</button>
@@ -200,6 +201,7 @@
       <section class="panel legend-edit" id="wp-legend-panel" hidden aria-label="Legende bearbeiten">
         <div class="panel-b" id="wp-legend-rows"></div>
       </section>
+      <div id="wp-erinnerung"></div>
       <div class="week" id="wp-week" data-sub="Woche"></div>
       <section class="panel wa-daily" id="wp-daily" aria-label="WhatsApp Daily" data-sub="WhatsApp Daily"></section>
     </main>
@@ -335,6 +337,8 @@
         <div id="trend-tags" class="trend-tags"></div>
         <form id="trend-form" class="add" style="max-width:280px"><svg class="i"><use href="#i-plus"/></svg><label class="sr" for="trend-tag">Hashtag hinzufügen</label><input id="trend-tag" placeholder="Englischer Hashtag, z. B. selfcare" autocomplete="off" lang="en"></form>
       </div></section>
+      <section class="panel woche-ideen" id="trend-woche" style="margin-bottom:12px" hidden><div class="panel-h"><h2>Ideen der Woche</h2><span class="sub" id="trend-woche-sub"></span><span class="spacer"></span><button type="button" class="btn ghost" id="trend-woche-neu">Neu erstellen</button></div>
+        <div class="panel-b" id="trend-woche-body"></div></section>
       <div class="grid2" id="trend-signale" hidden></div>
       <section class="panel"><div class="panel-h"><h2>Erfolgreiche Beiträge in eurer Nische</h2><span class="spacer"></span>
         <div class="seg" id="trend-platt" role="group" aria-label="Plattform"><button type="button" data-p="alle">Alle</button><button type="button" data-p="instagram">Instagram</button><button type="button" data-p="tiktok">TikTok</button><button type="button" data-p="x">X</button><button type="button" data-p="threads">Threads</button></div></div>

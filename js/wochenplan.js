@@ -1,4 +1,5 @@
 // Wochenplan: Montag bis Sonntag, To-dos mit Farbe, Legende, Priorität, Drag & Drop, Termine aus „Team Biyon“.
+import { zeigeAbrechnungsErinnerung } from './erinnerung.js';
 import { initDaily, loadDaily } from './daily.js';
 import {
   TAGE, berlinDay, berlinTime, today, addDays, monday, dm, isoWeek, rangeLabel, esc, icon, debounce, $, $$,
@@ -90,6 +91,7 @@ const softReload = debounce(() => {
 }, 400);
 
 export async function loadWochenplan(quiet) {
+  zeigeAbrechnungsErinnerung(sb, $('#wp-erinnerung')).catch(() => {});
   loadDaily().catch(() => {});
   $('#wp-title').textContent = `Woche ${isoWeek(week)} · ${rangeLabel(week, addDays(week, 6))}`;
   if (!quiet) $('#wp-week').innerHTML = TAGE.map((t) => `<section class="day"><div class="day-h"><h2>${t}</h2></div><div class="sec"><div class="sk" style="height:18px;margin:6px">.</div><div class="sk" style="height:18px;margin:6px;width:70%">.</div></div></section>`).join('');
