@@ -120,7 +120,7 @@ function render() {
       <div class="day-h"><h2>${name}</h2><span>${dm(d)}</span></div>
       ${BEREICHE.filter((b) => b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
       <hr class="day-rule">
-      ${tm.length ? `<div class="termine">${tm.map((x) => `<div class="termin" title="Termin aus „${esc(x.kalender)}“">${icon('cal')}<span><b>${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}</span></div>`).join('')}</div>` : ''}
+      ${tm.length ? `<div class="termine">${tm.map((x) => { const mac = String(x.id || '').startsWith('mac:'); return `<div class="termin${mac ? ' termin-mac' : ''}" title="Termin aus „${esc(x.kalender)}“${mac ? ' (vom Mac)' : ''}">${icon('cal')}<span><b>${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}${mac ? `<i class="termin-k">${esc(x.kalender)}</i>` : ''}</span></div>`; }).join('')}</div>` : ''}
       ${BEREICHE.filter((b) => !b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
     </section>`;
   }).join('');

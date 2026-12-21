@@ -143,7 +143,7 @@ window.addEventListener('hashchange', () => { if (!/access_token|error/.test(loc
 async function syncStatus() {
   const { data } = await sb.from('plattform_sync').select('*');
   if (!data?.length) return;
-  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Insights', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', trends_x: 'X-Trends', trends_threads: 'Threads-Trends', leads: 'Leads', storrito: 'Storrito', scheduled: 'Scheduled' };
+  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Insights', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', trends_x: 'X-Trends', trends_threads: 'Threads-Trends', 'kalender-mac': 'Kalender vom Mac', tour_fluege: 'Flugsuche', leads: 'Leads', storrito: 'Storrito', scheduled: 'Scheduled' };
   const ig = data.find((r) => r.quelle === 'instagram') || data[0];
   const old = Date.now() - Date.parse(ig.letzter_lauf) > 36 * 3600e3;
   const el = $('#sync-status');
