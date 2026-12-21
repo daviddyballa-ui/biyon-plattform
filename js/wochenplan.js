@@ -3,6 +3,7 @@ import {
   TAGE, berlinDay, berlinTime, today, addDays, monday, dm, isoWeek, rangeLabel, esc, icon, debounce, $, $$,
   toast, popover, closePop, FARBEN,
 } from './util.js';
+import { TEAM } from './projekte.js';
 
 let sb;
 let week = monday(today());
@@ -24,6 +25,11 @@ const SCHRIFT = [
   { k: 'fett', l: 'Fett', v: { textfarbe: null, fett: true } },
 ];
 const schriftVon = (it) => SCHRIFT.find((x) => (x.v.textfarbe || null) === (it.textfarbe || null) && x.v.fett === !!it.fett)?.k || 'normal';
+/** Ansicht: nur eine Person, Erledigte ausblenden. Bleibt pro Gerät gespeichert. */
+const ansicht = { wer: '', ohneErledigte: false, ...JSON.parse(localStorage.getItem('biyon.wp.ansicht') || '{}') };
+const merkeAnsicht = () => localStorage.setItem('biyon.wp.ansicht', JSON.stringify(ansicht));
+const sichtbar = (it) => !(ansicht.ohneErledigte && it.erledigt) && !(ansicht.wer && it.zustaendig !== ansicht.wer);
+const kuerzel = (n) => n.slice(0, 1).toUpperCase();
 const openSecs = new Set(JSON.parse(localStorage.getItem('biyon.wp.open') || '[]'));
 
 export function initWochenplan(client) {
@@ -41,6 +47,26 @@ export function initWochenplan(client) {
   sortBtn.title = 'Ordnet jede Liste: Hoch, Mittel, Niedrig, dann ohne Priorität';
   head.insertBefore(sortBtn, $('#wp-legend-edit'));
   sortBtn.addEventListener('click', sortByPrio);
+
+  // Fortschritt der Woche, direkt hinter der Wochen-Navigation
+  const prog = document.createElement('span');
+  prog.className = 'wp-progress'; prog.id = 'wp-progress';
+  head.insertBefore(prog, $('#wp-saved'));
+
+  // Woche vorbereiten, Filter nach Person, Erledigte ausblenden
+  const tools = document.createElement('div');
+  tools.className = 'wp-tools';
+  tools.innerHTML = `<button class="btn" id="wp-prep" type="button" aria-haspopup="dialog" aria-expanded="false" title="Offene Aufgaben und Routine aus der Vorwoche übernehmen">${icon('week')}Woche vorbereiten</button>
+    <label class="sr" for="wp-wer">Aufgaben von</label>
+    <select class="select" id="wp-wer"><option value="">Alle Personen</option>${TEAM.map((n) => `<option ${ansicht.wer === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <button class="btn" id="wp-hide-done" type="button" aria-pressed="${ansicht.ohneErledigte}">Erledigte ausblenden</button>`;
+  head.insertBefore(tools, sortBtn);
+  $('#wp-prep').addEventListener('click', (e) => wocheVorbereiten(e.currentTarget));
+  $('#wp-wer').addEventListener('change', (e) => { ansicht.wer = e.target.value; merkeAnsicht(); render(); });
+  $('#wp-hide-done').addEventListener('click', (e) => {
+    ansicht.ohneErledigte = !ansicht.ohneErledigte; merkeAnsicht();
+    e.currentTarget.setAttribute('aria-pressed', String(ansicht.ohneErledigte)); render();
+  });
 
   const grid = $('#wp-week');
   grid.addEventListener('click', onClick);
@@ -83,6 +109,7 @@ function render() {
   const t = today();
   const m = lgMap();
   renderLegendChips();
+  renderFortschritt();
   $('#wp-week').innerHTML = TAGE.map((name, tag) => {
     const d = addDays(week, tag);
     const tm = termine.filter((x) => berlinDay(x.beginn) === d);
@@ -96,9 +123,18 @@ function render() {
   }).join('');
 }
 
+function renderFortschritt() {
+  const zaehlt = items.filter((x) => x.bereich !== 'notizen' && (!ansicht.wer || x.zustaendig === ansicht.wer));
+  const fertig = zaehlt.filter((x) => x.erledigt).length;
+  const el = $('#wp-progress'); if (!el) return;
+  if (!zaehlt.length) { el.innerHTML = ''; return; }
+  const pct = Math.round((fertig / zaehlt.length) * 100);
+  el.innerHTML = `<span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Fortschritt der Woche"><i style="width:${pct}%"></i></span><span>${fertig} von ${zaehlt.length} erledigt${ansicht.wer ? ` · ${esc(ansicht.wer)}` : ''}</span>`;
+}
+
 function sectionHtml(tag, b, m) {
   const list = listOf(tag, b.k);
-  const lis = list.map((it) => itemHtml(it, m)).join('');
+  const lis = list.filter(sichtbar).map((it) => itemHtml(it, m)).join('');
   const add = `<div class="add">${icon('plus')}<label class="sr" for="add-${tag}-${b.k}">Neue Aufgabe in ${b.l}, ${TAGE[tag]}</label><input id="add-${tag}-${b.k}" data-add data-tag="${tag}" data-bereich="${b.k}" placeholder="${b.k === 'notizen' ? 'Notiz' : 'Aufgabe'} hinzufügen" autocomplete="off"></div>`;
   if (b.kopf) return `<ul class="items kopf" data-tag="${tag}" data-bereich="${b.k}" aria-label="${b.l}">${lis}</ul>`;
   if (b.open) return `<div class="sec"><div class="sec-h"><span class="sec-mark">${b.l}</span>${list.length ? ` <span class="cnt">${list.filter((x) => x.erledigt).length}/${list.length}</span>` : ''}</div><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</div>`;
@@ -119,7 +155,7 @@ function itemHtml(it, m) {
       <button type="button" data-act="color" aria-haspopup="dialog" aria-expanded="false" title="Farbe und Legende" aria-label="Farbe setzen">${icon('palette')}</button>
       <button type="button" data-act="more" aria-haspopup="dialog" aria-expanded="false" title="Verschieben oder löschen" aria-label="Weitere Aktionen">${icon('dots')}</button>
     </div>
-    <div class="item-meta">${it.prio ? `<span class="prio p${it.prio}" title="Priorität ${PRIO[it.prio]}">P${it.prio}</span>` : ''}${lg && !c ? `<span class="lgtag">${esc(lg.name)}</span>` : ''}</div>
+    <div class="item-meta">${it.zustaendig ? `<span class="who" title="Zuständig: ${esc(it.zustaendig)}" aria-label="Zuständig: ${esc(it.zustaendig)}">${esc(kuerzel(it.zustaendig))}</span>` : ''}${it.prio ? `<span class="prio p${it.prio}" title="Priorität ${PRIO[it.prio]}">P${it.prio}</span>` : ''}${lg && !c ? `<span class="lgtag">${esc(lg.name)}</span>` : ''}</div>
   </li>`;
 }
 
@@ -161,7 +197,8 @@ async function remove(id) {
 function onChange(e) {
   if (e.target.classList.contains('cb')) {
     const li = e.target.closest('.item'); li.classList.toggle('done', e.target.checked);
-    patch(li.dataset.id, { erledigt: e.target.checked });
+    patch(li.dataset.id, { erledigt: e.target.checked }); renderFortschritt();
+    if (ansicht.ohneErledigte && e.target.checked) setTimeout(render, 600);
   }
 }
 function onKey(e) {
@@ -174,6 +211,13 @@ function onKey(e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); t.blur(); }
     if (e.key === 'Escape') { t.textContent = t.dataset.orig ?? t.textContent; t.blur(); }
     if ((e.metaKey || e.ctrlKey) && ['0', '1', '2', '3'].includes(e.key)) { e.preventDefault(); const li = t.closest('.item'); setPrio(li.dataset.id, +e.key || null); }
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      // Schnell abhaken, ohne die Maus
+      e.preventDefault(); const li = t.closest('.item'); const cb = li.querySelector('.cb');
+      cb.checked = !cb.checked; li.classList.toggle('done', cb.checked); patch(li.dataset.id, { erledigt: cb.checked }); renderFortschritt();
+      return;
+    }
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); verschiebeInListe(t, e.key === 'ArrowUp' ? -1 : 1); return; }
     if (e.key === 'Tab') {
       // Tab rückt ein (Unteraufgabe), Shift+Tab wieder aus, wie in Notion
       e.preventDefault(); const li = t.closest('.item'); const it = items.find((x) => x.id === li.dataset.id);
@@ -196,6 +240,101 @@ function onBlur(e) {
 
 async function setPrio(id, p) {
   await patch(id, { prio: p }); render();
+}
+
+/** Text sichern, der gerade getippt wird, bevor neu gezeichnet wird. */
+async function textSichern(t) {
+  const li = t.closest('.item'); const it = items.find((x) => x.id === li.dataset.id);
+  const v = t.innerText.replace(/\s+\n/g, '\n').trim();
+  if (it && v && v !== it.text) await patch(it.id, { text: v });
+  return it;
+}
+const fokus = (id) => requestAnimationFrame(() => { const el = $(`.item[data-id="${id}"] .txt`); if (!el) return; el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+
+async function verschiebeInListe(t, dir) {
+  const it = await textSichern(t); if (!it) return;
+  const list = listOf(it.tag, it.bereich).filter(sichtbar);
+  const i = list.findIndex((x) => x.id === it.id); const other = list[i + dir];
+  if (!other) return;
+  const a = it.position, b = other.position;
+  it.position = b; other.position = a;
+  render(); fokus(it.id);
+  const res = await Promise.all([sb.from('wp_items').update({ position: b }).eq('id', it.id), sb.from('wp_items').update({ position: a }).eq('id', other.id)]);
+  const err = res.find((x) => x.error); err ? saved(false, err.error.message) : saved();
+}
+
+async function duplizieren(it) {
+  const list = listOf(it.tag, it.bereich); const i = list.findIndex((x) => x.id === it.id);
+  const next = list[i + 1];
+  const { id, created_at, updated_at, erstellt_von, ...rest } = it;
+  const row = { ...rest, erledigt: false, position: next ? (it.position + next.position) / 2 : it.position + 1 };
+  const { data, error } = await sb.from('wp_items').insert(row).select().single();
+  if (error) { saved(false, error.message); return; }
+  items.push(data); render(); fokus(data.id);
+}
+
+async function aufMorgen(it) {
+  if (it.tag === 6) {
+    const { error } = await sb.from('wp_items').update({ woche: addDays(week, 7), tag: 0, position: Date.now() / 1e10 + 1000 }).eq('id', it.id);
+    if (error) { saved(false, error.message); return; }
+    items = items.filter((x) => x.id !== it.id); render();
+    toast(`„${it.text.slice(0, 40)}“ auf Montag nächster Woche verschoben`); return;
+  }
+  const vorher = { tag: it.tag, position: it.position };
+  const list = listOf(it.tag + 1, it.bereich);
+  await patch(it.id, { tag: it.tag + 1, position: (list.at(-1)?.position ?? 0) + 1 }); render();
+  toast(`„${it.text.slice(0, 40)}“ auf ${TAGE[it.tag]} verschoben`, { label: 'Rückgängig', run: async () => { await patch(it.id, vorher); render(); } });
+}
+
+/**
+ * Woche vorbereiten (Idee aus den „Cycles“ in itsaplan): Unerledigtes aus der Vorwoche
+ * wandert in diese Woche, Routine-Aufgaben der Vorwoche werden als neue, offene Aufgaben kopiert.
+ */
+async function wocheVorbereiten(btn) {
+  const vor = addDays(week, -7);
+  const { data, error } = await sb.from('wp_items').select('*').eq('woche', vor).order('position');
+  if (error) { saved(false, error.message); return; }
+  const offen = data.filter((x) => !x.erledigt && (x.bereich === 'top' || x.bereich === 'kopf'));
+  const schonDa = new Set(items.filter((x) => x.bereich === 'routine').map((x) => `${x.tag}|${x.text.trim().toLowerCase()}`));
+  const routine = data.filter((x) => x.bereich === 'routine' && !schonDa.has(`${x.tag}|${x.text.trim().toLowerCase()}`));
+  popover(btn, `<h4>Aus der Vorwoche (KW ${isoWeek(vor)})</h4>
+    <button class="opt" data-v="offen" ${offen.length ? '' : 'disabled'}><b>${offen.length}</b>&nbsp;offene Aufgaben in diese Woche holen</button>
+    <button class="opt" data-v="routine" ${routine.length ? '' : 'disabled'}><b>${routine.length}</b>&nbsp;Routine-Aufgaben kopieren</button>
+    <hr><div class="pop-hint">Offene Aufgaben bleiben auf demselben Wochentag. Routine kommt neu und unerledigt dazu.</div>`,
+  async (v) => {
+    if (v === 'offen') { closePop(); await offeneHolen(offen); }
+    if (v === 'routine') { closePop(); await routineKopieren(routine); }
+  });
+}
+
+async function offeneHolen(offen) {
+  const next = new Map();
+  const updates = offen.map((x) => {
+    const k = `${x.tag}|${x.bereich}`;
+    const pos = next.get(k) ?? (listOf(x.tag, x.bereich).at(-1)?.position ?? 0) + 1;
+    next.set(k, pos + 1);
+    return { alt: x, position: pos };
+  });
+  const res = await Promise.all(updates.map((u) => sb.from('wp_items').update({ woche: week, position: u.position }).eq('id', u.alt.id)));
+  const err = res.find((x) => x.error);
+  if (err) { saved(false, err.error.message); loadWochenplan(true); return; }
+  updates.forEach((u) => items.push({ ...u.alt, woche: week, position: u.position }));
+  render();
+  toast(`${updates.length} offene Aufgaben übernommen`, { label: 'Rückgängig', run: async () => {
+    await Promise.all(updates.map((u) => sb.from('wp_items').update({ woche: u.alt.woche, position: u.alt.position }).eq('id', u.alt.id)));
+    loadWochenplan(true);
+  } });
+}
+
+async function routineKopieren(routine) {
+  const rows = routine.map(({ id, created_at, updated_at, erstellt_von, ...rest }) => ({ ...rest, woche: week, erledigt: false }));
+  const { data, error } = await sb.from('wp_items').insert(rows).select();
+  if (error) { saved(false, error.message); return; }
+  items.push(...data); render();
+  const ids = data.map((x) => x.id);
+  toast(`${ids.length} Routine-Aufgaben kopiert`, { label: 'Rückgängig', run: async () => {
+    await sb.from('wp_items').delete().in('id', ids); loadWochenplan(true);
+  } });
 }
 
 function onClick(e) {
@@ -226,11 +365,18 @@ function onClick(e) {
         <label class="sr" for="mv-day">Tag</label><select class="select" id="mv-day">${dayOpts}</select>
         <label class="sr" for="mv-sec">Bereich</label><select class="select" id="mv-sec">${secOpts}</select>
         <button class="btn primary" data-v="move" style="justify-content:center">Verschieben</button></div>
-      <hr><button class="opt" data-v="ebene">${it.ebene ? 'Ausrücken' : 'Als Unteraufgabe einrücken'}</button>
-      <button class="opt danger" data-v="del">Löschen</button>`,
+      <hr><h4>Zuständig</h4><div class="row who-row">${TEAM.map((n) => `<button class="who-opt" data-v="z:${n}" aria-pressed="${it.zustaendig === n}">${n}</button>`).join('')}<button class="who-opt" data-v="z:" aria-pressed="${!it.zustaendig}">Niemand</button></div>
+      <hr><button class="opt" data-v="morgen">${it.tag === 6 ? 'Auf Montag nächster Woche' : `Auf morgen (${TAGE[it.tag + 1]})`}</button>
+      <button class="opt" data-v="dup">Duplizieren</button>
+      <button class="opt" data-v="ebene">${it.ebene ? 'Ausrücken' : 'Als Unteraufgabe einrücken'}</button>
+      <button class="opt danger" data-v="del">Löschen</button>
+      <hr><div class="pop-hint">Im Text: ⌘↵ erledigt · ⌥↑ ⌥↓ verschieben · Tab einrücken</div>`,
     async (v, el, pop) => {
       if (v === 'del') { closePop(); remove(id); }
       if (v === 'ebene') { closePop(); await patch(id, { ebene: it.ebene ? 0 : 1 }); render(); }
+      if (v?.startsWith('z:')) { closePop(); await patch(id, { zustaendig: v.slice(2) || null }); render(); }
+      if (v === 'dup') { closePop(); await duplizieren(it); }
+      if (v === 'morgen') { closePop(); await aufMorgen(it); }
       if (v === 'move') {
         const dv = pop.querySelector('#mv-day').value, sec = pop.querySelector('#mv-sec').value; closePop();
         if (dv === 'next') {

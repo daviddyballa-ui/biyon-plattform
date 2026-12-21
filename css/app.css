@@ -574,3 +574,19 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
   .item-tools { opacity: 1; pointer-events: auto; position: static; box-shadow: none; background: none; grid-column: 4; grid-row: 1; }
   .item-tools [data-act="prio"], .item-tools [data-act="color"] { display: none; }
 }
+
+/* Wochenplan: Fortschritt, Werkzeuge, Zuständige */
+.wp-progress { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wp-progress:empty { display: none; }
+.wp-progress .bar { width: 84px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.wp-progress .bar i { display: block; height: 100%; background: #6f8a74; border-radius: inherit; transition: width .25s ease; }
+.wp-tools { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.wp-tools .select { width: auto; }
+#wp-hide-done[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.item-meta .who { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #ece4f7; color: #4b3474; font-size: 10.5px; font-weight: 700; }
+.who-row { gap: 4px; flex-wrap: wrap; padding: 0 4px; }
+.who-opt { border: 1px solid var(--line); background: none; border-radius: 99px; padding: 3px 9px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.who-opt[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.pop-hint { padding: 0 6px; color: var(--muted); font-size: 12px; max-width: 250px; }
+.pop .opt[disabled] { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .wp-progress .bar i { transition: none; } }
