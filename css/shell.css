@@ -162,3 +162,9 @@ details.sec > summary svg { transition: transform 200ms var(--ease-out); }
 .post:active { transform: scale(.99); }
 /* Hover-Werkzeuge der Aufgaben bleiben in der scrollbaren Woche, statt die Seite seitlich zu verbreitern */
 .week { position: relative; }
+
+/* Kennzahlen unter den Beiträgen: Abstand zwischen den Spalten, Beschriftung klein und einzeilig */
+.post-s { column-gap: 12px; padding-top: 10px; }
+.post-s > div { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.post-s b { font-size: 15px; letter-spacing: -.01em; }
+.post-s span { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
