@@ -347,6 +347,7 @@ export async function oeffneEditor(o) {
     nameBreite();
   }
   document.addEventListener('click', () => { const m = kopfEl.querySelector('.fe-menu>div'); if (m) m.hidden = true; }, an);
+  document.addEventListener('keydown', (e) => { const m = kopfEl.querySelector('.fe-menu>div'); if (e.key === 'Escape' && m && !m.hidden) { m.hidden = true; kopfEl.querySelector('.fe-menu>button')?.focus(); } }, an);
 
   // Testen: ein 3-stelliger Code, den man von einem anderen Konto per DM schickt; die Automation läuft dann so, wie
   // sie gerade ist, bei dem, der ihn geschickt hat. Neu anfordern gibt einen frischen Code (mit den neuesten Änderungen).
