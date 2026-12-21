@@ -748,3 +748,15 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 
 .flagge { display: inline-block; vertical-align: -1px; margin-left: 6px; line-height: 0; }
 .flagge svg { height: 10px; width: auto; border-radius: 1.5px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2); }
+
+/* Merchandise-Abrechnung */
+.merch-offen { border: 1px solid #e8c9a0; background: #fdf6ea; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; display: grid; gap: 10px; }
+.merch-offen-t { display: grid; gap: 2px; font-size: 13px; }
+.merch-offen-t span { color: var(--muted); font-size: 12px; }
+.merch-felder { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.merch-felder label { display: grid; gap: 4px; font-size: 11px; color: var(--muted); }
+.merch-felder .input { height: 32px; width: 150px; }
+.merch-ok { font-size: 12px; color: var(--muted); margin: 0 0 10px; }
+.merch-t .merch-del { height: 26px; font-size: 12px; }
+.merch-t .merch-del.sicher { color: #b3261e; }
+.merch-t td:first-child { white-space: nowrap; }

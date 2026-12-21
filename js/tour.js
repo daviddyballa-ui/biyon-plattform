@@ -3,7 +3,8 @@ import { TAGE, today, addDays, weekday, diffDays, dmy, nf, esc, icon, $, toast }
 import { mountBoard } from './projekte.js';
 
 let sb;
-let termine = [], vvk = [], importe = [], tourProjekt = null;
+let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [];
+const eur2 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const LS = 'biyon.tour';
 const S = Object.assign({ filter: 'kommend', sort: 'datum', tour: 'alle' }, JSON.parse(localStorage.getItem(LS) || '{}'));
 const save = () => localStorage.setItem(LS, JSON.stringify(S));
@@ -39,6 +40,7 @@ const tourVon = (t) => t.tour || (t.datum <= '2027-06-12' ? 'Eine Reise zum Glü
 
 export function initTour(client) {
   sb = client;
+  initMerch();
   initTafel();
   $('#tour-body').addEventListener('click', (e) => {
     const f = e.target.closest('[data-tf]'); if (f) { S.filter = f.dataset.tf; save(); render(); return; }
@@ -134,16 +136,18 @@ function zeichneTafel() {
 
 export async function loadTour(quiet) {
   if (!quiet) $('#tour-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c, d, m] = await Promise.all([
     sb.from('tour_termine').select('*').order('datum'),
     sb.from('tour_vvk').select('*').order('stand'),
     sb.from('tour_import').select('*').order('stand', { ascending: false }).limit(1),
     sb.from('projekte').select('*').eq('bereich', 'tour').limit(1),
+    sb.from('merch_abrechnungen').select('*').order('bis', { ascending: false, nullsFirst: false }),
   ]);
   const err = a.error || b.error || c.error || d.error;
   if (err) { $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(err.message)}</span></div>`; return; }
-  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null;
+  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data;
   render();
+  renderMerch();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
 }
 
@@ -261,4 +265,84 @@ function mitTourKoepfen(list) {
     out += zeile(r);
   }
   return out;
+}
+
+/* ---------- Merchandise: Abrechnung je Tourblock ---------- */
+// Gespielte Termine nach der letzten Abrechnung werden zu Blöcken zusammengefasst (mehr als 4 Tage Pause = neuer Block).
+const BLOCK_PAUSE = 4;
+const betragLesen = (v) => { const x = String(v || '').replace(/[€\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const n = Number(x); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
+const kurz = (d) => d ? dmy(d).slice(0, 6) : '';
+
+function offeneBloecke() {
+  const letzte = merch.map((x) => x.bis).filter(Boolean).sort().at(-1) || '0000-00-00';
+  const gespielt = termine.filter((t) => t.datum > letzte && t.datum < today() && (t.kapazitaet || 0) > 0).sort((x, y) => (x.datum < y.datum ? -1 : 1));
+  const bloecke = [];
+  for (const t of gespielt) {
+    const b = bloecke.at(-1);
+    if (b && diffDays(b.bis, t.datum) <= BLOCK_PAUSE) { b.termine.push(t); b.bis = t.datum; } else bloecke.push({ von: t.datum, bis: t.datum, termine: [t] });
+  }
+  // Nummer vorschlagen: fortlaufend je Jahr nach der letzten Abrechnung (z. B. 2026-18 → 2026-19, im neuen Jahr 2027-01)
+  let [jahr, nr] = (merch.find((x) => /^\d{4}-\d+$/.test(x.block))?.block || '').split('-').map(Number);
+  for (const b of bloecke) {
+    const j = Number(b.von.slice(0, 4));
+    if (j === jahr) nr += 1; else { jahr = j; nr = 1; }
+    b.vorschlag = `${j}-${String(nr).padStart(2, '0')}`;
+  }
+  return bloecke;
+}
+
+function renderMerch() {
+  const box = $('#tour-merch'); if (!box) return;
+  const offen = offeneBloecke();
+  const jahr = today().slice(0, 4);
+  const imJahr = merch.filter((x) => (x.bis || x.von || '').startsWith(jahr));
+  $('#merch-sum').textContent = merch.length ? `${jahr}: ${eur2.format(imJahr.reduce((s, x) => s + Number(x.anteil_biyon), 0))} Anteil Biyon aus ${imJahr.length} Blöcken` : '';
+  const offenHtml = offen.length ? offen.map((b, i) => `
+    <form class="merch-offen" data-i="${i}">
+      <div class="merch-offen-t"><b>Noch nicht abgerechnet: Block ${esc(b.vorschlag)}</b><span>${b.termine.map((t) => esc(t.stadt) + flagge(t.stadt)).join(', ')} · ${kurz(b.von)}–${dmy(b.bis)}</span></div>
+      <div class="merch-felder">
+        <label>Block<input class="input" name="block" value="${esc(b.vorschlag)}" required maxlength="40"></label>
+        <label>Anteil Biyon 60 %<input class="input num" name="biyon" inputmode="decimal" placeholder="0,00 €" required></label>
+        <label>Anteil KBA 40 %<input class="input num" name="kba" inputmode="decimal" placeholder="wird berechnet"></label>
+        <button class="btn" type="submit">Abrechnung eintragen</button>
+      </div>
+    </form>`).join('') : `<p class="merch-ok">${termine.length ? 'Alle gespielten Termine sind abgerechnet.' : ''}</p>`;
+  const zeilen = merch.map((x) => `<tr data-merch="${x.id}">
+      <td><b>${esc(x.block)}</b></td>
+      <td>${esc(x.staedte).split(', ').map((st) => st + flagge(st)).join(', ')}<div class="t-sub">${x.von ? `${kurz(x.von)}–${dmy(x.bis || x.von)}` : ''}</div></td>
+      <td class="num"><b>${eur2.format(x.anteil_biyon)}</b></td>
+      <td class="num">${eur2.format(x.anteil_kba)}</td>
+      <td class="num">${eur2.format(Number(x.anteil_biyon) + Number(x.anteil_kba))}</td>
+      <td class="num"><button type="button" class="btn ghost merch-del" data-del="${x.id}">Löschen</button></td>
+    </tr>`).join('');
+  box.innerHTML = offenHtml + (merch.length ? `<div class="tbl-wrap"><table class="t merch-t"><thead><tr><th>Block</th><th>Städte</th><th class="num">Anteil Biyon 60 %</th><th class="num">Anteil KBA 40 %</th><th class="num">Gesamt</th><th></th></tr></thead><tbody>${zeilen}</tbody></table></div>` : '');
+}
+
+function initMerch() {
+  const box = $('#tour-merch'); if (!box) return;
+  box.addEventListener('input', (e) => {
+    if (e.target.name !== 'biyon') return;
+    const f = e.target.form, n = betragLesen(e.target.value);
+    f.kba.placeholder = Number.isFinite(n) && n > 0 ? eur2.format(Math.round((n / 0.6) * 0.4 * 100) / 100) : 'wird berechnet';
+  });
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, b = offeneBloecke()[Number(f.dataset.i)]; if (!b) return;
+    const biyon = betragLesen(f.biyon.value);
+    if (!Number.isFinite(biyon) || biyon <= 0) { toast('Bitte den Anteil von Biyon als Betrag eintragen, z. B. 2.906,12'); f.biyon.focus(); return; }
+    const kbaRoh = f.kba.value.trim() ? betragLesen(f.kba.value) : Math.round((biyon / 0.6) * 0.4 * 100) / 100;
+    if (!Number.isFinite(kbaRoh)) { toast('Der Anteil KBA ist kein gültiger Betrag'); f.kba.focus(); return; }
+    f.querySelector('button').disabled = true;
+    const { data, error } = await sb.from('merch_abrechnungen').insert({ block: f.block.value.trim(), staedte: b.termine.map((t) => t.stadt).join(', '), von: b.von, bis: b.bis, anteil_biyon: biyon, anteil_kba: kbaRoh }).select().single();
+    if (error) { f.querySelector('button').disabled = false; toast(/unique|duplicate/i.test(error.message) ? 'Diesen Block gibt es schon' : 'Speichern fehlgeschlagen: ' + error.message); return; }
+    merch = [data, ...merch].sort((x, y) => ((x.bis || '') < (y.bis || '') ? 1 : -1));
+    renderMerch(); toast(`Block ${data.block} eingetragen`);
+  });
+  box.addEventListener('click', async (e) => {
+    const d = e.target.closest('[data-del]'); if (!d) return;
+    if (!d.classList.contains('sicher')) { d.classList.add('sicher'); d.textContent = 'Wirklich löschen?'; setTimeout(() => { if (d.isConnected) { d.classList.remove('sicher'); d.textContent = 'Löschen'; } }, 4000); return; }
+    const { error } = await sb.from('merch_abrechnungen').delete().eq('id', d.dataset.del);
+    if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
+    merch = merch.filter((x) => x.id !== d.dataset.del); renderMerch(); toast('Abrechnung gelöscht');
+  });
 }
