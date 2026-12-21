@@ -468,7 +468,8 @@ function naechsterBlock() {
   for (const t of kommend.slice(1)) { if (diffDays(block.at(-1).datum, t.datum) <= BLOCK_PAUSE) block.push(t); else break; }
   return block;
 }
-// Strecken über 5 Stunden: Flüge ab Köln/Bonn oder Düsseldorf zum Flughafen nahe der Show (Funktion tour-fluege)
+// Anreise zum ersten Termin eines Blocks über 5 Stunden: Flüge ab Köln/Bonn oder Düsseldorf zum Flughafen nahe der Show (Funktion tour-fluege).
+// Zwischen den Terminen eines Blocks wird gefahren, deshalb nur für die erste Show.
 const FLUG_AB_MIN = 300;
 const fluege = new Map();
 const flugKey = (t) => `${t.stadt}|${t.datum}`;
@@ -527,7 +528,7 @@ async function renderBlock() {
   const tag = (d) => `${TAGE[weekday(d)].slice(0, 2)}, ${kurz(d)}`;
   const leg = (i) => strecken[i] ? `<span class="leg"><b>${dauer(strecken[i].minuten)}</b>${strecken[i].km != null ? ` · ${nf.format(Math.round(strecken[i].km))} km` : ''}</span>` : '<span class="leg">–</span>';
   const heute = today();
-  const flugNoetig = (i) => (strecken[i]?.minuten || 0) > FLUG_AB_MIN && block[i] && block[i].datum >= heute;
+  const flugNoetig = (i) => i === 0 && (strecken[0]?.minuten || 0) > FLUG_AB_MIN && block[0].datum >= heute;
   const flug = (i) => flugNoetig(i) ? `<li class="bl-flug" data-flug="${esc(flugKey(block[i]))}">${flugHtml(block[i])}</li>` : '';
   zeilen.push(`<li class="bl-fahrt">${leg(0)}<span class="bl-strecke">${esc(start)} → ${esc(block[0].stadt)}</span></li>${flug(0)}`);
   block.forEach((t, i) => {
@@ -542,7 +543,7 @@ async function renderBlock() {
   const sumMin = strecken.reduce((s, x) => s + (x.minuten || 0), 0), sumKm = strecken.reduce((s, x) => s + (Number(x.km) || 0), 0);
   $('#block-body').innerHTML = r.fehler
     ? `<div class="note">${icon('info')}<span>Fahrzeiten konnten nicht berechnet werden: ${esc(r.fehler)}</span></div>`
-    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.${block.some((t, i) => flugNoetig(i)) ? ' Bei über 5 Stunden Fahrt stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: am Showtag mit Abflug vor 13 Uhr, sonst am Vortag. Preise je Person, Stand der Suche.' : ''}</p>`;
+    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.${block.some((t, i) => flugNoetig(i)) ? ' Weil die Anreise zum ersten Termin über 5 Stunden dauert, stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: am Showtag mit Abflug vor 13 Uhr, sonst am Vortag. Preise je Person, Stand der Suche.' : ''}</p>`;
   if (!r.fehler) {
     const body = $('#block-body');
     if (!body.dataset.fl) { body.dataset.fl = '1'; body.addEventListener('click', (e) => { const b = e.target.closest('[data-flug-neu]'); if (!b) return; const t = termine.find((x) => flugKey(x) === b.dataset.flugNeu); if (t) ladeFluege([t], true); }); }
