@@ -869,3 +869,20 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .g-kopie .i { width: 16px; height: 16px; }
 .kpis.vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 720px) { .kpis.vier { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.p-thema { width: 100%; min-width: 120px; border: 1px solid transparent; background: none; font: inherit; padding: 4px 6px; border-radius: 6px; color: var(--ink); }
+.p-thema:hover, .p-thema:focus { border-color: var(--line); background: #fff; outline: none; }
+.p-balken { position: relative; display: flex; align-items: center; min-width: 160px; height: 22px; }
+.p-balken i { position: absolute; inset: 3px auto 3px 0; background: var(--wine-soft); border-radius: 3px; }
+.p-balken span { position: relative; padding-left: 8px; font-variant-numeric: tabular-nums; }
+.p-vor-liste { list-style: none; margin: 0; padding: 0; }
+.p-vor { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.p-vor:first-child { border-top: 0; }
+.p-vor p { margin: 4px 0; color: var(--ink); max-width: 70ch; }
+.p-vor.gemerkt { background: var(--wine-soft); }
+.p-vor.erledigt { opacity: .55; }
+.p-vor-k { display: flex; gap: 4px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 720px) { .p-vor { flex-direction: column; } .p-vor-k { justify-content: flex-start; } }
+.pill { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--wine); color: #fff; vertical-align: 1px; }
+.panel > .tour-hinweis { padding: 0 16px 12px; margin: 0; }
+.p-vor-k { flex-wrap: nowrap; flex: none; }
+@media (max-width: 720px) { .p-vor-k { flex-wrap: wrap; } }

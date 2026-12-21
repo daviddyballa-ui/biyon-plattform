@@ -1,26 +1,36 @@
 // Podcast: Zahlen aus Spotify for Creators (inoffizielle Schnittstelle, täglicher Abgleich über podcast-sync).
 // Untermenü: Überblick (Kennzahlen + Verlauf) und Folgen.
-import { addDays, today, dmy, nf, esc, icon, $ } from './util.js';
+import { addDays, today, dmy, nf, esc, icon, toast, $ } from './util.js';
 
-let sb, tage = [], folgen = [], sync = null, zeitraum = 30, sortierung = 'neu';
+let sb, tage = [], folgen = [], vorschlaege = [], sync = null, zeitraum = 30, sortierung = 'neu', zeigeAlle = false;
 
 export function initPodcast(client) {
   sb = client;
   $('#podcast-body').addEventListener('click', (e) => {
     const z = e.target.closest('[data-pz]'); if (z) { zeitraum = Number(z.dataset.pz); render(); return; }
-    const s = e.target.closest('[data-ps]'); if (s) { sortierung = s.dataset.ps; render(); }
+    const s = e.target.closest('[data-ps]'); if (s) { sortierung = s.dataset.ps; render(); return; }
+    const v = e.target.closest('[data-pv]'); if (v) { vorschlagStatus(v.dataset.id, v.dataset.pv); return; }
+    if (e.target.closest('[data-pv-alle]')) { zeigeAlle = !zeigeAlle; render(); }
+  });
+  $('#podcast-body').addEventListener('change', async (e) => {
+    const i = e.target.closest('input[data-thema]'); if (!i) return;
+    const thema = i.value.trim() || null, f = folgen.find((x) => x.id === i.dataset.thema);
+    const { error } = await sb.from('podcast_folgen').update({ thema }).eq('id', i.dataset.thema);
+    if (error) { toast('Thema nicht gespeichert: ' + error.message); return; }
+    if (f) f.thema = thema; toast('Thema gespeichert'); render();
   });
 }
 
 export async function loadPodcast(quiet) {
   if (!quiet) $('#podcast-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
-  const [a, b, c] = await Promise.all([
+  const [a, b, c, d] = await Promise.all([
     sb.from('podcast_tage').select('*').gte('datum', addDays(today(), -400)).order('datum'),
     sb.from('podcast_folgen').select('*').order('veroeffentlicht', { ascending: false, nullsFirst: false }).limit(500),
     sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'podcast').maybeSingle(),
+    sb.from('themen_vorschlaege').select('*').eq('bereich', 'podcast').order('erstellt_at', { ascending: false }).limit(60),
   ]);
   if (a.error) { $('#podcast-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(a.error.message)}</span></div>`; return; }
-  tage = a.data; folgen = b.data || []; sync = c.data;
+  tage = a.data; folgen = b.data || []; sync = c.data; vorschlaege = d.data || [];
   render();
 }
 
@@ -63,8 +73,53 @@ function render() {
     </div>
     <section class="panel" data-sub="Folgen"><div class="panel-h"><h2>Folgen</h2><span class="sub">Gesamtzahlen seit Veröffentlichung</span><span class="spacer"></span>
       <div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Streams']].map(([k, l]) => `<button type="button" data-ps="${k}" aria-pressed="${sortierung === k}">${l}</button>`).join('')}</div></div>
-      <div class="tbl-wrap"><table class="t"><thead><tr><th>Folge</th><th>Veröffentlicht</th><th class="num">Länge</th><th class="num">Starts</th><th class="num">Streams</th><th class="num">Hörer</th></tr></thead><tbody>
-      ${sortiert.map((f) => `<tr><td>${esc(f.name)}</td><td>${f.veroeffentlicht ? dmy(f.veroeffentlicht) : '–'}</td><td class="num">${dauer(f.dauer_s)}</td><td class="num">${f.starts != null ? nf.format(f.starts) : '–'}</td><td class="num">${f.streams != null ? nf.format(f.streams) : '–'}</td><td class="num">${f.hoerer != null ? nf.format(f.hoerer) : '–'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Noch keine Folgen.</td></tr>'}
-      </tbody></table></div></section>
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>Folge</th><th>Thema</th><th>Veröffentlicht</th><th class="num">Länge</th><th class="num">Starts</th><th class="num">Streams</th><th class="num">Hörer</th></tr></thead><tbody>
+      ${sortiert.map((f) => `<tr><td>${esc(f.name)}</td><td><input class="p-thema" data-thema="${esc(f.id)}" value="${esc(f.thema || '')}" placeholder="–" list="p-themen" aria-label="Thema von ${esc(f.name)}"></td><td>${f.veroeffentlicht ? dmy(f.veroeffentlicht) : '–'}</td><td class="num">${dauer(f.dauer_s)}</td><td class="num">${f.starts != null ? nf.format(f.starts) : '–'}</td><td class="num">${f.streams != null ? nf.format(f.streams) : '–'}</td><td class="num">${f.hoerer != null ? nf.format(f.hoerer) : '–'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Noch keine Folgen.</td></tr>'}
+      </tbody></table></div><datalist id="p-themen">${[...new Set(folgen.map((f) => f.thema).filter(Boolean))].sort().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></section>
+    ${themenSeite()}
     <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Die Zahlen kommen über eine inoffizielle Spotify-Schnittstelle und zählen nur Spotify, keine anderen Podcast-Apps. Seit dem 11.06.2026 zählt Spotify einen Play erst ab 30 Sekunden.</p>`;
+}
+
+/** Themen-Auswertung: Streams je Folge pro Thema. Folgen der letzten 14 Tage zählen nicht mit, weil sie noch Streams sammeln. */
+function themenSeite() {
+  const grenze = addDays(today(), -14);
+  const reif = folgen.filter((f) => f.streams != null && (!f.veroeffentlicht || f.veroeffentlicht <= grenze));
+  const schnitt = reif.length ? reif.reduce((s, f) => s + f.streams, 0) / reif.length : 0;
+  const gruppen = new Map();
+  for (const f of reif) { if (!f.thema) continue; (gruppen.get(f.thema) || gruppen.set(f.thema, []).get(f.thema)).push(f); }
+  const themen = [...gruppen].map(([thema, l]) => {
+    const summe = l.reduce((s, f) => s + f.streams, 0);
+    return { thema, anzahl: l.length, summe, je: summe / l.length, beste: l.reduce((a, b) => (b.streams > a.streams ? b : a)) };
+  }).sort((a, b) => b.je - a.je);
+  const ohne = folgen.filter((f) => !f.thema).length;
+  const max = Math.max(1, ...themen.map((t) => t.je));
+  const index = (je) => { if (!schnitt) return ''; const p = Math.round((je / schnitt - 1) * 100); return `<span class="${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : '–'}${Math.abs(p)} %</span>`; };
+  const tabelle = themen.length ? `<div class="tbl-wrap"><table class="t p-themen-t"><thead><tr><th>Thema</th><th class="num">Folgen</th><th>Streams je Folge</th><th class="num">ggü. Schnitt</th><th>Stärkste Folge</th></tr></thead><tbody>
+    ${themen.map((t) => `<tr><td><b>${esc(t.thema)}</b></td><td class="num">${t.anzahl}</td><td><div class="p-balken"><i style="width:${(t.je / max) * 100}%"></i><span>${nf.format(Math.round(t.je))}</span></div></td><td class="num">${index(t.je)}</td><td>${esc(t.beste.name)} <span class="t-sub">${nf.format(t.beste.streams)}</span></td></tr>`).join('')}
+    </tbody></table></div>` : `<div class="empty">${folgen.length ? 'Die Folgen haben noch keine Themen. Die wöchentliche Auswertung ordnet sie zu, oder ihr tragt sie unter „Folgen“ selbst ein.' : 'Sobald Spotify verbunden ist, erscheinen hier die Themen.'}</div>`;
+
+  const sichtbar = vorschlaege.filter((v) => zeigeAlle || v.status === 'neu' || v.status === 'gemerkt');
+  const STATUS = { neu: '', gemerkt: 'Gemerkt', verworfen: 'Verworfen', umgesetzt: 'Umgesetzt' };
+  const knopf = (v, st, l) => v.status === st ? '' : `<button type="button" class="btn ghost" data-pv="${st}" data-id="${v.id}">${l}</button>`;
+  const liste = sichtbar.map((v) => `<li class="p-vor${v.status === 'gemerkt' ? ' gemerkt' : ''}${v.status === 'verworfen' || v.status === 'umgesetzt' ? ' erledigt' : ''}">
+      <div><b>${esc(v.titel)}</b>${STATUS[v.status] ? ` <span class="pill">${STATUS[v.status]}</span>` : ''}
+        ${v.begruendung ? `<p>${esc(v.begruendung)}</p>` : ''}
+        <span class="t-sub">${new Date(v.erstellt_at).toLocaleDateString('de-DE')}${v.stichworte?.length ? ' · ' + v.stichworte.map(esc).join(', ') : ''}</span></div>
+      <div class="p-vor-k">${v.status === 'gemerkt' ? knopf(v, 'neu', 'Nicht mehr merken') : knopf(v, 'gemerkt', 'Merken')}${knopf(v, 'umgesetzt', 'Umgesetzt')}${knopf(v, 'verworfen', 'Verwerfen')}</div></li>`).join('');
+
+  return `<div data-sub="Themen">
+    <section class="panel"><div class="panel-h"><h2>Welche Themen ziehen</h2><span class="sub">Streams je Folge seit Veröffentlichung${schnitt ? `, Schnitt ${nf.format(Math.round(schnitt))}` : ''}</span></div>
+      ${tabelle}
+      <p class="tour-hinweis">Folgen der letzten 14 Tage zählen noch nicht mit, weil sie noch Streams sammeln.${ohne ? ` ${ohne} ${ohne === 1 ? 'Folge hat' : 'Folgen haben'} noch kein Thema.` : ''}</p></section>
+    <section class="panel"><div class="panel-h"><h2>Themenvorschläge</h2><span class="sub">jeden Montag neu, aus den stärksten Themen und aktuellen Trends</span><span class="spacer"></span>
+      ${vorschlaege.some((v) => v.status === 'verworfen' || v.status === 'umgesetzt') ? `<button type="button" class="btn ghost" data-pv-alle>${zeigeAlle ? 'Erledigte ausblenden' : 'Erledigte zeigen'}</button>` : ''}</div>
+      ${liste ? `<ul class="p-vor-liste">${liste}</ul>` : '<div class="empty">Noch keine Vorschläge. Die erste Runde kommt am Montag nach dem ersten Spotify-Abgleich.</div>'}</section>
+  </div>`;
+}
+
+async function vorschlagStatus(id, status) {
+  const { error } = await sb.from('themen_vorschlaege').update({ status }).eq('id', id);
+  if (error) { toast('Nicht gespeichert: ' + error.message); return; }
+  const v = vorschlaege.find((x) => x.id === id); if (v) v.status = status;
+  render();
 }
