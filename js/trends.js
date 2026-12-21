@@ -106,6 +106,14 @@ async function ladeWoche() {
   box._ideen = data.ideen || [];
 }
 
+// TikToks Bildlinks laufen nach sechs Stunden ab, deshalb liegen die Vorschaubilder im eigenen geschützten Speicher
+async function eigeneBilder() {
+  const mit = posts.filter((p) => p.bild_pfad); if (!mit.length) return;
+  const { data } = await sb.storage.from('trend-bilder').createSignedUrls(mit.map((p) => p.bild_pfad), 86400);
+  const url = new Map((data || []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
+  mit.forEach((p) => { p.media_url = url.get(p.bild_pfad) || p.media_url; });
+}
+
 export async function loadTrends() {
   ladeWoche();
   const [a, b, c, d, v] = await Promise.all([
@@ -118,6 +126,7 @@ export async function loadTrends() {
   signale = d.data || []; vorbilder = v.data || [];
   if (a.error || b.error) { $('#trend-posts').innerHTML = `<div class="note">${icon('info')}<span>Trends konnten nicht geladen werden.</span></div>`; return; }
   tags = a.data; posts = b.data; posts.forEach((p) => { p._fmt = format(p); });
+  await eigeneBilder();
   $('#trend-sync').textContent = c.data ? `Zuletzt abgeglichen: ${dm(berlinDay(c.data.letzter_lauf))}` : '';
   render();
 }

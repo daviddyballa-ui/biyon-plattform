@@ -106,8 +106,8 @@ dialog:not(.cmdk)[open]::backdrop { animation: dlg-bg 220ms ease; }
 }
 .toast span { flex: 1; }
 .toast[data-hinten] > * { opacity: 0; transition: opacity 200ms ease; }
-.toast button { border: 0; background: var(--wine); color: #fff; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 99px; font-size: 12.5px; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
-.toast button:hover { background: color-mix(in oklab, var(--wine) 85%, #fff); }
+.toast button { border: 0; background: var(--knopf); color: #fff; font-weight: 600; cursor: pointer; padding: 6px 12px; border-radius: 99px; font-size: 12.5px; transition: background-color 150ms ease, transform 160ms var(--ease-out); }
+.toast button:hover { background: var(--knopf-hover); }
 .toast button:active { transform: scale(.97); }
 @media (max-width: 760px) { .toaster { right: 16px; bottom: 16px; } }
 

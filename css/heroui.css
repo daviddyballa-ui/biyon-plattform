@@ -18,6 +18,8 @@
   --border: oklch(0.88 0.016 78);
   --border-strong: oklch(0.76 0.02 70);
   --accent: #56112a;
+  --knopf: #2a1d18;
+  --knopf-hover: #46342c;
   --accent-hover: color-mix(in oklab, var(--accent) 88%, #fff 12%);
   --accent-soft: color-mix(in oklab, var(--accent) 11%, transparent);
   --accent-soft-fg: color-mix(in oklab, var(--accent) 85%, var(--foreground) 15%);
@@ -95,7 +97,7 @@ body { background: var(--background); color: var(--foreground); letter-spacing: 
 .toggle input { background: var(--default-hover); }
 .toggle input:checked { background: var(--accent); }
 .cb { border-color: var(--border-strong); border-radius: 6px; }
-.cb:checked { background: var(--accent); border-color: var(--accent); }
+.cb:checked { background: var(--knopf); border-color: var(--knopf); }
 
 /* ---------- Segmente: HeroUI-Tabs mit Spur und weißer Auswahl ---------- */
 .seg { border: 0; background: var(--fill); border-radius: 20px; padding: 3px; gap: 0; }
@@ -209,19 +211,16 @@ body {
 }
 dialog::backdrop { background: rgba(40, 24, 14, .28); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 
-/* Hauptbutton mit Verlauf und Glanzkante */
-.btn.primary {
-  background: linear-gradient(180deg, #7a2343 0%, #56112a 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(40, 24, 14, .25), 0 6px 16px -6px rgba(40, 24, 14, .3);
-}
-.btn.primary:hover { background: linear-gradient(180deg, #872a4c 0%, #631432 100%); }
+/* Hauptbutton: ruhige Fläche in warmem Schwarzbraun, ohne Verlauf und Glanz. Weinrot bleibt für Links und Markierungen. */
+.btn.primary { background: var(--knopf); color: #fffdf9; box-shadow: 0 1px 2px rgba(40, 24, 14, .16); }
+.btn.primary:hover { background: var(--knopf-hover); color: #fffdf9; }
 .btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger) {
   background: rgba(255, 253, 249, .7);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(120, 90, 60, .1), 0 1px 2px rgba(60, 40, 20, .05);
 }
 .btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger):hover { background: rgba(255, 255, 255, .95); }
 .input, .select { background-color: rgba(255, 253, 249, .85); }
-.toggle input:checked { background: linear-gradient(180deg, #7a2343, #56112a); }
+.toggle input:checked { background: var(--knopf); }
 
 /* Wer weniger Transparenz möchte, bekommt feste Flächen */
 @media (prefers-reduced-transparency: reduce) {
@@ -366,8 +365,8 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 .chart-leg b { color: var(--ink-2); font-weight: 600; }
 /* Fortschrittsbalken in Listen (Produkte, Folgen, Themen) in der neuen Diagrammfarbe */
 .s-p-spur i, .p-balken i, .k7-spur i { background: linear-gradient(90deg, #c36d8f, #a8436a) !important; opacity: 1 !important; border-radius: 99px !important; }
-.btn.g-add { background: rgba(168, 67, 106, .13); color: #7a1f45; box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .22); }
-.btn.g-add:hover { background: rgba(168, 67, 106, .2); }
+.btn.g-add { background: rgba(120, 90, 60, .1); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .14); }
+.btn.g-add:hover { background: rgba(120, 90, 60, .17); }
 .btn.ghost.g-weg { background: transparent; box-shadow: none; color: var(--muted); }
 .btn.ghost.g-weg:hover { background: rgba(179, 38, 30, .08); color: #b3261e; }
 
@@ -517,7 +516,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 .notiz-meta { font-size: 13px; }
 .notiz-layout .proj-side { padding: 14px 10px 10px; }
 .notiz-new { border-radius: 12px; padding: 9px 10px; }
-.notiz-pin[aria-pressed="true"] { background: rgba(168, 67, 106, .12); color: #7a1f45; box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .18); }
+.notiz-pin[aria-pressed="true"] { background: var(--knopf); color: #fffdf9; box-shadow: none; }
 
 /* Ausgewählter Eintrag in allen Seitenlisten (Notizen, Projekte, Offene Posten) wie in der Gästeliste */
 .proj-item { border-radius: 12px; padding: 8px 10px; transition: background-color 120ms ease; }
@@ -670,3 +669,50 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .kosten-meter.voll i { background: var(--down); }
 @media (max-width: 820px) { .kosten-zwei { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .kosten-t .kosten-akt { width: 36px; padding-right: 4px; } .kosten-t td.n, .kosten-t th.n { padding-inline: 6px 4px; } .kosten-t td:first-child { padding-right: 6px; } }
+
+/* ---------- Anmeldung: links das Formular, rechts ein bewegter Farbverlauf mit einem Zitat von Biyon ---------- */
+.login { min-height: 100dvh; padding: 12px; gap: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); place-items: stretch; align-content: stretch; background: var(--surface); }
+.login-links { display: grid; grid-template-rows: 1fr auto; justify-items: center; padding: 28px 24px 20px; min-width: 0; }
+.login-box { width: min(380px, 100%); align-self: center; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.login-box > img { height: 60px; margin: 0 0 36px -4px; }
+.login-box h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.025em; margin-bottom: 8px; }
+.login-box p { font-size: 15px; line-height: 1.5; margin-bottom: 28px; }
+.login-box .zw-klein { margin-bottom: 0; }
+.login-box .input { height: 46px; font-size: 16px; }
+.login-box .btn { height: 46px; font-size: 15px; }
+.login-box .zw-key .btn.icon { height: 40px; }
+.code-row { margin-top: 24px; }
+
+.login-bild { position: sticky; top: 12px; height: calc(100dvh - 24px); isolation: isolate; overflow: hidden; display: grid; align-items: start; border-radius: 28px; background: linear-gradient(180deg, #fbeee3 0%, #f7dccf 45%, #eeb7a4 100%); }
+.login-licht { position: absolute; inset: 0; z-index: -1; }
+/* Vier weiche Lichtbögen, die wie ein Sonnenaufgang vom unteren Rand kommen. Höhe und Breite folgen der Fläche,
+   damit das Zitat oben immer auf hellem Grund steht. Bewegt wird nur transform. */
+.login-licht i { position: absolute; left: 50%; border-radius: 50%; will-change: transform; animation: login-licht 16s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.login-licht i:nth-child(1) { width: 230%; height: 176%; margin-left: -115%; bottom: -94%; background: radial-gradient(closest-side, #d9879a 0 38%, rgba(224, 150, 160, .75) 60%, rgba(240, 190, 180, 0) 100%); --x: 5%; --y: -5%; --s: 1.08; }
+.login-licht i:nth-child(2) { width: 180%; height: 140%; margin-left: -90%; bottom: -78%; background: radial-gradient(closest-side, #93304f 0 40%, rgba(168, 66, 98, .8) 64%, rgba(200, 110, 130, 0) 100%); --x: -6%; --y: -6%; --s: 1.12; animation-duration: 21s; }
+.login-licht i:nth-child(3) { width: 145%; height: 114%; margin-left: -72.5%; bottom: -70%; background: radial-gradient(closest-side, #f0774f 0 42%, rgba(238, 112, 86, .8) 66%, rgba(214, 80, 90, 0) 100%); --x: 7%; --y: -7%; --s: 1.14; animation-duration: 18s; }
+.login-licht i:nth-child(4) { width: 105%; height: 84%; margin-left: -52.5%; bottom: -56%; background: radial-gradient(closest-side, #ffcf7a 0 30%, rgba(255, 178, 92, .85) 58%, rgba(248, 140, 90, 0) 100%); --x: -8%; --y: -9%; --s: 1.2; animation-duration: 13s; }
+@keyframes login-licht { from { transform: translate(calc(var(--x) * -1), 0) scale(1); } to { transform: translate(var(--x), var(--y)) scale(var(--s)); } }
+
+.login-zitat { margin: 0; padding: clamp(28px, 4.4vw, 64px); max-width: 680px; transition: opacity .6s ease, transform .6s cubic-bezier(.23, 1, .32, 1); }
+.login-zitat blockquote { margin: 0; }
+.login-zitat p { margin: 0; font-size: clamp(28px, 3.3vw, 48px); font-weight: 600; line-height: 1.13; letter-spacing: -.03em; color: var(--accent); text-wrap: balance; }
+.login-zitat.weg { opacity: 0; transform: translateY(6px); }
+.login-zitat figcaption { margin-top: 18px; font-size: 15px; font-weight: 500; color: var(--accent); }
+
+@media (max-width: 860px) {
+  .login { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; padding: 8px; gap: 0; }
+  .login-bild { order: -1; position: relative; top: 0; height: 248px; border-radius: 24px; }
+  .login-licht { inset: 36% 0 -36%; }
+  .login-zitat { padding: 24px; }
+  .login-zitat p { font-size: 25px; }
+  .login-zitat figcaption { margin-top: 8px; font-size: 14px; }
+  .login-links { padding: 28px 16px 16px; gap: 32px; }
+  .login-box { align-self: start; }
+  .login-box > img { height: 46px; margin-bottom: 22px; }
+  .login-box h1 { font-size: 26px; }
+  .login-box p { margin-bottom: 20px; }
+}
+/* Einrichten und Codeeingabe brauchen auf dem Handy den Platz */
+@media (max-width: 860px) { .login:has(#login-zwei:not([hidden])) .login-bild { display: none; } }
+@media (prefers-reduced-motion: reduce) { .login-licht i { animation: none; } .login-zitat { transition: none; } }
