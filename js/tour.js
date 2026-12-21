@@ -5,6 +5,7 @@ import { tafelBild, TAFEL } from './tafel.js';
 
 let sb;
 let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [], werbung = [];
+let gaeste = [], hinweise = [], waStand = {};
 const eur0 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const LS = 'biyon.tour';
@@ -38,11 +39,15 @@ export function initTour(client) {
     const f = e.target.closest('[data-tf]'); if (f) { S.filter = f.dataset.tf; zeigen = SEITE; save(); render(); return; }
     const so = e.target.closest('[data-ts]'); if (so) { S.sort = so.dataset.ts; zeigen = SEITE; save(); render(); return; }
     const tt = e.target.closest('[data-tt]'); if (tt) { S.tour = tt.dataset.tt; zeigen = SEITE; save(); render(); return; }
+    const ga = e.target.closest('[data-ga]'); if (ga) { gaesteAktion(ga); return; }
+    const gl = e.target.closest('[data-gast-termin]'); if (gl) { gastTermin = gl.dataset.gastTermin; renderGaesteSeite(); return; }
     const row = e.target.closest('tr[data-id]');
-    if (row && !e.target.closest('select, input, textarea, button')) { row.classList.toggle('open'); const d = row.nextElementSibling; if (d?.classList.contains('tour-detail')) d.hidden = !d.hidden; }
+    if (row && !e.target.closest('select, input, textarea, button, a, details')) { row.classList.toggle('open'); const d = row.nextElementSibling; if (d?.classList.contains('tour-detail')) d.hidden = !d.hidden; }
   });
   $('#tour-body').addEventListener('change', async (e) => {
-    const t = e.target; const id = t.closest('[data-id]')?.dataset.id; if (!id) return;
+    const t = e.target;
+    if (t.dataset.g) { gastAendern(t); return; }
+    const id = t.closest('[data-id]')?.dataset.id; if (!id) return;
     const f = t.dataset.f; if (!f) return;
     const v = t.value.trim() || null;
     const it = termine.find((x) => x.id === id); if (it) it[f] = v;
@@ -106,6 +111,7 @@ export async function loadTour(quiet) {
     sb.from('projekte').select('*').eq('bereich', 'tour').limit(1),
     sb.from('merch_abrechnungen').select('*').order('bis', { ascending: false, nullsFirst: false }),
     werbeTage().catch(() => []),
+    ladeGaeste().catch(() => null),
   ]);
   const err = a.error || b.error || c.error || d.error;
   if (err) { $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(err.message)}</span></div>`; return; }
@@ -113,6 +119,7 @@ export async function loadTour(quiet) {
   render();
   renderMerch();
   renderBlock();
+  renderGaesteSeite();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
 }
 
@@ -181,6 +188,7 @@ function render() {
 
   const tourSeg = touren.length > 1 ? `<div class="seg tour-wahl" role="group" aria-label="Tour">${[['alle', 'Beide Touren'], ...touren.map((n) => [n, n])].map(([k, l]) => `<button type="button" data-tt="${esc(k)}" aria-pressed="${S.tour === k}">${esc(l)}</button>`).join('')}</div>` : '';
   $('#tour-body').innerHTML = `
+    <div data-sub="Termine" data-sub-pos="1">
     ${tourSeg}
     <div class="kpis tour-kpis">
       <div class="kpi"><div class="kpi-l"><span>Karten verkauft</span></div><div class="kpi-v">${nf.format(summe)}</div><div class="kpi-d">alle Termine mit aktuellem Stand</div></div>
@@ -198,8 +206,9 @@ function render() {
       <thead><tr><th>Termin</th><th class="num">Plätze</th><th class="num">Verkauft</th><th>Auslastung jetzt</th><th class="num">Letzte Woche</th><th class="num">Ø 4 Wochen</th><th class="num">Nötig pro Woche</th><th>Prognose</th><th>Maßnahme</th></tr></thead>
       <tbody>${mitTourKoepfen(list) || '<tr><td colspan="9" class="empty">Keine Termine in dieser Auswahl.</td></tr>'}</tbody>
     </table></div>${rest ? `<div class="tour-mehr"><span>${nf.format(list.length)} von ${nf.format(gesamt)} Terminen</span><button type="button" class="btn ghost" data-mehr="15">${rest > SEITE ? `${SEITE} weitere anzeigen` : `Die letzten ${rest} anzeigen`}</button>${rest > SEITE ? '<button type="button" class="btn ghost" data-mehr="alle">Alle anzeigen</button>' : ''}</div>` : ''}</div>
-    ${werbPanel(stand)}
-    <p class="tour-hinweis">Prognose: verkaufte Karten plus Ø der letzten 4 Wochen mal Wochen bis zur Show, höchstens die verfügbaren Plätze. Rot unter ${ROT} %, gelb bis ${GELB} %. „Plätze“ sind die verfügbaren Plätze aus der Liste (in Klammern), die Kapazität steht darunter.</p>`;
+    <p class="tour-hinweis">Prognose: verkaufte Karten plus Ø der letzten 4 Wochen mal Wochen bis zur Show, höchstens die verfügbaren Plätze. Rot unter ${ROT} %, gelb bis ${GELB} %. „Plätze“ sind die verfügbaren Plätze aus der Liste (in Klammern), die Kapazität steht darunter.</p>
+    </div>
+    <div data-sub="Werbung" data-sub-pos="5">${tourSeg}${werbPanel(stand) || '<div class="empty">Noch keine Werbedaten.</div>'}</div>`;
 }
 
 function zeile({ t, a }) {
@@ -213,7 +222,7 @@ function zeile({ t, a }) {
   const mass = a.imVerkauf && !a.vorbei ? `<select class="select t-mass ${t.massnahme ? 'set' : ''}" data-f="massnahme" aria-label="Maßnahme für ${esc(t.stadt)}">${MASSNAHMEN.map(([k, l]) => `<option value="${k}" ${(t.massnahme || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
   const verlauf = a.wochen.length ? spalten(a) : '<span class="muted">Noch kein Verlauf.</span>';
   return `<tr data-id="${t.id}" class="ampel-${a.ampel}${a.vorbei ? ' vorbei' : ''}">
-      <td><div class="t-stadt">${esc(t.stadt)}${flagge(t.stadt)}</div><div class="t-sub">${tag} · ${wochenBis}</div></td>
+      <td><div class="t-stadt">${esc(t.stadt)}${flagge(t.stadt)}</div><div class="t-sub">${tag} · ${wochenBis}${gaesteVon(t.id).length ? ` · <span class="t-gz">${nf.format(personen(gaesteVon(t.id)))} Gäste</span>` : ''}</div></td>
       <td class="num">${a.plaetze ? nf.format(a.plaetze) : '–'}${t.kapazitaet && t.kapazitaet !== a.plaetze ? `<div class="t-sub">von ${nf.format(t.kapazitaet)}</div>` : ''}</td>
       <td class="num">${a.imVerkauf || a.verkauft ? nf.format(a.verkauft) : '–'}${a.reihe.length && !a.aktuell ? '<div class="t-sub warn">keine aktuelle Zahl</div>' : ''}</td>
       <td>${a.imVerkauf ? bar(jetzt) : '–'}</td>
@@ -226,7 +235,8 @@ function zeile({ t, a }) {
     <tr class="tour-detail" data-id="${t.id}" hidden><td colspan="9">
       <div class="t-detail"><div><div class="t-dh">Verkäufe pro Woche</div>${verlauf}</div>
       ${gewinnspielKosten(t.stadt) ? `<div class="t-werb">Gewinnspiel-Werbung für ${esc(t.stadt)}: <b>${eur2.format(gewinnspielKosten(t.stadt))}</b></div>` : ''}
-      <label class="t-notiz">Notiz<textarea class="input" rows="3" data-f="notiz" placeholder="z. B. Saal verkleinert auf 600, Verlosung über Radio">${esc(t.notiz || '')}</textarea></label></div>
+      <label class="t-notiz">Notiz<textarea class="input" rows="3" data-f="notiz" placeholder="z. B. Saal verkleinert auf 600, Verlosung über Radio">${esc(t.notiz || '')}</textarea></label>
+      <div class="t-glink"><a class="btn ghost" href="#tour/gaestelisten" data-gast-termin="${t.id}">Gästeliste${gaesteVon(t.id).length ? ` · ${nf.format(personen(gaesteVon(t.id)))} Personen` : ' anlegen'}</a></div></div>
     </td></tr>`;
 }
 
@@ -425,4 +435,146 @@ function werbPanel(stand) {
 function gewinnspielKosten(stadt) {
   const basis = String(stadt).toLowerCase().replace(/\s+(am|an der|in der|im)\s.*$/, '');
   return werbung.filter((w) => w.stadt && w.stadt.toLowerCase().replace(/\s+(am|an der|in der|im)\s.*$/, '') === basis).reduce((s, w) => s + Number(w.ausgaben), 0);
+}
+
+/* ---------- Gästeliste (WhatsApp-Gruppe „Gästeliste“ über den Mac, oder von Hand) ---------- */
+async function ladeGaeste() {
+  const [g, h, w] = await Promise.all([
+    sb.from('tour_gaeste').select('id,termin_id,name,begleitung,quelle,gesendet_am,bearbeitet').eq('geloescht', false).order('gesendet_am', { ascending: true, nullsFirst: false }).order('created_at'),
+    sb.from('tour_gaeste_hinweise').select('*').eq('erledigt', false).order('gesendet_am', { ascending: false }).limit(50),
+    sb.from('plattform_sync').select('quelle,letzter_lauf,info').in('quelle', ['gaesteliste-mac', 'gaesteliste']),
+  ]);
+  if (g.error) throw g.error;
+  gaeste = g.data; hinweise = h.data || []; waStand = Object.fromEntries((w.data || []).map((x) => [x.quelle, x]));
+}
+const gaesteVon = (id) => gaeste.filter((g) => g.termin_id === id);
+const personen = (liste) => liste.reduce((s, g) => s + 1 + (g.begleitung || 0), 0);
+const zeitKurz = (iso) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+function macStatus() {
+  const m = waStand['gaesteliste-mac'];
+  if (!m) return { ok: false, text: 'Der WhatsApp-Abgleich auf dem Mac ist noch nicht eingerichtet.' };
+  const alt = (Date.now() - new Date(m.letzter_lauf)) / 6e4;
+  if (alt > 3) return { ok: false, text: `Mac nicht erreichbar (zuletzt ${zeitKurz(m.letzter_lauf)}). Der Abgleich startet, sobald er wieder an ist.` };
+  if (/fehlt|Fehler/.test(m.info || '')) return { ok: false, text: m.info };
+  const g = waStand.gaesteliste;
+  return { ok: true, text: g ? `Zuletzt aus WhatsApp geholt: ${zeitKurz(g.letzter_lauf)}` : 'Mac verbunden.' };
+}
+function gaesteInhalt(t) {
+  const liste = gaesteVon(t.id), st = macStatus();
+  const zeile = (g) => `<tr data-gid="${g.id}">
+    <td><input class="input" data-g="name" value="${esc(g.name)}" aria-label="Name"></td>
+    <td class="num"><span class="g-plus">+</span><input class="input g-zahl" type="number" min="0" max="20" data-g="begleitung" value="${g.begleitung}" aria-label="Begleitpersonen von ${esc(g.name)}"></td>
+    <td class="g-quelle">${g.quelle === 'whatsapp' ? `WhatsApp ${g.gesendet_am ? dmy(g.gesendet_am.slice(0, 10)).slice(0, 6) : ''}${g.bearbeitet ? ' · bearbeitet' : ''}` : 'von Hand'}</td>
+    <td><button type="button" class="btn ghost g-weg" data-ga="weg" aria-label="${esc(g.name)} entfernen">✕</button></td></tr>`;
+  return `<div class="g-kopf"><div class="t-dh">Gästeliste${liste.length ? ` · ${nf.format(liste.length)} Einträge, ${nf.format(personen(liste))} Personen` : ''}</div>
+      <span class="spacer"></span>
+      ${liste.length ? '<button type="button" class="btn ghost" data-ga="kopieren">Liste kopieren</button>' : ''}
+      <button type="button" class="btn" data-ga="aktualisieren">Aus WhatsApp aktualisieren</button></div>
+    <div class="g-status ${st.ok ? '' : 'warn'}" data-gstatus>${esc(st.text)}</div>
+    ${liste.length ? `<table class="g-t"><tbody>${liste.map(zeile).join('')}</tbody></table>` : '<p class="muted g-leer">Noch keine Gäste für diesen Termin.</p>'}
+    <form class="g-neu" data-ga-form>
+      <input class="input" name="name" placeholder="Name" aria-label="Neuer Gast" required maxlength="120">
+      <span class="g-plus">+</span><input class="input g-zahl" name="begleitung" type="number" min="0" max="20" value="0" aria-label="Begleitpersonen">
+      <button type="submit" class="btn ghost">Hinzufügen</button>
+    </form>`;
+}
+function gaesteNeuZeichnen(tid) {
+  renderGaesteSeite();
+  const row = document.querySelector(`#tour-body tr[data-id="${tid}"]:not(.tour-detail) .t-gz`);
+  const n = personen(gaesteVon(tid));
+  if (row) row.textContent = `${nf.format(n)} Gäste`;
+}
+async function gastAendern(el) {
+  const gid = el.closest('[data-gid]')?.dataset.gid; const g = gaeste.find((x) => x.id === gid); if (!g) return;
+  const f = el.dataset.g;
+  const v = f === 'begleitung' ? Math.max(0, Math.min(20, parseInt(el.value, 10) || 0)) : el.value.trim();
+  if (f === 'name' && !v) { el.value = g.name; return; }
+  const { error } = await sb.from('tour_gaeste').update({ [f]: v, bearbeitet: true, updated_at: new Date().toISOString() }).eq('id', gid);
+  if (error) { toast('Speichern fehlgeschlagen: ' + error.message); return; }
+  g[f] = v; g.bearbeitet = true; gaesteNeuZeichnen(g.termin_id);
+}
+async function gaesteAktion(btn) {
+  const tid = btn.closest('[data-gaeste]')?.dataset.gaeste;
+  const art = btn.dataset.ga;
+  if (art === 'weg') {
+    const gid = btn.closest('[data-gid]').dataset.gid; const g = gaeste.find((x) => x.id === gid);
+    // WhatsApp-Einträge nur ausblenden, damit der nächste Abgleich sie nicht wieder anlegt.
+    const q = g.quelle === 'whatsapp' ? sb.from('tour_gaeste').update({ geloescht: true, updated_at: new Date().toISOString() }).eq('id', gid) : sb.from('tour_gaeste').delete().eq('id', gid);
+    const { error } = await q; if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
+    gaeste = gaeste.filter((x) => x.id !== gid); gaesteNeuZeichnen(tid); return;
+  }
+  if (art === 'kopieren') {
+    const t = termine.find((x) => x.id === tid), liste = gaesteVon(tid);
+    const text = `Gästeliste ${t.stadt}, ${dmy(t.datum)}\n${liste.map((g) => g.name + (g.begleitung ? ` +${g.begleitung}` : '')).join('\n')}\n\n${liste.length} Einträge, ${personen(liste)} Personen`;
+    await navigator.clipboard.writeText(text); toast('Gästeliste kopiert'); return;
+  }
+  if (art === 'hinweis-erledigt') {
+    const id = btn.dataset.wa;
+    const { error } = await sb.from('tour_gaeste_hinweise').update({ erledigt: true }).eq('wa_id', id);
+    if (error) { toast(error.message); return; }
+    hinweise = hinweise.filter((h) => h.wa_id !== id);
+    const p = btn.closest('.g-hinweise'); if (p) p.outerHTML = hinweisPanel(true);
+    return;
+  }
+  if (art === 'aktualisieren') {
+    const status = btn.closest('[data-gaeste]').querySelector('[data-gstatus]');
+    btn.disabled = true; btn.textContent = 'Wird aktualisiert …';
+    const { data, error } = await sb.from('tour_gaeste_abgleich').insert({}).select('id').single();
+    if (error) { btn.disabled = false; btn.textContent = 'Aus WhatsApp aktualisieren'; toast(error.message); return; }
+    const st = macStatus();
+    if (!st.ok && !waStand['gaesteliste-mac']) { status.textContent = st.text; btn.disabled = false; btn.textContent = 'Aus WhatsApp aktualisieren'; return; }
+    status.textContent = 'Der Mac holt die Nachrichten aus der Gruppe „Gästeliste“ …';
+    const bis = Date.now() + 150e3;
+    while (Date.now() < bis) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const { data: a } = await sb.from('tour_gaeste_abgleich').select('erledigt_at,info').eq('id', data.id).single();
+      if (a?.erledigt_at) {
+        await ladeGaeste().catch(() => {});
+        renderGaesteSeite();
+        const neu = document.querySelector(`[data-gaeste="${tid}"] [data-gstatus]`);
+        if (neu) { neu.textContent = /Fehler/.test(a.info || '') ? a.info : `Aktualisiert um ${new Date(a.erledigt_at).toLocaleTimeString('de-DE', { timeStyle: 'short' })}.`; neu.classList.toggle('warn', /Fehler/.test(a.info || '')); }
+        return;
+      }
+    }
+    status.textContent = 'Der Mac hat noch nicht geantwortet. Ist er an und läuft Docker? Der Abgleich startet, sobald er erreichbar ist.';
+    status.classList.add('warn'); btn.disabled = false; btn.textContent = 'Aus WhatsApp aktualisieren';
+  }
+}
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest('[data-ga-form]'); if (!f) return;
+  e.preventDefault();
+  const tid = f.closest('[data-gaeste]').dataset.gaeste;
+  const name = f.name.value.trim(); const begleitung = Math.max(0, Math.min(20, parseInt(f.begleitung.value, 10) || 0));
+  if (!name) return;
+  const { data, error } = await sb.from('tour_gaeste').insert({ termin_id: tid, name, begleitung }).select('id,termin_id,name,begleitung,quelle,gesendet_am,bearbeitet').single();
+  if (error) { toast('Speichern fehlgeschlagen: ' + error.message); return; }
+  gaeste.push(data); gaesteNeuZeichnen(tid);
+  document.querySelector(`[data-gaeste="${tid}"] .g-neu input[name="name"]`)?.focus();
+});
+/** Nachrichten aus der Gruppe, die keinem Termin zugeordnet werden konnten. */
+function hinweisPanel(offen) {
+  if (!hinweise.length) return '';
+  return `<details class="panel g-hinweise"${offen ? ' open' : ''}><summary class="panel-h"><h2>Nicht erkannte Nachrichten aus „Gästeliste“</h2><span class="sub">${hinweise.length} zum Nachtragen</span></summary>
+    <ul class="g-h-liste">${hinweise.map((h) => `<li><div><div class="g-h-text">${esc(h.text)}</div><div class="t-sub">${h.gesendet_am ? zeitKurz(h.gesendet_am) + ' · ' : ''}${esc(h.grund)}</div></div>
+      <button type="button" class="btn ghost" data-ga="hinweis-erledigt" data-wa="${esc(h.wa_id)}">Erledigt</button></li>`).join('')}</ul>
+    <p class="tour-hinweis" style="margin:0 16px 12px">Trag die Gäste beim passenden Termin von Hand ein und hake die Nachricht dann ab. Erkannt wird „Stadt: Name +1“, auch mehrere Namen mit Komma oder je Zeile.</p></details>`;
+}
+
+/** Unterpunkt „Gästelisten“: links die kommenden Termine mit Gästezahl, rechts die Liste des gewählten Termins. */
+let gastTermin = null;
+function renderGaesteSeite() {
+  const box = $('#tour-gaeste'); if (!box) return;
+  const heute = today();
+  const kommend = termine.filter((t) => t.datum >= heute).sort((a, b) => (a.datum < b.datum ? -1 : 1));
+  if (!kommend.length) { box.innerHTML = '<div class="empty">Keine kommenden Termine.</div>'; return; }
+  if (!gastTermin || !termine.some((t) => t.id === gastTermin)) gastTermin = (kommend.find((t) => gaesteVon(t.id).length) || kommend[0]).id;
+  const t = termine.find((x) => x.id === gastTermin);
+  const liste = kommend.slice(0, 40).map((x) => { const n = personen(gaesteVon(x.id)); return `<li><button type="button" data-gast-termin="${x.id}"${x.id === gastTermin ? ' aria-current="true"' : ''}>
+      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n || '–'}</span></button></li>`; }).join('');
+  box.innerHTML = `${hinweisPanel(true)}
+    <div class="g-seite">
+      <section class="panel g-termine" aria-label="Termine"><div class="panel-h"><h2>Kommende Termine</h2><span class="sub">Personen</span></div><ul>${liste}</ul></section>
+      <section class="panel"><div class="panel-h"><h2>${esc(t.stadt)}${flagge(t.stadt)}</h2><span class="sub">${TAGE[weekday(t.datum)]}, ${dmy(t.datum)}</span></div>
+        <div class="panel-b t-gaeste" data-gaeste="${t.id}">${gaesteInhalt(t)}</div></section>
+    </div>`;
 }

@@ -110,6 +110,7 @@ function render() {
   const kSync = ks.length ? ks.map((k) => k.aktualisiert).sort().at(-1) : null;
 
   $('#ret-body').innerHTML = `
+    <div data-sub="Überblick">
     <section class="panel ret-head">
       <div class="panel-b ret-facts">
         ${fact('Ort', 'ort', r.ort, 'text')}${fact('Beginn', 'datum_von', r.datum_von, 'date')}${fact('Ende', 'datum_bis', r.datum_bis, 'date')}
@@ -131,6 +132,8 @@ function render() {
     </div>
     ${kSync ? `<div class="sync-line">Werbedaten Stand ${dm(berlinDay(kSync))}, ${berlinTime(kSync)} Uhr · ${ks.map((k) => esc(k.name)).join(' · ')}</div>` : ''}
 
+    </div>
+    <div data-sub="Leads">
     ${r.lead_quelle ? `<div class="grid2">
       <section class="panel"><div class="panel-h"><h2>Leads</h2><span class="sub">${nf.format(ls.length)} seit ${r.leads_ab ? dmy(r.leads_ab) : 'Start'}</span><span class="spacer"></span>
         <div class="seg" id="lead-filter" role="group" aria-label="Filter">${[['alle', 'Alle'], ['offen', 'Nicht kontaktiert'], ['kontaktiert', 'Kontaktiert'], ['gebucht', 'Gebucht']].map(([k, l]) => `<button type="button" data-lf="${k}" aria-pressed="${leadFilter === k}">${l}</button>`).join('')}</div></div>
@@ -140,9 +143,10 @@ function render() {
         <section class="panel"><div class="panel-h"><h2>Fix dabei</h2><span class="sub">gekauft</span></div><div class="panel-b"><ul class="upnext">${buyers.map((l) => `<li><div class="d"><b>${TAGE[weekday(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))]}</b>${dmy(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))}</div><div class="x"><div>${esc(l.name || 'Ohne Namen')}</div><div style="color:var(--muted);font-size:12.5px">${l.betrag ? eur.format(l.betrag) : ''}${l.zahlart ? ' · ' + esc(l.zahlart) : ''}</div></div></li>`).join('') || '<li class="empty" style="display:block">Noch keine Buchung.</li>'}</ul></div></section>
       </div></div>` : `<div class="note" style="margin-bottom:12px">${icon('info')}<span>${ks.length ? 'Für dieses Retreat liefen die Leads nur über das Meta-Formular. Eine Lead-Liste mit Kontaktstatus gibt es dafür nicht in der Lead-App.' : `Noch keine Werbekampagne zugeordnet. Meta-Lead-Kampagnen mit „${esc(r.name)}“ im Namen werden beim nächsten Abgleich automatisch hier angezeigt.`}</span></div>`}
 
-    ${/n[äa]chste schritt/i.test(r.name) && raten.length ? zahlungenHtml() : ''}
+    </div>
+    ${/n[äa]chste schritt/i.test(r.name) && raten.length ? `<div data-sub="Zahlungen">${zahlungenHtml()}</div>` : ''}
 
-    <section class="panel" style="margin-top:12px"><div class="panel-h"><h2>To-dos für dieses Retreat</h2><span class="sub">Was noch gemacht werden muss</span></div><div class="panel-b" id="ret-board"></div></section>`;
+    <section class="panel" data-sub="To-dos"><div class="panel-h"><h2>To-dos für dieses Retreat</h2><span class="sub">Was noch gemacht werden muss</span></div><div class="panel-b" id="ret-board"></div></section>`;
 
   if (r.lead_quelle) { renderLeads(ls); $('#lead-filter').addEventListener('click', (e) => { const b = e.target.closest('[data-lf]'); if (!b) return; leadFilter = b.dataset.lf; $$('#lead-filter button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); renderLeads(ls); }); }
   const body = $('#ret-body');

@@ -1,0 +1,56 @@
+// Untermenü für lange Seiten: Bereiche mit data-sub="Name" werden zu Reitern direkt unter der Überschrift.
+// Gezeigt wird immer nur ein Bereich. Die Auswahl steht in der Adresse (#tour/gaestelisten) und wird je Seite gemerkt.
+// Elemente ohne data-sub (Überschrift, Zeitraumwahl) bleiben immer sichtbar. data-sub-pos legt die Reihenfolge fest.
+const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const merk = (v) => 'biyon.sub.' + v;
+const beobachtet = new WeakSet();
+const signatur = new WeakMap();
+
+/** Gewählter Unterpunkt aus der Adresse, sonst der zuletzt gewählte. */
+export function aktuellerSub(view) {
+  const [v, s] = location.hash.slice(1).split('/');
+  if (v === view && s) return s;
+  return localStorage.getItem(merk(view)) || '';
+}
+
+export function subnav(view) {
+  if (!view) return;
+  if (!beobachtet.has(view)) {
+    beobachtet.add(view);
+    let geplant = false;
+    new MutationObserver(() => { if (!geplant) { geplant = true; requestAnimationFrame(() => { geplant = false; subnav(view); }); } })
+      .observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-sub'] });
+  }
+  const name = view.dataset.view;
+  const teile = [...view.querySelectorAll('[data-sub]')].filter((el) => !el.parentElement.closest('[data-sub]'));
+  const reiter = [];
+  for (const el of teile) {
+    const l = el.dataset.sub;
+    if (!reiter.some((r) => r.l === l)) reiter.push({ l, s: slug(l), pos: Number(el.dataset.subPos ?? 50) + reiter.length / 100 });
+  }
+  reiter.sort((a, b) => a.pos - b.pos);
+  let bar = view.querySelector(':scope > .subnav');
+  if (reiter.length < 2) { bar?.remove(); teile.forEach((el) => el.classList.remove('sub-aus')); return; }
+  const gewuenscht = aktuellerSub(name);
+  const aktiv = (reiter.find((r) => r.s === gewuenscht) || reiter[0]).s;
+  const sig = reiter.map((r) => r.s).join('|') + '#' + aktiv;
+  if (!bar) {
+    bar = document.createElement('nav');
+    bar.className = 'subnav';
+    bar.setAttribute('aria-label', 'Bereiche dieser Seite');
+    const kopf = view.querySelector(':scope > .page-head');
+    if (kopf) kopf.after(bar); else view.prepend(bar);
+    signatur.delete(view);
+  }
+  if (signatur.get(view) !== sig) {
+    signatur.set(view, sig);
+    bar.innerHTML = reiter.map((r) => `<a href="#${name}/${r.s}"${r.s === aktiv ? ' aria-current="true"' : ''}>${r.l}</a>`).join('');
+  }
+  for (const el of teile) el.classList.toggle('sub-aus', slug(el.dataset.sub) !== aktiv);
+}
+
+/** Beim Klick auf einen Reiter: merken, anzeigen, nach oben. */
+export function subWaehlen(view, s) {
+  localStorage.setItem(merk(view), s);
+  subnav(document.querySelector(`[data-view="${view}"]`));
+}

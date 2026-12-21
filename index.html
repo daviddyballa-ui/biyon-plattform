@@ -70,13 +70,12 @@
         <nav class="tabs" aria-label="Bereiche">
           <a href="#dashboard" data-tab="dashboard"><svg class="i"><use href="#i-chart"/></svg>Dashboard</a>
           <a href="#wochenplan" data-tab="wochenplan"><svg class="i"><use href="#i-week"/></svg>Wochenplan</a>
-          <a href="#redaktionsplan" data-tab="redaktionsplan"><svg class="i"><use href="#i-plan"/></svg>Redaktionsplan</a>
+          <a href="#redaktionsplan" data-tab="redaktionsplan" data-gruppe="redaktionsplan trends"><svg class="i"><use href="#i-plan"/></svg>Social Media</a>
           <a href="#projekte" data-tab="projekte"><svg class="i"><use href="#i-board"/></svg>Projekte</a>
           <a href="#tour" data-tab="tour"><svg class="i"><use href="#i-ticket"/></svg>Tour</a>
           <a href="#kurse" data-tab="kurse"><svg class="i"><use href="#i-euro"/></svg>Online-Kurse</a>
           <a href="#retreats" data-tab="retreats"><svg class="i"><use href="#i-sun"/></svg>Retreats</a>
           <a href="#inspirationen" data-tab="inspirationen"><svg class="i"><use href="#i-bulb"/></svg>Inspirationen</a>
-          <a href="#trends" data-tab="trends"><svg class="i"><use href="#i-trend"/></svg>Trends</a>
           <a href="#posten" data-tab="posten"><svg class="i"><use href="#i-euro"/></svg>Offene Posten</a>
           <a href="#notizen" data-tab="notizen"><svg class="i"><use href="#i-note"/></svg>Notizen</a>
         </nav>
@@ -115,16 +114,16 @@
         <label class="toggle"><input type="checkbox" id="range-compare" checked> Mit Vorzeitraum vergleichen</label>
       </div>
 
-      <div class="kpis" id="kpis"></div>
-      <div class="kpis more" id="kpis-insights" hidden></div>
-      <div class="note" id="insights-note" hidden style="margin-bottom:12px"><svg class="i"><use href="#i-info"/></svg><span>Reichweite, Saves, Shares und Views erscheinen hier, sobald der Instagram-Insights-Zugang verbunden ist. Likes, Kommentare und Engagement kommen schon jetzt aus Instagram.</span></div>
+      <div data-sub="Überblick" class="kpis" id="kpis"></div>
+      <div data-sub="Überblick" class="kpis more" id="kpis-insights" hidden></div>
+      <div data-sub="Überblick" class="note" id="insights-note" hidden style="margin-bottom:12px"><svg class="i"><use href="#i-info"/></svg><span>Reichweite, Saves, Shares und Views erscheinen hier, sobald der Instagram-Insights-Zugang verbunden ist. Likes, Kommentare und Engagement kommen schon jetzt aus Instagram.</span></div>
 
-      <section class="panel" aria-labelledby="h-netto" style="margin-bottom:12px">
+      <section data-sub="Überblick" class="panel" aria-labelledby="h-netto" style="margin-bottom:12px">
         <div class="panel-h"><h2 id="h-netto">Netto-Follower</h2><span class="sub" id="netto-sub">gefolgt minus entfolgt, bis gestern</span></div>
         <div class="panel-b"><div class="netto" id="netto"></div></div>
       </section>
 
-      <div class="grid2">
+      <div data-sub="Überblick" class="grid2">
         <section class="panel chart" aria-labelledby="h-eng">
           <div class="panel-h"><h2 id="h-eng">Interaktionen pro Tag</h2><span class="sub" id="eng-sub"></span><span class="spacer"></span><div class="legend-inline" id="eng-legend"></div></div>
           <div class="panel-b" id="chart-eng"></div>
@@ -135,7 +134,7 @@
         </section>
       </div>
 
-      <section class="panel" aria-labelledby="h-top" style="margin-bottom:12px">
+      <section data-sub="Beiträge" class="panel" aria-labelledby="h-top" style="margin-bottom:12px">
         <div class="panel-h"><h2 id="h-top">Top-Beiträge</h2><span class="sub" id="top-sub"></span><span class="spacer"></span>
           <label class="sr" for="top-sort">Sortieren nach</label>
           <select class="select" id="top-sort">
@@ -148,18 +147,18 @@
         <div class="panel-b"><div class="posts" id="top-posts"></div></div>
       </section>
 
-      <div class="grid3">
+      <div data-sub="Beiträge" class="grid3">
         <section class="panel" aria-labelledby="h-fmt"><div class="panel-h"><h2 id="h-fmt">Formate</h2><span class="sub">Ø Interaktionen pro Beitrag</span></div><div class="panel-b" id="by-format"></div></section>
         <section class="panel" aria-labelledby="h-wd"><div class="panel-h"><h2 id="h-wd">Wochentage</h2><span class="sub">Ø Interaktionen pro Beitrag</span></div><div class="panel-b" id="by-weekday"></div></section>
         <section class="panel" aria-labelledby="h-hr"><div class="panel-h"><h2 id="h-hr">Uhrzeit</h2><span class="sub">Ø Interaktionen pro Beitrag</span></div><div class="panel-b" id="by-hour"></div></section>
       </div>
 
-      <section class="panel" aria-labelledby="h-week" style="margin-bottom:12px">
+      <section data-sub="Diese Woche" class="panel" aria-labelledby="h-week" style="margin-bottom:12px">
         <div class="panel-h"><h2 id="h-week">Diese Woche</h2><span class="sub" id="week-sub"></span><span class="spacer"></span><a class="btn ghost" href="#wochenplan">Zum Wochenplan</a></div>
         <div class="panel-b" style="padding:12px 0 0"><div class="weekmini" id="week-mini"></div></div>
       </section>
 
-      <div class="grid2">
+      <div data-sub="Diese Woche" class="grid2">
         <section class="panel" aria-labelledby="h-next">
           <div class="panel-h"><h2 id="h-next">Als Nächstes im Redaktionsplan</h2><span class="spacer"></span><a class="btn ghost" href="#redaktionsplan">Zum Redaktionsplan</a></div>
           <div class="panel-b"><ul class="upnext" id="up-next"></ul></div>
@@ -170,12 +169,12 @@
         </section>
       </div>
 
-      <section class="panel" aria-labelledby="h-all" style="margin-bottom:12px">
+      <section data-sub="Beiträge" class="panel" aria-labelledby="h-all" style="margin-bottom:12px">
         <div class="panel-h"><h2 id="h-all">Alle Beiträge im Zeitraum</h2><span class="sub" id="all-sub"></span></div>
         <div class="panel-b tbl-wrap" id="all-posts"></div>
       </section>
 
-      <section class="panel" aria-labelledby="h-ads" id="ads-panel">
+      <section data-sub="Werbung" class="panel" aria-labelledby="h-ads" id="ads-panel">
         <div class="panel-h"><h2 id="h-ads">Meta-Werbung</h2><span class="sub" id="ads-sub">letzte 30 Tage</span></div>
         <div class="panel-b" id="ads"></div>
       </section>
@@ -196,7 +195,8 @@
       <section class="panel legend-edit" id="wp-legend-panel" hidden aria-label="Legende bearbeiten">
         <div class="panel-b" id="wp-legend-rows"></div>
       </section>
-      <div class="week" id="wp-week"></div>
+      <div class="week" id="wp-week" data-sub="Woche"></div>
+      <section class="panel wa-daily" id="wp-daily" aria-label="WhatsApp Daily" data-sub="WhatsApp Daily"></section>
     </main>
 
     <!-- Redaktionsplan -->
@@ -257,16 +257,17 @@
     <main class="page" id="view-tour" data-view="tour" hidden>
       <div class="page-head"><h1>Tour</h1><span class="sub" id="tour-stand" style="color:var(--muted)"></span><span class="spacer"></span><button type="button" class="btn" id="tafel-btn">Tafelbild generieren</button></div>
       <dialog id="tafel-dlg" class="tafel-dlg" aria-labelledby="tafel-h"><div class="tafel-in"><div class="tafel-kopf"><h2 id="tafel-h">Tafelbild</h2><button type="button" class="btn ghost" data-tafel="zu" aria-label="Schließen">✕</button></div><div class="tafel-opts"><div class="seg" id="tafel-tour" role="group" aria-label="Tour"></div></div><div class="tafel-bild" id="tafel-bild"></div><div class="tafel-fuss"><span id="tafel-info"></span><a class="btn" id="tafel-dl" download>Als PNG herunterladen</a></div></div></dialog>
-      <section class="panel tour-block" aria-labelledby="h-block" id="tour-block" hidden>
+      <section class="panel tour-block" aria-labelledby="h-block" id="tour-block" data-sub="Nächster Block" data-sub-pos="2" hidden>
         <div class="panel-h"><h2 id="h-block">Nächster Block</h2><span class="sub" id="block-sub" style="color:var(--muted);font-size:12px"></span><span class="spacer"></span><a class="btn ghost" id="block-maps" target="_blank" rel="noopener">In Google Maps öffnen</a></div>
         <div class="panel-b" id="block-body"></div>
       </section>
       <div id="tour-body"></div>
-      <section class="panel" aria-labelledby="h-tour-todo" style="margin-top:12px">
+      <div id="tour-gaeste" data-sub="Gästelisten" data-sub-pos="3"></div>
+      <section class="panel" aria-labelledby="h-tour-todo" data-sub="Aufgaben" data-sub-pos="6">
         <div class="panel-h"><h2 id="h-tour-todo">Aufgaben für die Tour</h2></div>
         <div class="panel-b" id="tour-board"></div>
       </section>
-      <section class="panel" aria-labelledby="h-merch" style="margin-top:12px">
+      <section class="panel" aria-labelledby="h-merch" data-sub="Merchandise" data-sub-pos="4">
         <div class="panel-h"><h2 id="h-merch">Merchandise</h2><span class="sub" id="merch-sum" style="color:var(--muted);font-size:12px"></span></div>
         <div class="panel-b" id="tour-merch"></div>
       </section>

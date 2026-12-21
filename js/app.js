@@ -1,6 +1,7 @@
 // Start, Anmeldung per Magic Link, Navigation.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { $, $$, esc, berlinDay, berlinTime, dm, today, toast } from './util.js';
+import { subnav, subWaehlen } from './subnav.js';
 import { initDashboard, loadDashboard } from './dashboard.js';
 import { initWochenplan, loadWochenplan } from './wochenplan.js';
 import { initRedaktion, loadRedaktion } from './redaktion.js';
@@ -102,15 +103,35 @@ async function doEnter(session) {
   syncStatus();
 }
 
+// Hauptreiter mit mehreren Seiten (z. B. Social Media: Redaktionsplan und Trends) bekommen oben eine Umschaltleiste.
+function gruppenNav(v) {
+  const tab = $$('.tabs a[data-gruppe]').find((a) => a.dataset.gruppe.split(' ').includes(v));
+  const view = document.querySelector(`[data-view="${v}"]`);
+  if (!tab || !view) return;
+  let bar = view.querySelector(':scope > .gruppennav');
+  if (!bar) { bar = document.createElement('nav'); bar.className = 'gruppennav'; bar.setAttribute('aria-label', tab.textContent.trim()); view.prepend(bar); }
+  bar.innerHTML = `<span class="gruppennav-t">${esc(tab.textContent.trim())}</span>` + tab.dataset.gruppe.split(' ').map((x) => `<a href="#${x}"${x === v ? ' aria-current="page"' : ''}>${esc(TITEL[x] || x)}</a>`).join('');
+}
+
 const loaded = new Set();
+let aktuelleSeite = null;
 function route() {
   if (!entered) return;
-  let v = location.hash.replace('#', '');
+  let [v, sub] = location.hash.replace('#', '').split('/');
   if (!VIEWS[v]) v = 'dashboard';
+  // Nur der Unterpunkt hat sich geändert: Seite nicht neu laden
+  if (v === aktuelleSeite && loaded.has(v)) { if (sub) subWaehlen(v, sub); window.scrollTo(0, 0); return; }
+  aktuelleSeite = v;
+  if (sub) localStorage.setItem('biyon.sub.' + v, sub);
   $$('[data-view]').forEach((el) => { el.hidden = el.dataset.view !== v; });
-  $$('.tabs a').forEach((a) => (a.dataset.tab === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  $$('.tabs a').forEach((a) => {
+    const gruppe = (a.dataset.gruppe || a.dataset.tab).split(' ');
+    if (gruppe.includes(v)) { a.setAttribute('aria-current', 'page'); if (a.dataset.gruppe) a.href = '#' + v; } else a.removeAttribute('aria-current');
+  });
+  gruppenNav(v);
   document.title = TITEL[v] + ' · Biyon Plattform';
   VIEWS[v].load(loaded.has(v)); loaded.add(v);
+  subnav(document.querySelector(`[data-view="${v}"]`));
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', () => { if (!/access_token|error/.test(location.hash)) route(); });

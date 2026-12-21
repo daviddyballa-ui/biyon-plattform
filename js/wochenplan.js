@@ -1,4 +1,5 @@
 // Wochenplan: Montag bis Sonntag, To-dos mit Farbe, Legende, Priorität, Drag & Drop, Termine aus „Team Biyon“.
+import { initDaily, loadDaily } from './daily.js';
 import {
   TAGE, berlinDay, berlinTime, today, addDays, monday, dm, isoWeek, rangeLabel, esc, icon, debounce, $, $$,
   toast, popover, closePop, FARBEN,
@@ -33,6 +34,7 @@ const kuerzel = (n) => n.slice(0, 1).toUpperCase();
 const openSecs = new Set(JSON.parse(localStorage.getItem('biyon.wp.open') || '[]'));
 
 export function initWochenplan(client) {
+  initDaily(client);
   sb = client;
   $('#wp-prev').addEventListener('click', () => { week = addDays(week, -7); loadWochenplan(); });
   $('#wp-next').addEventListener('click', () => { week = addDays(week, 7); loadWochenplan(); });
@@ -88,6 +90,7 @@ const softReload = debounce(() => {
 }, 400);
 
 export async function loadWochenplan(quiet) {
+  loadDaily().catch(() => {});
   $('#wp-title').textContent = `Woche ${isoWeek(week)} · ${rangeLabel(week, addDays(week, 6))}`;
   if (!quiet) $('#wp-week').innerHTML = TAGE.map((t) => `<section class="day"><div class="day-h"><h2>${t}</h2></div><div class="sec"><div class="sk" style="height:18px;margin:6px">.</div><div class="sk" style="height:18px;margin:6px;width:70%">.</div></div></section>`).join('');
   const [a, b, c] = await Promise.all([
