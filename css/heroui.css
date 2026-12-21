@@ -554,3 +554,20 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .insp-form textarea { min-height: 76px; resize: none; }
 .insp-form-f { margin-top: 4px; min-height: 36px; }
 .insp-form-f .btn.primary { height: 36px; padding: 0 18px; }
+
+/* ---------- Bewegung: Feinschliff nach Emil Kowalski ---------- */
+/* Diagramm-Hover folgt der Maus sofort: beim Überstreichen keine nachziehenden Balken */
+.chart .hit { transition: none; }
+/* Rückmeldung beim Drücken auch für Listen-Einträge und die Seitenleiste */
+.proj-item, .g-wahl, .side .tabs a, .notiz-new {
+  transition: background-color 120ms ease, color 120ms ease, transform 160ms var(--ease-out);
+}
+.proj-item:active, .g-wahl:active, .side .tabs a:active, .notiz-new:active { transform: scale(.98); }
+/* Abgehakte Einträge, die aus der Ansicht fallen: erst kurz zeigen, dann sanft ausblenden */
+.item.geht, .daily-liste li.geht {
+  opacity: 0; transform: scale(.98); pointer-events: none;
+  transition: opacity 200ms var(--ease-out) 350ms, transform 200ms var(--ease-out) 350ms;
+}
+.daily-liste li.geht { transition-delay: 120ms; }
+/* Lade-Platzhalter: gleichmäßige Bewegung braucht eine lineare Kurve */
+.sk { animation-timing-function: linear; }

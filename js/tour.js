@@ -774,7 +774,15 @@ async function gaesteAktion(btn) {
     // WhatsApp-Einträge nur ausblenden, damit der nächste Abgleich sie nicht wieder anlegt.
     const q = g.quelle === 'whatsapp' ? sb.from('tour_gaeste').update({ geloescht: true, updated_at: new Date().toISOString() }).eq('id', gid) : sb.from('tour_gaeste').delete().eq('id', gid);
     const { error } = await q; if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
-    gaeste = gaeste.filter((x) => x.id !== gid); gaesteNeuZeichnen(tid); return;
+    gaeste = gaeste.filter((x) => x.id !== gid); gaesteNeuZeichnen(tid);
+    toast(`„${g.name}“ entfernt`, { label: 'Rückgängig', run: async () => {
+      const r = g.quelle === 'whatsapp'
+        ? await sb.from('tour_gaeste').update({ geloescht: false, updated_at: new Date().toISOString() }).eq('id', gid)
+        : await sb.from('tour_gaeste').insert({ id: g.id, termin_id: g.termin_id, name: g.name, begleitung: g.begleitung });
+      if (r.error) { toast('Wiederherstellen fehlgeschlagen: ' + r.error.message); return; }
+      gaeste.push(g); gaesteNeuZeichnen(tid);
+    } });
+    return;
   }
   if (art === 'kopieren') { await gaesteKopieren(btn.dataset.tid || tid); return; }
   if (art === 'hinweis-erledigt') {

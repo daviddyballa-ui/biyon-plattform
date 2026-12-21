@@ -28,7 +28,11 @@ export function plattform(url) {
   if (/pinterest\./.test(h)) return 'Pinterest';
   return h;
 }
-function normUrl(v) { v = v.trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { return new URL(v).href; } catch { return ''; } }
+function normUrl(v) {
+  v = v.trim(); if (!v || /\s/.test(v)) return '';
+  if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try { const u = new URL(v); return /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}$/i.test(u.hostname) ? u.href : ''; } catch { return ''; }
+}
 
 export function initInspirationen(client) {
   sb = client;

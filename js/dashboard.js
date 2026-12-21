@@ -55,6 +55,8 @@ async function zahlenBeleben(root) {
     const v = Number(el.dataset.nf), key = el.dataset.nfKey, alt = letzteZahl.get(key);
     const f = document.createElement('number-flow');
     f.locales = 'de-DE';
+    // kurz und mit derselben Kurve wie der Rest der Oberfläche (Standard wären knapp 1 Sekunde)
+    f.transformTiming = f.spinTiming = { duration: 520, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
     f.format = JSON.parse(el.dataset.nfFmt || '{}');
     if (el.dataset.nfSuf) f.numberSuffix = el.dataset.nfSuf;
     f.update(alt ?? v);

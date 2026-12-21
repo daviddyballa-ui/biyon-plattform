@@ -20,6 +20,8 @@ export function initDaily(client) {
     const { error } = await sb.from('wa_daily').update(werte).eq('wa_id', n.wa_id);
     if (error) { cb.checked = !erledigt; toast('Speichern fehlgeschlagen: ' + error.message); return; }
     Object.assign(n, werte);
+    // Eintrag, der aus der aktuellen Ansicht fällt, kurz ausblenden statt ihn hart verschwinden zu lassen
+    if ((ansicht === 'offen' && erledigt) || (ansicht === 'erledigt' && !erledigt)) cb.closest('li')?.classList.add('geht');
     setTimeout(render, 350);
   });
 }

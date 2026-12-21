@@ -203,7 +203,7 @@ function onChange(e) {
   if (e.target.classList.contains('cb')) {
     const li = e.target.closest('.item'); li.classList.toggle('done', e.target.checked);
     patch(li.dataset.id, { erledigt: e.target.checked }); renderFortschritt();
-    if (ansicht.ohneErledigte && e.target.checked) setTimeout(render, 600);
+    if (ansicht.ohneErledigte && e.target.checked) { li.classList.add('geht'); setTimeout(render, 600); }
   }
 }
 function onKey(e) {
