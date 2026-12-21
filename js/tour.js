@@ -463,7 +463,7 @@ function gaesteInhalt(t) {
   const liste = gaesteVon(t.id), st = macStatus();
   const zeile = (g) => `<tr data-gid="${g.id}">
     <td><input class="input" data-g="name" value="${esc(g.name)}" aria-label="Name"></td>
-    <td class="num"><span class="g-plus">+</span><input class="input g-zahl" type="number" min="0" max="20" data-g="begleitung" value="${g.begleitung}" aria-label="Begleitpersonen von ${esc(g.name)}"></td>
+    <td class="num"><input class="input g-zahl" type="number" min="0" max="20" data-g="begleitung" value="${g.begleitung}" aria-label="Begleitpersonen von ${esc(g.name)}"></td>
     <td class="g-quelle">${g.quelle === 'whatsapp' ? `WhatsApp ${g.gesendet_am ? dmy(g.gesendet_am.slice(0, 10)).slice(0, 6) : ''}${g.bearbeitet ? ' · bearbeitet' : ''}` : 'von Hand'}</td>
     <td><button type="button" class="btn ghost g-weg" data-ga="weg" aria-label="${esc(g.name)} entfernen">✕</button></td></tr>`;
   return `<div class="g-kopf"><div class="t-dh">Gästeliste${liste.length ? ` · ${nf.format(liste.length)} Einträge, ${nf.format(personen(liste))} Personen` : ''}</div>
@@ -471,10 +471,10 @@ function gaesteInhalt(t) {
       ${liste.length ? '<button type="button" class="btn ghost" data-ga="kopieren">Liste kopieren</button>' : ''}
       <button type="button" class="btn" data-ga="aktualisieren">Aus WhatsApp aktualisieren</button></div>
     <div class="g-status ${st.ok ? '' : 'warn'}" data-gstatus>${esc(st.text)}</div>
-    ${liste.length ? `<table class="g-t"><tbody>${liste.map(zeile).join('')}</tbody></table>` : '<p class="muted g-leer">Noch keine Gäste für diesen Termin.</p>'}
+    ${liste.length ? `<table class="g-t"><thead><tr><th>Name</th><th class="num">Begleitung</th><th>Quelle</th><th></th></tr></thead><tbody>${liste.map(zeile).join('')}</tbody></table>` : '<p class="muted g-leer">Noch keine Gäste für diesen Termin.</p>'}
     <form class="g-neu" data-ga-form>
       <input class="input" name="name" placeholder="Name" aria-label="Neuer Gast" required maxlength="120">
-      <span class="g-plus">+</span><input class="input g-zahl" name="begleitung" type="number" min="0" max="20" value="0" aria-label="Begleitpersonen">
+      <input class="input g-zahl" name="begleitung" title="Begleitpersonen" type="number" min="0" max="20" value="0" aria-label="Begleitpersonen">
       <button type="submit" class="btn ghost">Hinzufügen</button>
     </form>`;
 }
