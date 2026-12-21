@@ -241,3 +241,169 @@ dialog::backdrop { background: rgba(40, 24, 14, .28); -webkit-backdrop-filter: b
 }
 .seg button { white-space: nowrap; }
 @media (max-width: 760px) { .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } }
+
+/* sticky Unterleiste darf Sprungziele und Fokus nicht verdecken */
+html { scroll-padding-top: 88px; }
+@media (max-width: 760px) {
+  .proj-layout { grid-template-columns: minmax(0, 1fr); }
+  .proj-side { min-width: 0; }
+  .subnav { margin-left: 0; margin-right: 0; max-width: 100%; }
+}
+
+/* Wochenplan: Pfeile vor dem Titel, damit sie beim Blättern stehen bleiben */
+@media (min-width: 761px) {
+  #wp-prev, #wp-today, #wp-next { order: -1; }
+  #wp-prev { margin-right: -4px; }
+  #wp-next { margin-left: -4px; margin-right: 8px; }
+}
+/* Unterleiste nur so breit wie ihre Tabs */
+.subnav { width: fit-content; max-width: 100%; }
+/* einheitliche Abstände in Kopfzeilen und Werkzeugleisten */
+.page-head, .wp-tools { column-gap: 12px; row-gap: 10px; }
+/* Auswahlfelder: eigener Pfeil mit Luft zum Rand */
+select.select, select.input {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2378716c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
+  cursor: pointer;
+}
+
+/* ---------- Kennzahlen-Karten: feste Höhe, nichts springt beim Zeitraumwechsel ---------- */
+.kpi:has(svg.spark) { min-height: 196px; }
+.kpi-d { min-height: calc(2 * 1.45em); }
+.kpi svg.spark { height: 40px; margin-top: auto; }
+
+/* ---------- Diagramme ---------- */
+.chart text { fill: var(--muted); font-size: 11px; }
+.chart .hit { fill: transparent; transition: fill 150ms ease; }
+@media (hover: hover) { .chart .hit:hover { fill: rgba(120, 90, 60, .07); } }
+.chart .bar { pointer-events: none; }
+.legend-inline i { border-radius: 50%; width: 8px; height: 8px; }
+
+/* ---------- Netto-Follower als eigene Kacheln ---------- */
+.netto { gap: 12px; }
+.netto-t {
+  padding: 14px 16px 16px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .75), rgba(255, 250, 243, .45));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(120, 90, 60, .08);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.netto-t.up { background: linear-gradient(160deg, rgba(235, 247, 238, .9), rgba(255, 252, 246, .5)); }
+.netto-t.down { background: linear-gradient(160deg, rgba(252, 236, 233, .9), rgba(255, 252, 246, .5)); }
+.netto-t .kpi-v { font-size: 26px; margin-top: 4px; }
+.netto-t .kpi-d { min-height: 0; }
+.netto-t .kpi-x { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.netto-bar { height: 6px; border-radius: 99px; background: rgba(179, 38, 30, .22); overflow: hidden; margin-top: 10px; }
+.netto-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #2f8a4f, #3fa863); }
+
+/* ---------- Wochenplan: alle 7 Tage passen nebeneinander, flache Kopfzeile ---------- */
+.week { grid-template-columns: repeat(7, minmax(140px, 1fr)); overflow-x: auto; }
+.day-h {
+  margin: 0; padding: 12px 14px 11px; border-radius: 0;
+  background: rgba(120, 90, 60, .045);
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.day-h h2 { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--ink-2); }
+.day-h span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.day.today .day-h { background: var(--wine); border-bottom-color: var(--wine); }
+.day.today .day-h h2 { color: #fff; }
+.day.today .day-h span { color: rgba(255, 255, 255, .78); }
+.day.past .day-h h2, .day.past .day-h span { opacity: .7; }
+@media (max-width: 760px) { .week { grid-template-columns: 1fr; overflow: visible; } }
+
+/* Wochenplan: Abschnittslabel und "Aufgabe hinzufügen" passen in schmale Spalten */
+.sec-mark { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 11.5px; }
+.sec-h { min-width: 0; }
+.add input { min-width: 0; width: 100%; text-overflow: ellipsis; }
+
+/* ---------- Tabellenköpfe: modern, flach, Kapitälchen-Stil ---------- */
+.rp th, table.t th {
+  background: rgba(120, 90, 60, .045);
+  font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 11px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.rp th { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); background: rgba(250, 245, 238, .88); }
+table.t th:first-child, table.t th:last-child { border-radius: 0; }
+
+/* Text-Buttons im Ghost-Stil sollen als Button erkennbar sein; reine Symbol-Buttons bleiben dezent */
+.btn.ghost:not(.icon) { background: rgba(120, 90, 60, .07); box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .08); }
+.btn.ghost:not(.icon):hover { background: rgba(120, 90, 60, .12); }
+
+/* Diagramme: Durchschnitt und markierte Tage */
+.chart .avg { stroke: var(--ink-2); stroke-opacity: .45; stroke-dasharray: 4 4; }
+.chart .avg-l { fill: var(--ink-2); font-weight: 600; }
+.chart .mark { fill: #e09a5f; stroke: #fffdf9; stroke-width: 2; }
+.chart-leg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-left: auto; }
+.chart-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-leg i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.chart-leg i.strich { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed var(--ink-2); opacity: .5; }
+
+/* ---------- Gästeliste ---------- */
+.g-titel { display: flex; flex-direction: column; gap: 2px; padding: 20px 20px 6px; }
+.g-ueber { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.g-titel h2 { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+.g-datum { font-size: 14px; color: var(--muted); }
+.g-t { max-width: 760px; }
+.g-t tfoot td { padding-top: 10px; border-top: 1px dashed var(--line); }
+.g-t tfoot tr td:first-child .input { border-style: dashed; }
+.g-add { white-space: nowrap; background: var(--wine-soft, rgba(168, 67, 106, .1)); color: var(--wine); box-shadow: inset 0 0 0 1px rgba(86, 17, 42, .14); font-weight: 600; margin-left: 10px; }
+.g-add:hover { background: rgba(168, 67, 106, .16); }
+.g-add .i { width: 15px; height: 15px; }
+.g-anzahl { font-size: 12px; font-weight: 600; color: var(--muted); background: rgba(120, 90, 60, .08); border-radius: 99px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
+.g-termine .panel-h { border-bottom: 1px solid var(--line); }
+.g-scroll { position: relative; }
+.g-scroll::before, .g-scroll::after { content: ""; position: absolute; left: 0; right: 0; height: 36px; pointer-events: none; opacity: 0; transition: opacity 150ms ease; z-index: 1; }
+.g-scroll::before { top: 0; background: linear-gradient(var(--surface, #fffdf9), transparent); }
+.g-scroll::after { bottom: 0; background: linear-gradient(transparent, var(--surface, #fffdf9)); border-radius: 0 0 24px 24px; }
+.g-scroll.mehr-oben::before, .g-scroll.mehr-unten::after { opacity: 1; }
+.g-termine ul { scrollbar-width: thin; scrollbar-color: rgba(120, 90, 60, .3) transparent; }
+.g-termine .g-n { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; font-size: 15px; }
+.g-termine .g-n small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.chart-leg b { color: var(--ink-2); font-weight: 600; }
+/* Fortschrittsbalken in Listen (Produkte, Folgen, Themen) in der neuen Diagrammfarbe */
+.s-p-spur i, .p-balken i, .k7-spur i { background: linear-gradient(90deg, #c36d8f, #a8436a) !important; opacity: 1 !important; border-radius: 99px !important; }
+.btn.g-add { background: rgba(168, 67, 106, .13); color: #7a1f45; box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .22); }
+.btn.g-add:hover { background: rgba(168, 67, 106, .2); }
+.btn.ghost.g-weg { background: transparent; box-shadow: none; color: var(--muted); }
+.btn.ghost.g-weg:hover { background: rgba(179, 38, 30, .08); color: #b3261e; }
+
+/* Seitenspalten (Offene Posten, Projekte, Notizen) oben bündig mit der Überschrift; ohne Kopfleiste kein 72px-Abstand mehr */
+.proj-side, .notiz-layout .proj-side { top: 24px; }
+.notiz-layout .proj-side { max-height: calc(100vh - 48px); }
+
+/* Logo etwas größer */
+.side-logo { padding: 4px 10px 14px; }
+.side-logo img { height: 42px; }
+.mbar-logo { height: 32px; }
+
+/* Mobil: Tabellen-Scrollbereiche halten auch unsichtbare Screenreader-Texte fest (sonst wird die Seite breiter) */
+.tbl-wrap { position: relative; }
+@media (max-width: 820px) {
+  .g-seite { grid-template-columns: minmax(0, 1fr); }
+  .g-seite > .panel { min-width: 0; }
+  .t-gaeste { overflow-x: auto; }
+  .g-titel h2 { font-size: 22px; }
+}
+
+/* ---------- Wochenplan-Farben: gedämpfter Farbton + farbige Kante statt voller Fläche ---------- */
+.item.has-bg {
+  background: color-mix(in oklab, var(--bg) 34%, #fffdf9);
+  --hov: color-mix(in oklab, var(--bg) 46%, #fffdf9);
+  box-shadow: inset 3px 0 0 color-mix(in oklab, var(--bg) 80%, #3a2a20 20%);
+  border-radius: 10px;
+}
+.item.has-bg:hover { filter: none; background: var(--hov); }
+.item.has-bg.done { background: color-mix(in oklab, var(--bg) 16%, #fffdf9); }
+.lg {
+  background: color-mix(in oklab, var(--bg, #e7e1d8) 30%, #fffdf9);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bg, #e7e1d8) 55%, transparent);
+  gap: 7px;
+}
+.lg::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in oklab, var(--bg, #e7e1d8) 85%, #3a2a20 15%); }
+/* "Wichtigste To-Dos" als ruhiges Label statt gelbem Textmarker */
+.sec-mark { background: rgba(120, 90, 60, .08); color: var(--ink-2); border-radius: 6px; padding: 2px 7px; font-weight: 650; }
+.sec-mark { font-size: 11px; font-weight: 600; padding: 2px 6px; letter-spacing: 0; }

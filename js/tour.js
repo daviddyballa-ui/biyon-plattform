@@ -742,12 +742,14 @@ function gaesteInhalt(t) {
       <button type="button" class="btn" data-ga="aktualisieren">Aus WhatsApp aktualisieren</button>
       ${liste.length ? `<button type="button" class="btn primary" data-ga="kopieren" data-tid="${t.id}">${icon('copy')}Liste kopieren</button>` : ''}</div>
     <div class="g-status ${st.ok ? '' : 'warn'}" data-gstatus>${esc(st.text)}</div>
-    ${liste.length ? `<table class="g-t"><thead><tr><th>Name</th><th class="num">Begleitung</th><th>Quelle</th><th></th></tr></thead><tbody>${liste.map(zeile).join('')}</tbody></table>` : '<p class="muted g-leer">Noch keine Gäste für diesen Termin.</p>'}
-    <form class="g-neu" data-ga-form>
-      <input class="input" name="name" placeholder="Name" aria-label="Neuer Gast" required maxlength="120">
-      <input class="input g-zahl" name="begleitung" title="Begleitpersonen" type="number" min="0" max="20" value="0" aria-label="Begleitpersonen">
-      <button type="submit" class="btn ghost">Hinzufügen</button>
-    </form>`;
+    ${liste.length ? '' : '<p class="muted g-leer">Noch keine Gäste für diesen Termin.</p>'}
+    <form id="g-neu-${t.id}" data-ga-form></form>
+    <table class="g-t">${liste.length ? '<thead><tr><th>Name</th><th class="num">Begleitung</th><th>Quelle</th><th></th></tr></thead>' : ''}<tbody>${liste.map(zeile).join('')}</tbody>
+      <tfoot><tr class="g-neu">
+        <td><input class="input" form="g-neu-${t.id}" name="name" placeholder="Neuer Gast: Name" aria-label="Neuer Gast" required maxlength="120"></td>
+        <td class="num"><input class="input g-zahl" form="g-neu-${t.id}" name="begleitung" title="Begleitpersonen" type="number" min="0" max="20" value="0" aria-label="Begleitpersonen"></td>
+        <td colspan="2"><button type="submit" form="g-neu-${t.id}" class="btn g-add">${icon('plus')}Hinzufügen</button></td>
+      </tr></tfoot></table>`;
 }
 function gaesteNeuZeichnen(tid) {
   renderGaesteSeite();
@@ -811,7 +813,7 @@ document.addEventListener('submit', async (e) => {
   const f = e.target.closest('[data-ga-form]'); if (!f) return;
   e.preventDefault();
   const tid = f.closest('[data-gaeste]').dataset.gaeste;
-  const name = f.name.value.trim(); const begleitung = Math.max(0, Math.min(20, parseInt(f.begleitung.value, 10) || 0));
+  const feld = (n) => f.elements.namedItem(n); const name = feld('name').value.trim(); const begleitung = Math.max(0, Math.min(20, parseInt(feld('begleitung').value, 10) || 0));
   if (!name) return;
   const { data, error } = await sb.from('tour_gaeste').insert({ termin_id: tid, name, begleitung }).select('id,termin_id,name,begleitung,quelle,gesendet_am,bearbeitet').single();
   if (error) { toast('Speichern fehlgeschlagen: ' + error.message); return; }
@@ -837,13 +839,27 @@ function renderGaesteSeite() {
   if (!gastTermin || !termine.some((t) => t.id === gastTermin)) gastTermin = (kommend.find((t) => gaesteVon(t.id).length) || kommend[0]).id;
   const t = termine.find((x) => x.id === gastTermin);
   const liste = kommend.slice(0, 40).map((x) => { const n = personen(gaesteVon(x.id)); return `<li><button type="button" class="g-wahl" data-gast-termin="${x.id}"${x.id === gastTermin ? ' aria-current="true"' : ''}>
-      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n || '–'}</span></button>${n ? `<button type="button" class="btn ghost icon g-kopie" data-ga="kopieren" data-tid="${x.id}" title="Gästeliste ${esc(x.stadt)} kopieren" aria-label="Gästeliste ${esc(x.stadt)} kopieren">${icon('copy')}</button>` : '<span class="g-kopie"></span>'}</li>`; }).join('');
+      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n ? `${n}<small>Gäste</small>` : '–'}</span></button>${n ? `<button type="button" class="btn ghost icon g-kopie" data-ga="kopieren" data-tid="${x.id}" title="Gästeliste ${esc(x.stadt)} kopieren" aria-label="Gästeliste ${esc(x.stadt)} kopieren">${icon('copy')}</button>` : '<span class="g-kopie"></span>'}</li>`; }).join('');
   box.innerHTML = `${hinweisPanel(true)}
     <div class="g-seite">
-      <section class="panel g-termine" aria-label="Termine"><div class="panel-h"><h2>Kommende Termine</h2><span class="sub">Personen</span></div><ul>${liste}</ul></section>
-      <section class="panel"><div class="panel-h"><h2>${esc(t.stadt)}${flagge(t.stadt)}</h2><span class="sub">${TAGE[weekday(t.datum)]}, ${dmy(t.datum)}</span></div>
+      <section class="panel g-termine" aria-label="Termine"><div class="panel-h"><h2>Kommende Termine</h2><span class="g-anzahl">${kommend.length}</span></div><div class="g-scroll"><ul>${liste}</ul></div></section>
+      <section class="panel g-detail"><div class="g-titel"><span class="g-ueber">Tourtermin</span><h2>${esc(t.stadt)}${flagge(t.stadt)}</h2><span class="g-datum">${TAGE[weekday(t.datum)]}, ${dmy(t.datum)}</span></div>
         <div class="panel-b t-gaeste" data-gaeste="${t.id}">${gaesteInhalt(t)}</div></section>
     </div>`;
+  scrollHinweis(box.querySelector('.g-termine ul'));
+}
+
+/** Zeigt oben und unten einen weichen Rand, solange es in der Liste noch etwas zu scrollen gibt. */
+function scrollHinweis(ul) {
+  if (!ul) return;
+  const box = ul.parentElement;
+  const pruefen = () => {
+    box.classList.toggle('mehr-oben', ul.scrollTop > 4);
+    box.classList.toggle('mehr-unten', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 4);
+  };
+  ul.addEventListener('scroll', pruefen, { passive: true });
+  ul.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  pruefen();
 }
 
 /** Gästeliste eines Termins als Text in die Zwischenablage (für WhatsApp, Mail oder die Abendkasse). */

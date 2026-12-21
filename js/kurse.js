@@ -1,10 +1,11 @@
 // Online-Kurse: Verkäufe aus Digistore24 („In 30 Tagen zu mehr Lebensfreude“, „Klick im Kopf“) in einem wählbaren Zeitraum.
-import { today, addDays, diffDays, dmy, nf, nf2, esc, icon, $ } from './util.js';
+import { today, addDays, diffDays, dmy, dm, nf, nf2, esc, icon, $ } from './util.js';
+import { saeulenDiagramm } from './diagramm.js';
 import { ladeKurs7, kurs7Html } from './kurs7.js';
 
 let sb;
 const KURSE = [['lebensfreude', 'In 30 Tagen zu mehr Lebensfreude'], ['klick', 'Klick im Kopf']];
-const FARBE = { lebensfreude: '#56112a', klick: '#d98a3a' };
+const FARBE = { lebensfreude: '#a8436a', klick: '#e09a5f' };
 const PRESETS = [['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['jahr', 'Dieses Jahr'], ['vorjahr', 'Letztes Jahr'], ['custom', 'Zeitraum']];
 const LS = 'biyon.kurse';
 const S = Object.assign({ preset: '30', from: addDays(today(), -29), to: today() }, JSON.parse(localStorage.getItem(LS) || '{}'));
@@ -103,7 +104,13 @@ function render(von, bis, tage) {
   const z = eimer.map(() => ({ lebensfreude: 0, klick: 0 }));
   rows.filter(gueltig).forEach((r) => { const i = idx(r.gekauft_am); if (z[i]) z[i][r.kurs]++; });
   const max = Math.max(1, ...z.map((x) => x.lebensfreude + x.klick));
-  const saeulen = z.map((x, i) => `<div class="kc-col" title="${woche ? 'Woche ab ' : ''}${dmy(eimer[i])}: ${x.lebensfreude} Lebensfreude, ${x.klick} Klick im Kopf"><i style="height:${(x.klick / max) * 100}%;background:${FARBE.klick}"></i><i style="height:${(x.lebensfreude / max) * 100}%;background:${FARBE.lebensfreude}"></i></div>`).join('');
+  const diagramm = {
+    label: `Verkäufe pro ${woche ? 'Woche' : 'Tag'}`, durchschnitt: true, einheit: 'Verkäufe',
+    punkte: z.map((x, i) => ({ d: eimer[i], werte: { klick: x.klick, lebensfreude: x.lebensfreude } })),
+    reihen: [{ k: 'klick', name: 'Klick im Kopf', farbe: FARBE.klick }, { k: 'lebensfreude', name: 'Lebensfreude', farbe: FARBE.lebensfreude }],
+    achse: (d) => dm(d),
+    titel: (p, s) => `<b>${woche ? 'Woche ab ' : ''}${dmy(p.d)}</b><br>${p.werte.lebensfreude} Lebensfreude<br>${p.werte.klick} Klick im Kopf<br>${s} gesamt`,
+  };
 
   $('#kurse-body').innerHTML = `<div data-sub="Verkäufe">
     <div class="board-bar">
@@ -119,10 +126,11 @@ function render(von, bis, tage) {
       ${werbeZeilen(kosten(werbung, ['lebensfreude', 'klick', 'kurs_leads']), kosten(werbungVorher, ['lebensfreude', 'klick', 'kurs_leads']), rows.filter(gueltig).reduce((s, r) => s + Number(r.gesamt), 0), rows.filter(gueltig).length)}</div>
     </div>
     ${werbePanel()}
-    <section class="panel"><div class="panel-h"><h2>Verkäufe pro ${woche ? 'Woche' : 'Tag'}</h2><span class="kc-leg">${KURSE.map(([k, n]) => `<span><i style="background:${FARBE[k]}"></i>${esc(n)}</span>`).join('')}</span></div>
-      <div class="panel-b"><div class="kc">${saeulen}</div><div class="kc-ax"><span>${dmy(von)}</span><span>${dmy(bis)}</span></div></div></section>
+    <section class="panel"><div class="panel-h"><h2>Verkäufe pro ${woche ? 'Woche' : 'Tag'}</h2><span class="chart-leg">${KURSE.map(([k, n]) => `<span><i style="background:${FARBE[k]}"></i>${esc(n)}</span>`).join('')}<span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
+      <div class="panel-b"><div class="chart" id="k-chart"></div></div></section>
     <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Erstattete Bestellungen zählen nicht als verkauft. Umsatz brutto ist der Bestellwert inklusive aller Raten. Werbekosten sind die Meta-Ausgaben der Kurs-Kampagnen im gewählten Zeitraum; „Beide Kurse“ enthält auch die Lead-Kampagne „7 Tage ohne negative Gedanken“.${werbSync ? ` Werbedaten Stand ${new Date(werbSync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p></div>
     ${kurs7Html(k7)}`;
+  if ($('#k-chart')) saeulenDiagramm($('#k-chart'), diagramm);
 }
 
 /** Werbekosten je Kampagne im Zeitraum. */

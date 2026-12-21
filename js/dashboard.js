@@ -179,9 +179,10 @@ function renderNetto() {
     else if (a && e && a.datum < von) { netto = e.follower - a.follower; hinweis = `aus den Follower-Ständen ${dmy(a.datum)} bis ${dmy(e.datum)}`; }
     else if (rows.length) { gef = sumGef; ent = sumEnt; netto = gef - ent; hinweis = `bisher ${rows.length} von ${n} Tagen geladen`; }
     const cls = netto == null ? '' : netto >= 0 ? 'up' : 'down';
-    return `<div class="netto-t"><div class="kpi-l"><span>${l}</span></div>
+    return `<div class="netto-t ${cls}"><div class="kpi-l"><span>${l}</span></div>
       <div class="kpi-v ${cls}">${netto == null ? '–' : signed(netto)}</div>
       <div class="kpi-d">${gef != null ? `${nf.format(gef)} gefolgt · ${nf.format(ent)} entfolgt` : netto == null ? 'noch keine Daten' : '&nbsp;'}</div>
+      ${gef != null && gef + ent > 0 ? `<div class="netto-bar" aria-hidden="true"><i style="width:${((gef / (gef + ent)) * 100).toFixed(1)}%"></i></div>` : ''}
       ${hinweis ? `<div class="kpi-x">${hinweis}</div>` : ''}</div>`;
   });
   box.innerHTML = tiles.join('');
@@ -234,15 +235,54 @@ function delta(c, p, opts = {}) {
   return `<b class="${cls}">${arrow} ${ch > 0 ? '+' : ''}${nf1.format(ch)} %</b> ggü. Vorzeitraum`;
 }
 
+let gradId = 0;
+/** Glatte Kurve ohne Überschwinger (monotone kubische Interpolation, Fritsch-Carlson). */
+function glatt(pts) {
+  const f = (v) => v.toFixed(2);
+  if (pts.length < 3) return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${f(x)},${f(y)}`).join('');
+  const n = pts.length, dx = [], m = [], tg = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0] || 1e-6; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+  tg[0] = m[0]; tg[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) tg[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { tg[i] = tg[i + 1] = 0; continue; }
+    const a = tg[i] / m[i], b = tg[i + 1] / m[i], s = a * a + b * b;
+    if (s > 9) { const k = 3 / Math.sqrt(s); tg[i] = k * a * m[i]; tg[i + 1] = k * b * m[i]; }
+  }
+  let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], h = dx[i] / 3;
+    d += `C${f(x0 + h)},${f(y0 + tg[i] * h)},${f(x1 - h)},${f(y1 - tg[i + 1] * h)},${f(x1)},${f(y1)}`;
+  }
+  return d;
+}
+/** Senkrechter Verlauf von Farbe (oben) zu durchsichtig (unten). */
+function verlauf(id, farbe, oben = 0.24, unten = 0) {
+  return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${farbe}" stop-opacity="${oben}"/><stop offset="1" stop-color="${farbe}" stop-opacity="${unten}"/></linearGradient>`;
+}
+/** Farbe mit Weiß aufhellen (für die Oberkante der Balken). */
+function heller(hex, anteil) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const mix = (c) => Math.round(c + (255 - c) * anteil).toString(16).padStart(2, '0');
+  return `#${mix(r)}${mix(g)}${mix(b)}`;
+}
+
 function spark(vals) {
+  // Lange Zeiträume glätten: höchstens etwa 30 Punkte (Mittelwert je Gruppe), sonst wird die Linie zur Zickzack-Wand
+  if (vals.length > 31) {
+    const g = Math.ceil(vals.length / 30), out = [];
+    for (let i = 0; i < vals.length; i += g) { const s = vals.slice(i, i + g).filter((v) => v != null); out.push(s.length ? s.reduce((a, b) => a + b, 0) / s.length : null); }
+    vals = out;
+  }
   const pts = vals.map((v, i) => [i, v]).filter(([, v]) => v != null);
   if (pts.length < 2) return '<svg class="spark" aria-hidden="true"></svg>';
   const n = vals.length - 1 || 1;
   const ys = pts.map(([, v]) => v); const lo = Math.min(...ys), hi = Math.max(...ys); const r = hi - lo || 1;
-  const xy = pts.map(([i, v]) => [(i / n) * 100, 30 - ((v - lo) / r) * 26]);
-  const line = xy.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join('');
+  const xy = pts.map(([i, v]) => [(i / n) * 100, 29 - ((v - lo) / r) * 25]);
+  const line = glatt(xy);
   const area = `${line}L${xy[xy.length - 1][0].toFixed(2)},34L${xy[0][0].toFixed(2)},34Z`;
-  return `<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><path d="${area}" fill="rgba(86,17,42,.08)"/><path d="${line}" fill="none" stroke="#56112a" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+  const id = `sp${++gradId}`;
+  return `<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true"><defs>${verlauf(id, '#a8436a', 0.2, 0)}</defs><path d="${area}" fill="url(#${id})"/><path d="${line}" fill="none" stroke="#a8436a" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 function renderKpis(c, p) {
@@ -341,11 +381,20 @@ function renderEngChart(c) {
   const bw = (W - L - R) / rows.length;
   const y = (v) => T + (H - T - B) * (1 - v / niceMax);
   let svg = '';
-  for (let i = 0; i <= nT; i++) { const v = step * i; const yy = y(v); svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e4e4e7" stroke-width="1"${i ? ' stroke-dasharray="2 3"' : ''}/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${short(v)}</text>`; }
+  const gid = `bar${++gradId}`;
+  svg += `<defs>${fmts.map((f) => `<linearGradient id="${gid}-${f}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${heller(FORMAT_FARBE[f], 0.22)}"/><stop offset="1" stop-color="${FORMAT_FARBE[f]}"/></linearGradient>`).join('')}</defs>`;
+  for (let i = 0; i <= nT; i++) { const v = step * i; const yy = y(v); svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="rgba(120,90,60,${i ? 0.1 : 0.22})" stroke-width="1"/><text x="${L - 10}" y="${yy + 4}" text-anchor="end">${short(v)}</text>`; }
   rows.forEach((r, i) => {
-    let acc = 0; const x = L + i * bw + Math.max(1, bw * 0.18); const w = Math.max(1, bw * 0.64);
-    fmts.forEach((f) => { if (!r[f]) return; const y0 = y(acc), y1 = y(acc + r[f]); svg += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0.5, y0 - y1).toFixed(1)}" fill="${FORMAT_FARBE[f]}" rx="${Math.min(2, w / 4)}"/>`; acc += r[f]; });
-    svg += `<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="transparent"/>`;
+    svg += `<rect class="hit" data-i="${i}" x="${(L + i * bw + 1).toFixed(1)}" y="${T}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${H - T - B}" rx="8"/>`;
+    let acc = 0; const w = Math.max(2, Math.min(bw * 0.58, 44)); const x = L + i * bw + (bw - w) / 2;
+    const da = fmts.filter((f) => r[f]); const rad = Math.min(7, w / 2);
+    da.forEach((f, k) => {
+      const y0 = y(acc), y1 = y(acc + r[f]); const oben = k === da.length - 1;
+      const top = y0 - Math.max(1, y0 - y1); const bot = k ? y0 - 2 : y0; const hh = Math.max(1, bot - top);
+      const rr = oben ? Math.min(rad, hh) : 0;
+      svg += `<path class="bar" d="M${x.toFixed(1)},${bot.toFixed(1)}V${(top + rr).toFixed(1)}Q${x.toFixed(1)},${top.toFixed(1)} ${(x + rr).toFixed(1)},${top.toFixed(1)}H${(x + w - rr).toFixed(1)}Q${(x + w).toFixed(1)},${top.toFixed(1)} ${(x + w).toFixed(1)},${(top + rr).toFixed(1)}V${bot.toFixed(1)}Z" fill="url(#${gid}-${f})"/>`;
+      acc += r[f];
+    });
   });
   const every = Math.ceil(rows.length / Math.max(2, Math.floor((W - L) / 64)));
   rows.forEach((r, i) => { if (i % every === 0) svg += `<text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${dm(r.b)}</text>`; });
@@ -381,10 +430,20 @@ function renderFolChart() {
   const x = (d) => L + (W - L - R) * (diffDays(S.from, d) / n);
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   let svg = '';
-  for (let i = 0; i <= 3; i++) { const v = lo + ((hi - lo) / 3) * i; svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e4e7"${i ? ' stroke-dasharray="2 3"' : ''}/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
-  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.datum).toFixed(1)},${y(p.follower).toFixed(1)}`).join('');
-  svg += `<path d="${d}" fill="none" stroke="#56112a" stroke-width="2" stroke-linejoin="round"/>`;
-  pts.forEach((p) => { if (!p._carried) svg += `<circle cx="${x(p.datum)}" cy="${y(p.follower)}" r="3.5" fill="#ffffff" stroke="#56112a" stroke-width="2"><title>${dmy(p.datum)}: ${nf.format(p.follower)}</title></circle>`; });
+  for (let i = 0; i <= 3; i++) { const v = lo + ((hi - lo) / 3) * i; svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(120,90,60,${i ? 0.1 : 0.22})"/><text x="${L - 10}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
+  const xy = pts.map((p) => [x(p.datum), y(p.follower)]);
+  const d = glatt(xy);
+  const id = `fol${++gradId}`;
+  const unten = H - B;
+  svg += `<defs>${verlauf(id, '#a8436a', 0.22, 0)}</defs>`;
+  svg += `<path d="${d}L${xy[xy.length - 1][0].toFixed(1)},${unten}L${xy[0][0].toFixed(1)},${unten}Z" fill="url(#${id})"/>`;
+  svg += `<path d="${d}" fill="none" stroke="#a8436a" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>`;
+  pts.forEach((p, i) => {
+    if (p._carried) return;
+    const letzter = i === pts.length - 1; const cx = x(p.datum), cy = y(p.follower);
+    if (letzter) svg += `<circle cx="${cx}" cy="${cy}" r="9" fill="#a8436a" fill-opacity=".12"/>`;
+    svg += `<circle cx="${cx}" cy="${cy}" r="${letzter ? 4.5 : 3}" fill="${letzter ? '#a8436a' : '#fffdf9'}" stroke="${letzter ? '#fffdf9' : '#a8436a'}" stroke-width="2"><title>${dmy(p.datum)}: ${nf.format(p.follower)}</title></circle>`;
+  });
   svg += `<text x="${L}" y="${H - 6}">${dm(S.from)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${dm(S.to)}</text>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Follower-Verlauf">${svg}</svg>`;
 }

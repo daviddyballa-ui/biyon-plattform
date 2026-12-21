@@ -1,6 +1,7 @@
 // Podcast: Zahlen aus Spotify for Creators (inoffizielle Schnittstelle, täglicher Abgleich über podcast-sync).
 // Untermenü: Überblick (Kennzahlen + Verlauf) und Folgen.
-import { addDays, today, dmy, nf, esc, icon, toast, $ } from './util.js';
+import { addDays, today, dmy, dm, nf, esc, icon, toast, weekday, TAGE, $ } from './util.js';
+import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
 
 let sb, tage = [], folgen = [], vorschlaege = [], sync = null, zeitraum = 30, sortierung = 'neu', zeigeAlle = false;
 
@@ -53,8 +54,6 @@ function render() {
   const hoererMax = Math.max(0, ...jetzt.map((t) => t.hoerer || 0));
   const neueFolgen = folgen.filter((f) => f.veroeffentlicht && f.veroeffentlicht >= von).length;
 
-  const max = Math.max(1, ...jetzt.map((t) => t.streams || 0));
-  const saeulen = jetzt.map((t) => `<div class="kc-col" title="${dmy(t.datum)}: ${nf.format(t.streams || 0)} Streams${t.starts != null ? `, ${nf.format(t.starts)} Starts` : ''}${t.hoerer != null ? `, ${nf.format(t.hoerer)} Hörer` : ''}"><i style="height:${((t.streams || 0) / max) * 100}%;background:var(--wine)"></i></div>`).join('');
 
   const sortiert = [...folgen].sort(sortierung === 'beliebt' ? (a, b) => (b.streams || 0) - (a.streams || 0) : (a, b) => String(b.veroeffentlicht || '').localeCompare(String(a.veroeffentlicht || '')));
   const dauer = (s) => s ? `${Math.round(s / 60)} Min.` : '–';
@@ -69,8 +68,8 @@ function render() {
         ${kpi('Follower', follower != null ? nf.format(follower) : '–', follower != null && followerVor != null ? `${follower >= followerVor ? '+' : ''}${nf.format(follower - followerVor)} in ${zeitraum} Tagen` : '&nbsp;')}
         ${kpi('Neue Folgen', nf.format(neueFolgen), `${nf.format(folgen.length)} Folgen insgesamt`)}
       </div>
-      <section class="panel"><div class="panel-h"><h2>Streams pro Tag</h2><span class="sub">${hoererMax ? `bis zu ${nf.format(hoererMax)} Hörer am Tag` : ''}</span></div>
-        <div class="panel-b">${jetzt.length ? `<div class="kc">${saeulen}</div><div class="kc-ax"><span>${dmy(von)}</span><span>${dmy(bis)}</span></div>` : '<div class="empty">Keine Tageswerte in diesem Zeitraum.</div>'}</div></section>
+      <section class="panel"><div class="panel-h"><h2>Streams pro Tag</h2><span class="sub">${hoererMax ? `bis zu ${nf.format(hoererMax)} Hörer am Tag` : ''}</span><span class="chart-leg"><span><i style="background:#e09a5f"></i>Neue Folge</span><span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
+        <div class="panel-b">${jetzt.length ? `<div class="chart" id="p-chart"></div>` : '<div class="empty">Keine Tageswerte in diesem Zeitraum.</div>'}</div></section>
     </div>
     <section class="panel" data-sub="Folgen"><div class="panel-h"><h2>Folgen</h2><span class="spacer"></span>
       <div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Streams']].map(([k, l]) => `<button type="button" data-ps="${k}" aria-pressed="${sortierung === k}">${l}</button>`).join('')}</div></div>
@@ -81,6 +80,16 @@ function render() {
       <datalist id="p-themen">${[...new Set(folgen.map((f) => f.thema).filter(Boolean))].sort().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></section>
     ${themenSeite()}
     <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Die Zahlen kommen über eine inoffizielle Spotify-Schnittstelle und zählen nur Spotify, keine anderen Podcast-Apps. Seit dem 11.06.2026 zählt Spotify einen Play erst ab 30 Sekunden.</p>`;
+  if (jetzt.length) {
+    const neu = new Map(folgen.filter((f) => f.veroeffentlicht).map((f) => [f.veroeffentlicht, f.name]));
+    saeulenDiagramm($('#p-chart'), {
+      label: 'Streams pro Tag', durchschnitt: true, einheit: 'Streams',
+      punkte: jetzt.map((t) => ({ d: t.datum, t, werte: { s: t.streams || 0 }, markiert: neu.has(t.datum) })),
+      reihen: [{ k: 's', name: 'Streams', farbe: DIAGRAMM_FARBEN.rose }],
+      achse: (d) => dm(d),
+      titel: (p) => `<b>${TAGE[weekday(p.d)]}, ${dmy(p.d)}</b><br>${nf.format(p.t.streams || 0)} Streams${p.t.starts != null ? `<br>${nf.format(p.t.starts)} Starts` : ''}${p.t.hoerer != null ? `<br>${nf.format(p.t.hoerer)} Hörer` : ''}${p.markiert ? `<br>Neue Folge: ${esc(neu.get(p.d) || '')}` : ''}`,
+    });
+  }
 }
 
 /** Themen-Auswertung: Streams je Folge pro Thema. Folgen der letzten 14 Tage zählen nicht mit, weil sie noch Streams sammeln. */

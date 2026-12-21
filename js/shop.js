@@ -1,6 +1,9 @@
 // Seite „Shop“: die beiden Shopify-Shops getrennt (je ein Unterreiter). Tageszahlen aus shop_tage,
 // verkaufte Produkte aus shop_produkt_tage (beides von der Edge Function shopify-sync, ohne Kundendaten).
-import { today, addDays, diffDays, dmy, nf, esc, icon, $ } from './util.js';
+import { today, addDays, diffDays, dmy, dm, nf, esc, icon, $ } from './util.js';
+import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
+
+const diagramme = new Map();
 
 const SHOPS = [['ormma', 'Ormma', 'ormma.de'], ['biyon', 'Biyon.de', 'biyon.de']];
 const PRESETS = [['7', '7 Tage'], ['30', '30 Tage'], ['90', '90 Tage'], ['jahr', 'Dieses Jahr'], ['vorjahr', 'Letztes Jahr']];
@@ -39,9 +42,11 @@ export async function loadShop() {
     if (n !== laedt) return;
     if (t.error) throw t.error;
     const sync = Object.fromEntries((s.data || []).map((x) => [x.quelle.replace('shopify-', ''), x]));
+    diagramme.clear();
     $('#shop-body').innerHTML = `
       <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${PRESETS.map(([k, l]) => `<button type="button" data-sp="${k}" aria-pressed="${S.preset === k}">${l}</button>`).join('')}</div></div>
       ${SHOPS.map(([k, name, domain]) => shopHtml(k, name, domain, (t.data || []).filter((r) => r.shop === k), (p.data || []).filter((r) => r.shop === k), sync[k], von, bis, tage)).join('')}`;
+    for (const [k, o] of diagramme) saeulenDiagramm($(`#shop-chart-${k}`), o);
   } catch (e) { $('#shop-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(e.message)}</span></div>`; }
 }
 
@@ -63,7 +68,13 @@ function shopHtml(k, name, domain, zeilen, produkte, sync, von, bis, tage) {
   const eimer = []; for (let d = von; d <= bis; d = addDays(d, schritt)) eimer.push({ d, u: 0, b: 0 });
   for (const r of jetzt) { const e = eimer[Math.floor(diffDays(von, r.datum) / schritt)]; if (e) { e.u += Number(r.gesamt); e.b += r.bestellungen; } }
   const max = Math.max(1, ...eimer.map((e) => e.u));
-  const saeulen = eimer.map((e) => `<div class="kc-col" title="${woche ? 'Woche ab ' : ''}${dmy(e.d)}: ${eur.format(e.u)}, ${nf.format(e.b)} Bestellungen"><i style="height:${(e.u / max) * 100}%;background:var(--wine)"></i></div>`).join('');
+  diagramme.set(k, {
+    label: `Umsatz pro ${woche ? 'Woche' : 'Tag'}`, durchschnitt: true, skala: (v) => eur.format(v),
+    punkte: eimer.map((e) => ({ d: e.d, e, werte: { u: e.u } })),
+    reihen: [{ k: 'u', name: 'Umsatz', farbe: DIAGRAMM_FARBEN.rose }],
+    achse: (d) => dm(d),
+    titel: (p) => `<b>${woche ? 'Woche ab ' : ''}${dmy(p.d)}</b><br>${eur.format(p.e.u)} Umsatz<br>${nf.format(p.e.b)} Bestellungen`,
+  });
 
   // Produkte im Zeitraum
   const pm = new Map();
@@ -79,8 +90,8 @@ function shopHtml(k, name, domain, zeilen, produkte, sync, von, bis, tage) {
       ${kpi('Ø Bestellwert', best ? eur2.format(umsatz / best) : '–', 'pro Bestellung')}
       ${kpi('Rabatte und Retouren', eur.format(rabatte + retouren), `${eur.format(rabatte)} Rabatte, ${eur.format(retouren)} Retouren`)}
     </div>
-    <section class="panel"><div class="panel-h"><h2>Umsatz pro ${woche ? 'Woche' : 'Tag'}</h2></div>
-      <div class="panel-b"><div class="kc">${saeulen}</div><div class="kc-ax"><span>${dmy(von)}</span><span>${dmy(bis)}</span></div></div></section>
+    <section class="panel"><div class="panel-h"><h2>Umsatz pro ${woche ? 'Woche' : 'Tag'}</h2><span class="chart-leg"><span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
+      <div class="panel-b"><div class="chart" id="shop-chart-${k}"></div></div></section>
     <section class="panel"><div class="panel-h"><h2>Meistverkaufte Produkte</h2></div><div class="panel-b">${prodListe}</div></section>
     <p class="tour-hinweis">Zahlen aus den Shopify-Berichten von ${esc(domain)}. Umsatz ist der Gesamtumsatz inklusive Steuer und Versand, abzüglich Rabatten und Retouren; die Produktliste zeigt den Nettoumsatz je Produkt.${sync ? ` Stand ${new Date(sync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p>
   </div>`;

@@ -61,7 +61,7 @@ export function format(p) {
   if (t === 'VIDEO' || pt === 'REELS') return 'Reel';
   return 'Bild';
 }
-export const FORMAT_FARBE = { Reel: '#56112a', Bild: '#b07d4f', Karussell: '#6f8a74' };
+export const FORMAT_FARBE = { Reel: '#a8436a', Bild: '#e09a5f', Karussell: '#7fa08f' };
 export const FORMAT_CLASS = { Reel: 'reel', Bild: 'bild', Karussell: 'karussell' };
 
 /** Vorschau: Thumbnail/Bild, sonst erstes Videobild */

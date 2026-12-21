@@ -165,7 +165,7 @@ function itemHtml(it, m) {
 }
 
 function renderLegendChips() {
-  $('#wp-legend').innerHTML = legende.map((l) => `<span class="lg" style="background:${l.farbe}">${esc(l.name)}</span>`).join('');
+  $('#wp-legend').innerHTML = legende.map((l) => `<span class="lg" style="--bg:${l.farbe}">${esc(l.name)}</span>`).join('');
 }
 
 /* ---------- Speichern ---------- */
