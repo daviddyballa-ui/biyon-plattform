@@ -64,6 +64,14 @@ export function initWochenplan(client) {
   head.insertBefore(tools, sortBtn);
   // alle Werkzeuge in einer Gruppe, damit sie auf dem Handy als eine wischbare Zeile stehen
   tools.append(sortBtn, $('#wp-legend-edit'));
+  // Auf dem Handy wischbar: am Rand einblenden, auf welcher Seite es weitergeht
+  const rand = () => {
+    const rest = tools.scrollWidth - tools.clientWidth - tools.scrollLeft;
+    const m = [tools.scrollLeft > 4 && 'links', rest > 4 && 'rechts'].filter(Boolean).join(' ');
+    if (m) tools.dataset.mehr = m; else delete tools.dataset.mehr;
+  };
+  tools.addEventListener('scroll', rand, { passive: true });
+  new ResizeObserver(rand).observe(tools);
   $('#wp-prep').addEventListener('click', (e) => wocheVorbereiten(e.currentTarget));
   $('#wp-wer').addEventListener('change', (e) => { ansicht.wer = e.target.value; merkeAnsicht(); render(); });
   $('#wp-hide-done').addEventListener('click', (e) => {

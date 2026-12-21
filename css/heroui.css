@@ -820,6 +820,10 @@ body:has(.as-fab) .page { padding-bottom: 104px; }
   #view-wochenplan .wp-tools { display: flex; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding: 4px 12px; }
   #view-wochenplan .wp-tools::-webkit-scrollbar { display: none; }
   #view-wochenplan .wp-tools > * { flex: none; white-space: nowrap; }
+  /* Verlauf am Rand zeigt, dass die Zeile weitergeht; er verschwindet, sobald das Ende erreicht ist */
+  #view-wochenplan .wp-tools[data-mehr~="rechts"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+  #view-wochenplan .wp-tools[data-mehr~="links"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px); mask-image: linear-gradient(to right, transparent, #000 40px); }
+  #view-wochenplan .wp-tools[data-mehr="links rechts"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 56px), transparent); }
 }
 
 /* Tour: Prozent und Platzangaben bleiben zusammen */
