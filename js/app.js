@@ -4,7 +4,7 @@ import { $, $$, esc, berlinDay, berlinTime, dm, today, toast, closePop } from '.
 import { subnav, subWaehlen } from './subnav.js';
 import { setzeZugang, zugang, darf } from './rechte.js';
 import { zweiterSchritt } from './zweitcode.js';
-import { initZitate } from './zitate.js';
+import { initBotschaft } from './botschaft.js';
 import { initTeam, loadTeam } from './team.js';
 import { initKosten, loadKosten } from './kosten.js';
 import { initDashboard, loadDashboard } from './dashboard.js';
@@ -59,7 +59,7 @@ let entered = false;
 let lastEmail = localStorage.getItem('biyon.email') || '';
 
 /* ---------- Login ---------- */
-initZitate();
+initBotschaft();
 function showLogin(msg, isErr) {
   entered = false;
   $('#app').hidden = true; $('#login').hidden = false;
