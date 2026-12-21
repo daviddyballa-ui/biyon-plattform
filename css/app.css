@@ -932,10 +932,11 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 @media (max-width: 720px) { .p-rang li { grid-template-columns: 1fr 64px 52px; } .p-r-spur { grid-column: 1 / -1; grid-row: 2; } }
 
 /* 7-Tage-Kurs */
-.k7-fazit p { margin: 0; padding: 18px 20px; font-size: 15px; line-height: 1.55; max-width: 70ch; }
+.k7-satz { margin: 4px 0 14px; color: var(--ink-2, #5b4f45); font-size: 14px; }
 .k7-trichter { list-style: none; margin: 0; padding: 6px 20px 18px; display: grid; gap: 16px; }
 .k7-s-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
 .k7-s-kopf span { font-variant-numeric: tabular-nums; font-weight: 600; }
 .k7-spur { height: 8px; border-radius: 4px; background: var(--line, #eee); overflow: hidden; }
 .k7-spur i { display: block; height: 100%; border-radius: 4px; background: var(--wine, #7a2e3a); }
 .k7-trichter .t-sub { margin-top: 4px; }
+[data-sub="7-Tage-Kurs"] > .panel, [data-sub="7-Tage-Kurs"] > .tour-hinweis { margin-top: 16px; }
