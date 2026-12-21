@@ -1,5 +1,5 @@
 // Projekte: Boards mit Aufgaben (Offen, In Arbeit, Erledigt), Zuständigkeit, Fälligkeit, Priorität.
-import { TAGE, today, weekday, dm, esc, icon, debounce, $, $$, toast, FARBEN } from './util.js';
+import { TAGE, today, weekday, monday, addDays, dm, esc, icon, debounce, $, $$, toast, FARBEN } from './util.js';
 
 export const TEAM = ['Biyon', 'David', 'Kahled'];
 const SPALTEN = [['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['erledigt', 'Erledigt']];
@@ -11,6 +11,11 @@ let projekte = [], counts = new Map();
 let aktiv = localStorage.getItem('biyon.proj') || null;
 let wer = localStorage.getItem('biyon.proj.wer') || '';
 const boards = new Set();
+// Ansicht und Schnellfilter (Ideen aus itsaplan: Board/Liste, gespeicherte Filter), pro Gerät gemerkt
+let ansicht = localStorage.getItem('biyon.proj.ansicht') || 'board';
+let filter = localStorage.getItem('biyon.proj.filter') || 'alle';
+const FILTER = [['alle', 'Alle'], ['ueberfaellig', 'Überfällig'], ['woche', 'Diese Woche'], ['ohne', 'Ohne Termin']];
+const ckOf = (a) => (Array.isArray(a.checkliste) ? a.checkliste : []);
 
 export function initProjekte(client) {
   sb = client;
@@ -91,8 +96,33 @@ export function mountBoard(host, projektId, opts = {}) {
 
   function render() {
     const t = today();
-    const vis = (a) => !wer || a.zustaendig === wer;
-    host.innerHTML = `<div class="board">${SPALTEN.map(([k, l]) => {
+    const mo = monday(t), so = addDays(mo, 6);
+    const passt = (a) => {
+      if (wer && a.zustaendig !== wer) return false;
+      if (filter === 'ueberfaellig') return !!a.faellig && a.faellig < t && a.status !== 'erledigt';
+      if (filter === 'woche') return !!a.faellig && a.faellig >= mo && a.faellig <= so;
+      if (filter === 'ohne') return !a.faellig && a.status !== 'erledigt';
+      return true;
+    };
+    const vis = passt;
+    const mine = tasks.filter((a) => !wer || a.zustaendig === wer);
+    const fertig = mine.filter((a) => a.status === 'erledigt').length;
+    const spaet = mine.filter((a) => a.faellig && a.faellig < t && a.status !== 'erledigt').length;
+    const pct = mine.length ? Math.round((fertig / mine.length) * 100) : 0;
+    const bar = `<div class="board-bar">
+      <div class="bb-prog" title="${pct} % erledigt"><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Fortschritt"><i style="width:${pct}%"></i></span><span>${fertig} von ${mine.length} erledigt</span>${spaet ? `<button type="button" class="bb-late" data-filter="ueberfaellig">${spaet} überfällig</button>` : ''}</div>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="Filter">${FILTER.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Ansicht">${[['board', 'Board'], ['liste', 'Liste']].map(([k, l]) => `<button type="button" data-ansicht="${k}" aria-pressed="${ansicht === k}">${l}</button>`).join('')}</div>
+    </div>`;
+    if (ansicht === 'liste') {
+      const rang = { in_arbeit: 0, offen: 1, erledigt: 2 };
+      const list = tasks.filter(vis).sort((x, y) => rang[x.status] - rang[y.status] || (x.faellig || '9999').localeCompare(y.faellig || '9999') || (x.prio ?? 9) - (y.prio ?? 9) || x.position - y.position);
+      host.innerHTML = `${bar}<ul class="cards list-view" aria-label="Aufgaben als Liste">${list.map((a) => card(a, t, true)).join('') || '<li class="empty">Keine Aufgaben in dieser Auswahl.</li>'}</ul>
+        <div class="add">${icon('plus')}<label class="sr" for="add-${projektId}-liste">Neue Aufgabe</label><input id="add-${projektId}-liste" data-add="offen" placeholder="Aufgabe hinzufügen" autocomplete="off"></div>`;
+      return;
+    }
+    host.innerHTML = `${bar}<div class="board">${SPALTEN.map(([k, l]) => {
       const list = tasks.filter((a) => a.status === k && vis(a)).sort((x, y) => x.position - y.position);
       return `<section class="col" data-status="${k}" aria-label="${l}">
         <div class="col-h"><h3>${l}</h3><span class="cnt">${list.length}</span></div>
@@ -102,21 +132,26 @@ export function mountBoard(host, projektId, opts = {}) {
     }).join('')}</div>`;
   }
 
-  function card(a, t) {
+  function card(a, t, liste) {
     const due = a.faellig ? `<span class="due ${a.faellig < t && a.status !== 'erledigt' ? 'late' : ''}">${icon('cal')}${TAGE[weekday(a.faellig)]}, ${dm(a.faellig)}</span>` : '';
     const isOpen = offen === a.id;
-    return `<li class="card ${a.status === 'erledigt' ? 'done' : ''}" draggable="${isOpen ? 'false' : 'true'}" data-id="${a.id}">
+    const ck = ckOf(a); const ckDone = ck.filter((x) => x.ok).length;
+    const stat = liste ? `<span class="st st-${a.status}">${SPALTEN.find(([k]) => k === a.status)[1]}</span>` : '';
+    return `<li class="card ${a.status === 'erledigt' ? 'done' : ''}" draggable="${isOpen || liste ? 'false' : 'true'}" data-id="${a.id}">
       <div class="card-top">
         <input type="checkbox" class="cb" ${a.status === 'erledigt' ? 'checked' : ''} aria-label="Erledigt: ${esc(a.titel)}">
         <div class="card-t" contenteditable="plaintext-only" role="textbox" aria-label="Aufgabe">${esc(a.titel)}</div>
         <button type="button" class="card-more" data-open aria-expanded="${isOpen}" aria-label="Details" title="Details">${icon(isOpen ? 'left' : 'dots')}</button>
       </div>
-      <div class="card-meta">${a.prio ? `<span class="prio p${a.prio}">P${a.prio}</span>` : ''}${a.zustaendig ? `<span class="who-chip">${esc(a.zustaendig)}</span>` : ''}${due}${a.notiz && !isOpen ? `<span class="has-note" title="Hat eine Notiz">Notiz</span>` : ''}</div>
+      <div class="card-meta">${stat}${ck.length ? `<span class="ck-cnt ${ckDone === ck.length ? 'full' : ''}" title="Checkliste">☑ ${ckDone}/${ck.length}</span>` : ''}${a.prio ? `<span class="prio p${a.prio}">P${a.prio}</span>` : ''}${a.zustaendig ? `<span class="who-chip">${esc(a.zustaendig)}</span>` : ''}${due}${a.notiz && !isOpen ? `<span class="has-note" title="Hat eine Notiz">Notiz</span>` : ''}</div>
       ${isOpen ? `<div class="card-detail">
         <label>Zuständig<select class="select" data-f="zustaendig"><option value="">Niemand</option>${TEAM.map((n) => `<option ${a.zustaendig === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label>Fällig<input class="input" type="date" data-f="faellig" value="${a.faellig || ''}"></label>
+        <label>Fällig<input class="input" type="date" data-f="faellig" value="${a.faellig || ''}"><span class="due-quick">${[['heute', 'Heute'], ['morgen', 'Morgen'], ['naechste', 'Nächste Woche'], ['', 'Kein Termin']].map(([k, l]) => `<button type="button" data-due="${k}">${l}</button>`).join('')}</span></label>
         <label>Priorität<select class="select" data-f="prio"><option value="">Keine</option>${[1, 2, 3].map((p) => `<option value="${p}" ${a.prio === p ? 'selected' : ''}>P${p} ${PRIO[p]}</option>`).join('')}</select></label>
         <label>Status<select class="select" data-f="status">${SPALTEN.map(([k, l]) => `<option value="${k}" ${a.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <div class="wide ck"><div class="ck-h">Checkliste${ck.length ? ` <span>${ckDone}/${ck.length}</span>` : ''}</div>
+          <ul class="ck-list">${ck.map((x, i) => `<li><input type="checkbox" data-ck="${i}" ${x.ok ? 'checked' : ''} aria-label="Erledigt: ${esc(x.t)}"><input class="ck-t ${x.ok ? 'ok' : ''}" data-ckt="${i}" value="${esc(x.t)}" aria-label="Punkt ${i + 1}"><button type="button" data-ckdel="${i}" aria-label="Punkt löschen" title="Löschen">✕</button></li>`).join('')}</ul>
+          <input class="input ck-add" data-ckadd placeholder="Punkt hinzufügen und Enter drücken" autocomplete="off"></div>
         <label class="wide">Notiz<textarea class="input" data-f="notiz" rows="3" placeholder="Details, Links, nächste Schritte">${esc(a.notiz || '')}</textarea></label>
         <div class="wide card-foot"><span>Angelegt von ${esc(NAMEN[a.erstellt_von] || a.erstellt_von || 'Team')}</span><button type="button" class="btn ghost danger-t" data-del>Löschen</button></div>
       </div>` : ''}
@@ -141,6 +176,12 @@ export function mountBoard(host, projektId, opts = {}) {
       if (error) { toast('Speichern fehlgeschlagen: ' + error.message); return; }
       tasks.push(data); render(); host.querySelector(`[data-add="${status}"]`)?.focus(); opts.onChange?.();
     }
+    if (t.matches('[data-ckadd]') && e.key === 'Enter') {
+      e.preventDefault(); const v = t.value.trim(); if (!v) return;
+      const id = t.closest('.card').dataset.id; const a = tasks.find((x) => x.id === id);
+      await patch(id, { checkliste: [...ckOf(a), { t: v, ok: false }] }); render(); host.querySelector(`.card[data-id="${id}"] [data-ckadd]`)?.focus(); return;
+    }
+    if (t.matches('[data-ckt]') && e.key === 'Enter') { e.preventDefault(); t.blur(); return; }
     if (t.classList.contains('card-t')) {
       if (e.key === 'Enter') { e.preventDefault(); t.blur(); }
       if (e.key === 'Escape') { const a = tasks.find((x) => x.id === t.closest('.card').dataset.id); t.textContent = a.titel; t.blur(); }
@@ -155,16 +196,36 @@ export function mountBoard(host, projektId, opts = {}) {
       if (!v) { t.textContent = a.titel; return; }
       if (v !== a.titel) patch(a.id, { titel: v });
     }
+    if (t.matches('[data-ckt]')) {
+      const id = t.closest('.card').dataset.id; const a = tasks.find((x) => x.id === id); const i = +t.dataset.ckt; const ck = ckOf(a).map((x) => ({ ...x }));
+      const v = t.value.trim(); if (!ck[i] || v === ck[i].t) return;
+      if (!v) ck.splice(i, 1); else ck[i].t = v;
+      patch(id, { checkliste: ck }).then(() => { if (!v) render(); });
+    }
     if (t.matches('textarea[data-f="notiz"]')) { const id = t.closest('.card').dataset.id; const a = tasks.find((x) => x.id === id); const v = t.value.trim(); if (v !== (a.notiz || '')) patch(id, { notiz: v || null }); }
   });
   host.addEventListener('change', (e) => {
     const t = e.target; const li = t.closest('.card'); if (!li) return; const id = li.dataset.id;
     if (t.classList.contains('cb')) { patch(id, { status: t.checked ? 'erledigt' : 'offen' }).then(render); return; }
+    if (t.matches('[data-ck]')) { const a = tasks.find((x) => x.id === id); const ck = ckOf(a).map((x) => ({ ...x })); ck[+t.dataset.ck].ok = t.checked; patch(id, { checkliste: ck }).then(render); return; }
+    if (t.matches('[data-ckt]')) return;
     const f = t.dataset.f; if (!f || f === 'notiz') return;
     let v = t.value || null; if (f === 'prio' && v) v = +v;
     patch(id, { [f]: v }).then(render);
   });
   host.addEventListener('click', async (e) => {
+    const fb = e.target.closest('[data-filter]');
+    if (fb) { filter = fb.dataset.filter; localStorage.setItem('biyon.proj.filter', filter); boards.forEach((x) => x.render()); return; }
+    const ab = e.target.closest('[data-ansicht]');
+    if (ab) { ansicht = ab.dataset.ansicht; localStorage.setItem('biyon.proj.ansicht', ansicht); boards.forEach((x) => x.render()); return; }
+    const db = e.target.closest('[data-due]');
+    if (db) {
+      const id = db.closest('.card').dataset.id; const t = today(); const k = db.dataset.due;
+      const v = k === 'heute' ? t : k === 'morgen' ? addDays(t, 1) : k === 'naechste' ? addDays(monday(t), 7) : null;
+      await patch(id, { faellig: v }); render(); return;
+    }
+    const cd = e.target.closest('[data-ckdel]');
+    if (cd) { const id = cd.closest('.card').dataset.id; const a = tasks.find((x) => x.id === id); const ck = ckOf(a).filter((_, i) => i !== +cd.dataset.ckdel); await patch(id, { checkliste: ck }); render(); return; }
     if (e.target.closest('[data-open]')) { const id = e.target.closest('.card').dataset.id; offen = offen === id ? null : id; render(); return; }
     if (e.target.closest('[data-del]')) {
       const id = e.target.closest('.card').dataset.id; const a = tasks.find((x) => x.id === id);

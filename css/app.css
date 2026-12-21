@@ -628,3 +628,34 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .btn.ghost-danger { color: var(--down); border-color: transparent; background: none; }
 .btn.ghost-danger:hover { background: #f6e3df; }
 .btn.danger { background: var(--down); border-color: var(--down); color: #fff; }
+
+/* Projekte: Fortschritt, Filter, Liste, Checkliste */
+.board-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.board-bar .spacer { flex: 1; }
+.bb-prog { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); }
+.bb-prog .bar { width: 140px; height: 6px; border-radius: 3px; background: var(--bg-2); overflow: hidden; display: inline-block; }
+.bb-prog .bar i { display: block; height: 100%; background: #2f8a4f; border-radius: 3px; transition: width .2s; }
+.bb-late { border: 0; background: #fdecea; color: #b3261e; font-weight: 600; font-size: 12px; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
+.bb-late:hover { background: #f9d6d2; }
+.cards.list-view { display: flex; flex-direction: column; gap: 6px; max-width: 860px; margin: 0 0 8px; padding: 0; list-style: none; }
+.cards.list-view .empty { color: var(--ink-2); font-size: 13px; padding: 12px 0; }
+.card-meta .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; }
+.st-offen { background: var(--bg-2); color: var(--ink-2); }
+.st-in_arbeit { background: #e6efff; color: #1d4ea3; }
+.st-erledigt { background: #e3f3e7; color: #1f6b3a; }
+.ck-cnt { font-size: 11px; color: var(--ink-2); }
+.ck-cnt.full { color: #1f6b3a; font-weight: 600; }
+.due-quick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.due-quick button { border: 1px solid var(--line-2); background: var(--panel); border-radius: 4px; font-size: 11px; padding: 2px 6px; cursor: pointer; color: var(--ink-2); }
+.due-quick button:hover { background: var(--bg-2); color: var(--ink); }
+.ck-h { font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+.ck-h span { font-weight: 500; }
+.ck-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ck-list li { display: flex; align-items: center; gap: 6px; }
+.ck-list .ck-t { flex: 1; border: 0; background: transparent; font: inherit; font-size: 13px; padding: 3px 4px; border-radius: 4px; color: var(--ink); min-width: 0; }
+.ck-list .ck-t:focus { outline: none; background: var(--bg-2); }
+.ck-list .ck-t.ok { text-decoration: line-through; color: var(--ink-2); }
+.ck-list button { border: 0; background: transparent; color: var(--ink-2); cursor: pointer; opacity: 0; font-size: 12px; padding: 2px 4px; }
+.ck-list li:hover button, .ck-list button:focus { opacity: 1; }
+.ck-add { font-size: 13px; }
+.opt .kbd { float: right; color: var(--ink-2); font-size: 11px; font-weight: 500; margin-left: 12px; }

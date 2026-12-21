@@ -218,6 +218,14 @@ function onKey(e) {
       return;
     }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); verschiebeInListe(t, e.key === 'ArrowUp' ? -1 : 1); return; }
+    // Löschen per Taste wie in Notion: ⌫ in einem leeren To-do oder ⌘⌫ / Strg+⌫ für das ganze To-do
+    const leer = !t.innerText.trim();
+    if ((e.key === 'Backspace' || e.key === 'Delete') && (leer || e.metaKey || e.ctrlKey)) {
+      e.preventDefault(); const li = t.closest('.item');
+      const vorher = li.previousElementSibling?.closest('.item') || li.nextElementSibling?.closest('.item');
+      t.dataset.geloescht = '1'; remove(li.dataset.id); if (vorher) fokus(vorher.dataset.id);
+      return;
+    }
     if (e.key === 'Tab') {
       // Tab rückt ein (Unteraufgabe), Shift+Tab wieder aus, wie in Notion
       e.preventDefault(); const li = t.closest('.item'); const it = items.find((x) => x.id === li.dataset.id);
@@ -232,6 +240,7 @@ function onBlur(e) {
     const li = t.closest('.item'); li.draggable = true;
     const v = t.innerText.replace(/\s+\n/g, '\n').trim();
     const it = items.find((x) => x.id === li.dataset.id);
+    if (t.dataset.geloescht) return;
     if (!v) { remove(li.dataset.id); return; }
     if (it && v !== it.text) patch(it.id, { text: v });
   }
@@ -369,8 +378,8 @@ function onClick(e) {
       <hr><button class="opt" data-v="morgen">${it.tag === 6 ? 'Auf Montag nächster Woche' : `Auf morgen (${TAGE[it.tag + 1]})`}</button>
       <button class="opt" data-v="dup">Duplizieren</button>
       <button class="opt" data-v="ebene">${it.ebene ? 'Ausrücken' : 'Als Unteraufgabe einrücken'}</button>
-      <button class="opt danger" data-v="del">Löschen</button>
-      <hr><div class="pop-hint">Im Text: ⌘↵ erledigt · ⌥↑ ⌥↓ verschieben · Tab einrücken</div>`,
+      <button class="opt danger" data-v="del">Löschen <span class="kbd">⌘⌫</span></button>
+      <hr><div class="pop-hint">Im Text: ⌘↵ erledigt · ⌘⌫ löschen · ⌥↑ ⌥↓ verschieben · Tab einrücken</div>`,
     async (v, el, pop) => {
       if (v === 'del') { closePop(); remove(id); }
       if (v === 'ebene') { closePop(); await patch(id, { ebene: it.ebene ? 0 : 1 }); render(); }
