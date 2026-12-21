@@ -407,3 +407,24 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 /* "Wichtigste To-Dos" als ruhiges Label statt gelbem Textmarker */
 .sec-mark { background: rgba(120, 90, 60, .08); color: var(--ink-2); border-radius: 6px; padding: 2px 7px; font-weight: 650; }
 .sec-mark { font-size: 11px; font-weight: 600; padding: 2px 6px; letter-spacing: 0; }
+
+/* ---------- Wochenplan-Aufgaben: leichter Verlauf wie im Rest, mehr Luft ---------- */
+.item { --hov: rgba(120, 90, 60, .06); padding: 7px 9px; gap: 9px; border-radius: 12px; }
+.item + .item { margin-top: 5px; }
+.item .cb { margin-top: 1.5px; }
+.item.has-bg {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 50%, #fff) 0%, color-mix(in oklab, var(--bg) 16%, #fffdf9) 100%);
+  --hov: color-mix(in oklab, var(--bg) 42%, #fffdf9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 0 0 1px color-mix(in oklab, var(--bg) 50%, transparent), 0 1px 2px rgba(60, 40, 20, .05);
+  padding-top: 7px; padding-bottom: 7px; border-radius: 12px;
+}
+.item.has-bg:hover { background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 62%, #fff) 0%, color-mix(in oklab, var(--bg) 24%, #fffdf9) 100%); }
+.item.has-bg.done { background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 24%, #fff), color-mix(in oklab, var(--bg) 8%, #fffdf9)); }
+.item.sub { margin-left: 22px; }
+.items + .add, .add { margin-top: 6px; padding: 6px 9px; }
+.sec { padding: 12px 8px 8px; }
+.sec-h { padding-bottom: 7px; }
+.sec { padding: 12px 6px 8px; }
+.item, .item.has-bg { padding-left: 8px; padding-right: 7px; gap: 8px; }
+.item .txt { hyphens: manual; -webkit-hyphens: manual; }
+.item.sub { margin-left: 18px; }
