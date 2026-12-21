@@ -36,5 +36,5 @@ export function setzeZugang(z) {
 }
 export const zugang = () => ich;
 export const vorname = () => ich.name.trim().split(/\s+/)[0];
-/** Darf die Person diesen Bereich sehen? „team“ (Team-Seite) ist nur für Admins. */
-export const darf = (b) => ich.admin || (b !== 'team' && ich.bereiche.has(GEHOERT_ZU[b] || b));
+/** Darf die Person diesen Bereich sehen? Team und Kosten sind nur für Admins. */
+export const darf = (b) => ich.admin || (b !== 'team' && b !== 'kosten' && ich.bereiche.has(GEHOERT_ZU[b] || b));

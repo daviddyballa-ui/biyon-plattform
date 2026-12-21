@@ -10,13 +10,13 @@
   <title>Biyon Plattform</title>
   <link rel="icon" href="assets/favicon.png">
   <link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css?v=51">
-  <link rel="stylesheet" href="css/notizen.css?v=51">
-  <link rel="stylesheet" href="css/planen.css?v=51">
-  <link rel="stylesheet" href="css/shell.css?v=51">
-  <link rel="stylesheet" href="css/heroui.css?v=51">
-  <link rel="stylesheet" href="css/kanaele.css?v=51">
-  <link rel="stylesheet" href="css/redaktion.css?v=51">
+  <link rel="stylesheet" href="css/app.css?v=52">
+  <link rel="stylesheet" href="css/notizen.css?v=52">
+  <link rel="stylesheet" href="css/planen.css?v=52">
+  <link rel="stylesheet" href="css/shell.css?v=52">
+  <link rel="stylesheet" href="css/heroui.css?v=52">
+  <link rel="stylesheet" href="css/kanaele.css?v=52">
+  <link rel="stylesheet" href="css/redaktion.css?v=52">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -128,6 +128,7 @@
         <a href="#posten" data-tab="posten"><svg class="i"><use href="#i-euro"/></svg>Offene Posten</a>
         <p class="side-h">Verwalten</p>
         <a href="#team" data-tab="team"><svg class="i"><use href="#i-team"/></svg>Team</a>
+        <a href="#kosten" data-tab="kosten"><svg class="i"><use href="#i-chart"/></svg>Kosten</a>
       </nav>
       <div class="side-fuss">
         <span class="sync" id="sync-status"></span>
@@ -422,6 +423,13 @@
         <button type="button" class="btn primary" id="team-neu" aria-expanded="false" aria-controls="team-form"><svg class="i"><use href="#i-plus"/></svg>Person hinzufügen</button></div>
       <form class="panel team-form" id="team-form" novalidate hidden></form>
       <div id="team-liste"></div>
+    </main>
+
+    <main class="page" id="view-kosten" data-view="kosten" data-braucht="kosten" hidden>
+      <div class="page-head"><h1>Kosten</h1><span class="sub">Was die Dienste hinter der Plattform kosten</span><span class="spacer"></span>
+        <button type="button" class="btn" id="kosten-sync">Aktualisieren</button>
+        <button type="button" class="btn primary" id="kosten-neu" aria-haspopup="dialog"><svg class="i"><use href="#i-plus"/></svg>Dienst hinzufügen</button></div>
+      <div id="kosten-body"></div>
     </main>
 
     <main class="page" id="kein-bereich" hidden><div class="empty">Für dich ist noch kein Bereich freigeschaltet. Bitte melde dich bei David.</div></main>

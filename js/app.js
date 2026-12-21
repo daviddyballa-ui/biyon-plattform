@@ -5,6 +5,7 @@ import { subnav, subWaehlen } from './subnav.js';
 import { setzeZugang, zugang, darf } from './rechte.js';
 import { zweiterSchritt } from './zweitcode.js';
 import { initTeam, loadTeam } from './team.js';
+import { initKosten, loadKosten } from './kosten.js';
 import { initDashboard, loadDashboard } from './dashboard.js';
 import { initInstagram, loadInstagram } from './instagram.js';
 import { initWochenplan, loadWochenplan } from './wochenplan.js';
@@ -49,9 +50,10 @@ const VIEWS = {
   posten: { load: loadPosten },
   notizen: { load: loadNotizen },
   team: { load: loadTeam },
+  kosten: { load: loadKosten },
   ...Object.fromEntries(Object.keys(KANAELE).map((k) => [k, { load: (quiet) => { loadKanal(k, quiet); if (k === 'instagram') loadInstagram(); } }])),
 };
-const TITEL = { dashboard: 'Übersicht', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', podcast: 'Podcast', shop: 'Shop', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen', team: 'Team', ...Object.fromEntries(Object.entries(KANAELE).map(([k, v]) => [k, v.name])) };
+const TITEL = { kosten: 'Kosten', dashboard: 'Übersicht', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', podcast: 'Podcast', shop: 'Shop', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen', team: 'Team', ...Object.fromEntries(Object.entries(KANAELE).map(([k, v]) => [k, v.name])) };
 let entered = false;
 let lastEmail = localStorage.getItem('biyon.email') || '';
 
@@ -117,7 +119,7 @@ async function doEnter(session) {
   $('#login').hidden = true; $('#app').hidden = false;
   $('#who').textContent = zugang().name;
   initShell();
-  initDashboard(sb); initInstagram(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initStories(sb); initKanaele(sb); initMail(sb); if (zugang().admin) initTeam(sb);
+  initDashboard(sb); initInstagram(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initPodcast(sb); initShop(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initStories(sb); initKanaele(sb); initMail(sb); if (zugang().admin) { initTeam(sb); initKosten(sb); }
   bereicheFiltern();
   // erst nach dem Start entfernen, die Seiten hängen dort ihre Klicks an
   $$('[data-braucht]').forEach((el) => { if (!darf(el.dataset.braucht)) el.remove(); });
@@ -192,7 +194,7 @@ window.addEventListener('hashchange', () => { closePop(); if (!/access_token|err
 async function syncStatus() {
   const { data } = await sb.from('plattform_sync').select('*');
   if (!data?.length) return;
-  const name = { instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Statistiken', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', trends_x: 'X-Trends', trends_threads: 'Threads-Trends', threads_ideen: 'Threads-Ideen', 'kalender-mac': 'Kalender vom Mac', tour_fluege: 'Flugsuche', trends_woche: 'Ideen der Woche', leads: 'Interessenten', storrito: 'Storrito', scheduled: 'Scheduled', youtube: 'YouTube', 'kanal-zahlen': 'Facebook- und Threads-Zahlen', 'kalender-biyon': 'Biyons Kalender' };
+  const name = { kosten: 'Kosten', instagram: 'Instagram', activecampaign: 'Newsletter', kalender: 'Kalender', insights: 'Statistiken', meta_ads: 'Werbekosten', trends: 'Trends', trends_tiktok: 'TikTok', trends_x: 'X-Trends', trends_threads: 'Threads-Trends', threads_ideen: 'Threads-Ideen', 'kalender-mac': 'Kalender vom Mac', tour_fluege: 'Flugsuche', trends_woche: 'Ideen der Woche', leads: 'Interessenten', storrito: 'Storrito', scheduled: 'Scheduled', youtube: 'YouTube', 'kanal-zahlen': 'Facebook- und Threads-Zahlen', 'kalender-biyon': 'Biyons Kalender' };
   const ig = data.find((r) => r.quelle === 'instagram') || data[0];
   const old = Date.now() - Date.parse(ig.letzter_lauf) > 36 * 3600e3;
   const el = $('#sync-status');
