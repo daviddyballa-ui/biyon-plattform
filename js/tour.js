@@ -165,7 +165,7 @@ function render() {
       <div class="kpi"><div class="kpi-l"><span>Knapp</span></div><div class="kpi-v warn">${gelb.length}</div><div class="kpi-d">Prognose ${ROT} bis ${GELB} %</div></div>
     </div>
     <div class="board-bar">
-      <div class="seg" role="group" aria-label="Termine">${[['kommend', 'Kommende'], ['kritisch', 'Rot und gelb'], ['vorbei', 'Vorbei'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" data-tf="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Termine">${[['kommend', 'Kommende'], ['kritisch', 'Wird nicht voll'], ['vorbei', 'Vorbei'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" data-tf="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
       <span class="spacer"></span>
       <div class="seg" role="group" aria-label="Sortierung">${[['datum', 'Nach Datum'], ['prognose', 'Schwächste zuerst']].map(([k, l]) => `<button type="button" data-ts="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('')}</div>
     </div>
