@@ -457,7 +457,13 @@ const jetzt = () => new Date().toISOString();
 const finde = (id) => liste.find((a) => a.id === id);
 async function klick(e) {
   const b = e.target.closest('button, [data-kopie]');
-  if (!b || !box.contains(b)) return;
+  // Ein Klick irgendwo auf eine Zeile öffnet den Editor (nicht auf Knöpfen, Schaltern oder dem Auswahlkästchen)
+  if (!b) {
+    const zeile = e.target.closest('.ia-row[data-id]');
+    if (zeile && box.contains(zeile) && !e.target.closest('input, label, a, .cb') && !getSelection().toString()) oeffnen(finde(zeile.dataset.id));
+    return;
+  }
+  if (!box.contains(b)) return;
   const d = b.dataset;
   if (d.kopie) { await navigator.clipboard.writeText($(`#${d.kopie}`).textContent).catch(() => {}); toast('Kopiert'); return; }
   if (d.reiter) {
@@ -531,11 +537,12 @@ function zeilenMenue(anker, a) {
   if (!a) return;
   const ziele = alleOrdner().filter((f) => f !== a.ordner).map((f) => punkt(`ordner:${f}`, esc(f)));
   popover(anker, menueHtml([
-    punkt('umbenennen', 'Umbenennen'), punkt('duplizieren', 'Duplizieren'), '<hr><h4>In Ordner verschieben</h4>',
+    punkt('bearbeiten', 'Bearbeiten'), punkt('umbenennen', 'Umbenennen'), punkt('duplizieren', 'Duplizieren'), '<hr><h4>In Ordner verschieben</h4>',
     a.ordner ? punkt('ordner:/', 'Oberste Ebene') : '', ...ziele, punkt('ordner:+', '+ Neuer Ordner …'), '<hr>', punkt('korb', 'In den Papierkorb', true),
   ]), async (v) => {
     if (!v) return;
     closePop();
+    if (v === 'bearbeiten') { oeffnen(a); return; }
     if (v === 'umbenennen') {
       const n = (prompt('Automation umbenennen', nameVon(a)) || '').trim();
       if (!n || n === a.name) return;

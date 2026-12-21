@@ -58,6 +58,9 @@
 .ia-cols > :nth-child(2), .ia-row > .nmc, .ia-row > .trg { margin-left: -8px; }
 .ia-row { row-gap: 12px; border-radius: 14px; padding: 20px 24px; margin-bottom: 12px; background: var(--panel); box-shadow: var(--surface-shadow, var(--shadow)); }
 .ia-row input[data-wahl] { width: 18px; height: 18px; margin: 0; display: block; accent-color: var(--pri); }
+.ia-row[data-id] { cursor: pointer; transition: box-shadow .15s ease; }
+@media (hover: hover) and (pointer: fine) { .ia-row[data-id]:hover { box-shadow: var(--surface-shadow, var(--shadow)), 0 0 0 1px var(--line-2); } }
+.ia-row[data-id] .trg, .ia-row[data-id] .sub { cursor: pointer; }
 .ia-row .nm { display: flex; align-items: center; min-width: 0; border: 0; background: none; padding: 0; font: 600 16px/20px var(--font); color: var(--ink); cursor: pointer; text-align: left; }
 .ia-row .nm span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ia-row .nm:hover span:last-child { color: var(--pri); }
