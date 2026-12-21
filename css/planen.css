@@ -4,9 +4,9 @@
 .ext .gp-chip {
   display: flex; gap: 6px; align-items: baseline; width: 100%;
   font: inherit; font-size: 12px; text-align: left; color: var(--ink-2);
-  background: #f1ebe2; border: 0; border-radius: 6px; padding: 4px 7px; line-height: 1.35; cursor: pointer;
+  background: #f0f0f1; border: 0; border-radius: 6px; padding: 4px 7px; line-height: 1.35; cursor: pointer;
 }
-.ext .gp-chip:hover { background: #ebe2d6; }
+.ext .gp-chip:hover { background: #e8e8ea; }
 .ext .gp-chip.geplant { background: #e9efe6; }
 .ext .gp-chip.geplant:hover { background: #dfe8db; }
 .ext .gp-chip.entwurf { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); }
@@ -20,7 +20,7 @@
   padding: 0; border: 1px solid var(--line-2); border-radius: 12px;
   background: var(--panel); color: var(--ink); box-shadow: var(--shadow-pop);
 }
-.gp-dlg::backdrop { background: rgba(31, 26, 21, .38); }
+.gp-dlg::backdrop { background: rgba(24, 24, 27, .38); }
 .gp-dlg[open] { animation: gp-in .16s ease-out; }
 @keyframes gp-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .gp-form { display: flex; flex-direction: column; max-height: calc(100vh - 34px); }
@@ -58,7 +58,7 @@
 /* Medium */
 .gp-drop {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  border: 1.5px dashed var(--line-2); border-radius: var(--radius-s); padding: 14px; background: #fbf7f1;
+  border: 1.5px dashed var(--line-2); border-radius: var(--radius-s); padding: 14px; background: #fafafa;
   transition: border-color .15s, background .15s;
 }
 .gp-drop.klein { border: 0; padding: 8px 0 0; background: none; }
@@ -66,7 +66,7 @@
 .gp-drop .gp-hint { margin-top: 2px; }
 .gp-pv { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; background: #1f1a15; }
 img.gp-pv { background: var(--bg-2); }
-.gp-vorhanden { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-2); background: #f1ebe2; border-radius: 6px; padding: 8px 10px; }
+.gp-vorhanden { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-2); background: #f0f0f1; border-radius: 6px; padding: 8px 10px; }
 .gp-prog { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .gp-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
 .gp-bar i { display: block; height: 100%; background: var(--wine); border-radius: 99px; transition: width .2s; }

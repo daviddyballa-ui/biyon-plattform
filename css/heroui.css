@@ -1,0 +1,243 @@
+/* =====================================================================
+   HeroUI-Look (v3, Default-Theme), nachgebaut ohne React und Tailwind.
+   Werte aus @heroui/styles übernommen, Akzent ist Biyons Weinrot.
+   Diese Datei wird als letzte geladen und überschreibt nur das Aussehen.
+   ===================================================================== */
+:root {
+  /* HeroUI-Grundfarben */
+  --background: oklch(0.962 0.012 78);
+  --foreground: oklch(0.22 0.012 55);
+  --surface: #fffdf9;
+  --surface-secondary: oklch(0.945 0.014 78);
+  --surface-tertiary: oklch(0.93 0.016 78);
+  --default: oklch(0.925 0.018 78);
+  --default-hover: color-mix(in oklab, var(--default) 94%, var(--foreground) 6%);
+  --fill: color-mix(in oklab, var(--foreground) 4.5%, transparent);
+  --fill-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
+  --separator: oklch(0.91 0.014 78);
+  --border: oklch(0.88 0.016 78);
+  --border-strong: oklch(0.76 0.02 70);
+  --accent: #56112a;
+  --accent-hover: color-mix(in oklab, var(--accent) 88%, #fff 12%);
+  --accent-soft: color-mix(in oklab, var(--accent) 11%, transparent);
+  --accent-soft-fg: color-mix(in oklab, var(--accent) 85%, var(--foreground) 15%);
+  --danger: oklch(0.6532 0.2328 25.74);
+  --danger-soft: color-mix(in oklab, var(--danger) 13%, transparent);
+  --surface-shadow: 0 0 0 1px rgba(60, 40, 20, .06), 0 1px 2px 0 rgba(60, 40, 20, .05);
+  --overlay-shadow: 0 2px 8px 0 rgba(0, 0, 0, .06), 0 -6px 12px 0 rgba(0, 0, 0, .03), 0 14px 28px 0 rgba(0, 0, 0, .08);
+  --field-shadow: var(--surface-shadow);
+  --radius-field: 12px;
+  --radius-card: 24px;
+
+  /* bestehende App-Token auf HeroUI umlegen */
+  --bg: var(--background);
+  --bg-2: var(--surface-secondary);
+  --panel: var(--surface);
+  --line: var(--separator);
+  --line-2: var(--border);
+  --ink: var(--foreground);
+  --ink-2: oklch(0.38 0.016 60);
+  --muted: oklch(0.52 0.02 62);
+  --faint: oklch(0.55 0.02 62);
+  --wine: var(--accent);
+  --wine-2: var(--accent-hover);
+  --wine-soft: color-mix(in oklab, var(--accent) 11%, #fff);
+  --focus: var(--accent);
+  --radius: 16px;
+  --radius-s: 12px;
+  --shadow: var(--surface-shadow);
+  --shadow-pop: var(--overlay-shadow);
+  --hov: var(--fill);
+}
+
+body { background: var(--background); color: var(--foreground); letter-spacing: -.003em; }
+::selection { background: color-mix(in oklab, var(--accent) 20%, #fff); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+* { scrollbar-color: color-mix(in oklab, var(--foreground) 15%, transparent) transparent; }
+
+/* ---------- Buttons: Pillen ohne Rand, HeroUI-Varianten ---------- */
+.btn {
+  height: 36px; padding: 0 16px; gap: 8px;
+  border: 0; border-radius: 999px;
+  background: var(--default); color: var(--foreground);
+  font-size: 13.5px; font-weight: 500;
+  transition: background-color 100ms var(--ease-out), color 100ms ease, box-shadow 100ms ease, transform 160ms var(--ease-out);
+}
+.btn:hover { background: var(--default-hover); border-color: transparent; color: var(--foreground); }
+.btn:active { background: var(--default-hover); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-hover); color: #fff; }
+.btn.ghost { background: transparent; }
+.btn.ghost:hover { background: var(--default); }
+.btn.icon { width: 36px; padding: 0; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn.sm.icon { width: 32px; padding: 0; }
+.btn.danger, .btn.gp-danger { background: var(--danger); color: #fff; }
+.btn.danger:hover, .btn.gp-danger:hover { background: color-mix(in oklab, var(--danger) 90%, #000 10%); color: #fff; }
+.btn.ghost-danger { background: transparent; color: var(--down); }
+.btn.ghost-danger:hover { background: var(--danger-soft); }
+
+/* ---------- Felder: weiß, ohne Rand, feiner Ring ---------- */
+.input, .select {
+  border: 0; border-radius: var(--radius-field);
+  background-color: var(--surface); color: var(--foreground);
+  box-shadow: var(--field-shadow);
+  transition: background-color 150ms ease, box-shadow 150ms var(--ease-out);
+}
+.input:not(textarea), .select { height: 36px; padding-left: 12px; }
+@media (hover: hover) {
+  .input:hover:not(:focus), .select:hover:not(:focus) { background-color: color-mix(in oklab, var(--surface) 97%, var(--foreground) 3%); }
+}
+.input:focus, .select:focus { border-color: transparent; box-shadow: 0 0 0 2px var(--focus); }
+.input::placeholder { color: var(--muted); }
+
+/* ---------- Umschalter und Kästchen ---------- */
+.toggle input { background: var(--default-hover); }
+.toggle input:checked { background: var(--accent); }
+.cb { border-color: var(--border-strong); border-radius: 6px; }
+.cb:checked { background: var(--accent); border-color: var(--accent); }
+
+/* ---------- Segmente: HeroUI-Tabs mit Spur und weißer Auswahl ---------- */
+.seg { border: 0; background: var(--fill); border-radius: 20px; padding: 3px; gap: 0; }
+.seg button { height: 30px; padding: 0 14px; border-radius: 999px; color: var(--muted); font-size: 13px; }
+.seg button:hover { background: transparent; color: var(--foreground); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
+
+/* Unterbereiche: gleiche Sprache wie die Segmente */
+.subnav { border-bottom: 0; gap: 2px; background: var(--background); }
+.subnav a { padding: 7px 14px; color: var(--muted); }
+.subnav a:hover { background: var(--fill); color: var(--foreground); }
+.subnav a[aria-current] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
+
+/* ---------- Karten ---------- */
+.panel, .kpi { border: 0; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-shadow); }
+.panel-h { padding: 18px 20px 0; }
+.panel-h h2 { font-size: 15px; }
+.panel-b { padding: 12px 20px 20px; }
+.kpi { padding: 16px 20px 14px; }
+.post { border: 0; border-radius: 20px; box-shadow: var(--surface-shadow); }
+.chip { font-size: 11.5px; font-weight: 500; letter-spacing: 0; padding: 2px 8px; border-radius: 16px; }
+.chip.reel { background: var(--accent-soft); color: var(--accent-soft-fg); }
+
+/* ---------- Tabellen: Kopf als graue Leiste ---------- */
+table.t th { background: var(--surface-secondary); border-bottom: 0; padding: 9px 12px; font-size: 12px; }
+table.t th:first-child { border-radius: 12px 0 0 12px; }
+table.t th:last-child { border-radius: 0 12px 12px 0; }
+table.t td { padding: 10px 12px; border-bottom-color: color-mix(in oklab, var(--separator) 70%, transparent); }
+table.t tbody tr:hover td { background: color-mix(in oklab, var(--default) 50%, transparent); }
+
+/* ---------- Schwebendes: Popover, Dialoge, Meldungen, Suche ---------- */
+.pop { border: 0; border-radius: 20px; box-shadow: var(--overlay-shadow); padding: 8px; }
+.pop .opt { border-radius: 12px; padding: 7px 8px; }
+.pop .opt:hover { background: var(--fill); }
+dialog:not(.cmdk) { border: 0; border-radius: var(--radius-card); box-shadow: var(--overlay-shadow); }
+dialog::backdrop { background: rgba(0, 0, 0, .4); }
+.toast { border: 0; border-radius: 16px; box-shadow: var(--overlay-shadow); }
+.cmdk { border: 0; border-radius: var(--radius-card); box-shadow: var(--overlay-shadow); }
+
+/* ---------- Seitenleiste ---------- */
+.side { background: var(--background); border-right: 0; }
+.side-search { border: 0; border-radius: var(--radius-field); background: var(--surface); box-shadow: var(--field-shadow); }
+.side-search:hover { color: var(--ink-2); }
+.side .tabs a { border-radius: 12px; }
+.side .tabs a:hover { background: var(--fill); }
+.side .tabs a[aria-current="page"] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
+.side .tabs a[aria-current="page"] svg { color: var(--accent); }
+.side-fuss { border-top-color: var(--separator); }
+.mbar { background: color-mix(in oklab, var(--background) 92%, transparent); border-bottom-color: var(--separator); }
+
+/* ---------- Wochenplan ---------- */
+.day-h { border-radius: 12px; }
+
+/* ---------- Projekte-Board ---------- */
+.col { background: var(--fill); border-radius: 20px; padding: 8px; }
+.card { border: 0; border-radius: 14px; box-shadow: var(--surface-shadow); }
+.rp th { background: var(--surface-secondary); }
+
+/* =====================================================================
+   Wärme, Verläufe und Glas
+   ===================================================================== */
+:root {
+  --glass: rgba(255, 253, 249, .72);
+  --glass-strong: rgba(255, 253, 249, .86);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(120, 90, 60, .08);
+  --glass-blur: blur(18px) saturate(150%);
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(120, 90, 60, .07), 0 1px 2px rgba(60, 40, 20, .04), 0 8px 24px -12px rgba(60, 40, 20, .12);
+}
+html { background: var(--background); }
+body {
+  background:
+    radial-gradient(1100px 620px at 100% -8%, rgba(176, 92, 112, .26), transparent 62%),
+    radial-gradient(900px 560px at -6% 8%, rgba(236, 176, 112, .34), transparent 60%),
+    radial-gradient(1000px 700px at 55% 108%, rgba(214, 160, 120, .28), transparent 62%),
+    var(--background);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+/* Glasflächen */
+.panel, .kpi, .post, .col, .side-search {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.panel, .kpi, .post { box-shadow: var(--surface-shadow); }
+.kpi {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, .9), rgba(255, 250, 243, .62) 55%, rgba(250, 238, 228, .55));
+}
+.col { background: rgba(255, 250, 243, .45); box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .07); }
+.card { background: var(--glass-strong); }
+
+.side {
+  background: linear-gradient(180deg, rgba(255, 252, 247, .62), rgba(250, 242, 233, .5));
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset -1px 0 0 rgba(120, 90, 60, .08);
+}
+.side .tabs a[aria-current="page"] { background: var(--glass-strong); box-shadow: var(--glass-edge), 0 4px 14px -6px rgba(86, 17, 42, .25); }
+.mbar, .subnav {
+  background: rgba(248, 243, 236, .7);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.subnav a[aria-current], .seg button[aria-pressed="true"] { background: var(--glass-strong); box-shadow: var(--glass-edge), 0 2px 8px -3px rgba(60, 40, 20, .15); }
+.seg { background: rgba(120, 90, 60, .07); }
+
+/* Schwebendes aus Glas */
+.pop, .toast, .cmdk, dialog:not(.cmdk) {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--glass-edge), var(--overlay-shadow);
+}
+dialog::backdrop { background: rgba(40, 24, 14, .28); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+
+/* Hauptbutton mit Verlauf und Glanzkante */
+.btn.primary {
+  background: linear-gradient(180deg, #7a2343 0%, #56112a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(86, 17, 42, .3), 0 6px 16px -6px rgba(86, 17, 42, .45);
+}
+.btn.primary:hover { background: linear-gradient(180deg, #872a4c 0%, #631432 100%); }
+.btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger) {
+  background: rgba(255, 253, 249, .7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(120, 90, 60, .1), 0 1px 2px rgba(60, 40, 20, .05);
+}
+.btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger):hover { background: rgba(255, 255, 255, .95); }
+.input, .select { background-color: rgba(255, 253, 249, .85); }
+.toggle input:checked { background: linear-gradient(180deg, #7a2343, #56112a); }
+
+/* Wer weniger Transparenz möchte, bekommt feste Flächen */
+@media (prefers-reduced-transparency: reduce) {
+  .panel, .kpi, .post, .card, .side, .mbar, .subnav, .pop, .toast, .cmdk, dialog:not(.cmdk), .side-search {
+    background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  body { background: var(--background); }
+}
+.subnav { border-radius: 18px; padding: 4px; margin-left: -4px; margin-right: -4px; }
+
+/* UI/UX Pro Max: Touch-Ziele mindestens 44 px auf Touch-Geräten */
+@media (pointer: coarse) {
+  .btn, .input:not(textarea), .select { min-height: 44px; }
+  .btn.icon { min-width: 44px; }
+  .seg button, .subnav a { min-height: 40px; display: inline-flex; align-items: center; }
+  .side .tabs a { min-height: 44px; }
+}
+.seg button { white-space: nowrap; }
+@media (max-width: 760px) { .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } }

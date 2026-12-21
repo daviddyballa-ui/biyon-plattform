@@ -341,7 +341,7 @@ function renderEngChart(c) {
   const bw = (W - L - R) / rows.length;
   const y = (v) => T + (H - T - B) * (1 - v / niceMax);
   let svg = '';
-  for (let i = 0; i <= nT; i++) { const v = step * i; const yy = y(v); svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e4d9c9" stroke-width="1"${i ? ' stroke-dasharray="2 3"' : ''}/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${short(v)}</text>`; }
+  for (let i = 0; i <= nT; i++) { const v = step * i; const yy = y(v); svg += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e4e4e7" stroke-width="1"${i ? ' stroke-dasharray="2 3"' : ''}/><text x="${L - 8}" y="${yy + 4}" text-anchor="end">${short(v)}</text>`; }
   rows.forEach((r, i) => {
     let acc = 0; const x = L + i * bw + Math.max(1, bw * 0.18); const w = Math.max(1, bw * 0.64);
     fmts.forEach((f) => { if (!r[f]) return; const y0 = y(acc), y1 = y(acc + r[f]); svg += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0.5, y0 - y1).toFixed(1)}" fill="${FORMAT_FARBE[f]}" rx="${Math.min(2, w / 4)}"/>`; acc += r[f]; });
@@ -381,10 +381,10 @@ function renderFolChart() {
   const x = (d) => L + (W - L - R) * (diffDays(S.from, d) / n);
   const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   let svg = '';
-  for (let i = 0; i <= 3; i++) { const v = lo + ((hi - lo) / 3) * i; svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4d9c9"${i ? ' stroke-dasharray="2 3"' : ''}/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
+  for (let i = 0; i <= 3; i++) { const v = lo + ((hi - lo) / 3) * i; svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e4e7"${i ? ' stroke-dasharray="2 3"' : ''}/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`; }
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.datum).toFixed(1)},${y(p.follower).toFixed(1)}`).join('');
   svg += `<path d="${d}" fill="none" stroke="#56112a" stroke-width="2" stroke-linejoin="round"/>`;
-  pts.forEach((p) => { if (!p._carried) svg += `<circle cx="${x(p.datum)}" cy="${y(p.follower)}" r="3.5" fill="#fffcf7" stroke="#56112a" stroke-width="2"><title>${dmy(p.datum)}: ${nf.format(p.follower)}</title></circle>`; });
+  pts.forEach((p) => { if (!p._carried) svg += `<circle cx="${x(p.datum)}" cy="${y(p.follower)}" r="3.5" fill="#ffffff" stroke="#56112a" stroke-width="2"><title>${dmy(p.datum)}: ${nf.format(p.follower)}</title></circle>`; });
   svg += `<text x="${L}" y="${H - 6}">${dm(S.from)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${dm(S.to)}</text>`;
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Follower-Verlauf">${svg}</svg>`;
 }
