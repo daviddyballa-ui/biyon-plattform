@@ -1,5 +1,6 @@
 // Online-Kurse: Verkäufe aus Digistore24 („In 30 Tagen zu mehr Lebensfreude“, „Klick im Kopf“) in einem wählbaren Zeitraum.
 import { today, addDays, diffDays, dmy, nf, nf2, esc, icon, $ } from './util.js';
+import { ladeKurs7, kurs7Html } from './kurs7.js';
 
 let sb;
 const KURSE = [['lebensfreude', 'In 30 Tagen zu mehr Lebensfreude'], ['klick', 'Klick im Kopf']];
@@ -9,7 +10,7 @@ const LS = 'biyon.kurse';
 const S = Object.assign({ preset: '30', from: addDays(today(), -29), to: today() }, JSON.parse(localStorage.getItem(LS) || '{}'));
 const save = () => localStorage.setItem(LS, JSON.stringify(S));
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-let rows = [], vorher = [], sync = null, laedt = 0, werbung = [], werbungVorher = [], werbSync = null;
+let rows = [], vorher = [], sync = null, laedt = 0, werbung = [], werbungVorher = [], werbSync = null, k7 = null;
 
 function bereich() {
   const t = today(), y = t.slice(0, 4);
@@ -64,10 +65,10 @@ export async function loadKurse() {
   const tage = diffDays(von, bis) + 1;
   if (!$('#kurse-body').innerHTML) $('#kurse-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
   try {
-    const [a, b, c, w, wv, ws] = await Promise.all([alle(von, bis), alle(addDays(von, -tage), addDays(von, -1)), sb.from('plattform_sync').select('*').eq('quelle', 'digistore24').maybeSingle(),
-      werbeTage(von, bis), werbeTage(addDays(von, -tage), addDays(von, -1)), sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'werbung').maybeSingle()]);
+    const [a, b, c, w, wv, ws, k] = await Promise.all([alle(von, bis), alle(addDays(von, -tage), addDays(von, -1)), sb.from('plattform_sync').select('*').eq('quelle', 'digistore24').maybeSingle(),
+      werbeTage(von, bis), werbeTage(addDays(von, -tage), addDays(von, -1)), sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'werbung').maybeSingle(), ladeKurs7(sb).catch(() => null)]);
     if (n !== laedt) return;
-    rows = a; vorher = b; sync = c.data; werbung = w; werbungVorher = wv; werbSync = ws.data;
+    rows = a; vorher = b; sync = c.data; werbung = w; werbungVorher = wv; werbSync = ws.data; k7 = k;
     render(von, bis, tage);
   } catch (e) { $('#kurse-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(e.message)}</span></div>`; }
 }
@@ -104,7 +105,7 @@ function render(von, bis, tage) {
   const max = Math.max(1, ...z.map((x) => x.lebensfreude + x.klick));
   const saeulen = z.map((x, i) => `<div class="kc-col" title="${woche ? 'Woche ab ' : ''}${dmy(eimer[i])}: ${x.lebensfreude} Lebensfreude, ${x.klick} Klick im Kopf"><i style="height:${(x.klick / max) * 100}%;background:${FARBE.klick}"></i><i style="height:${(x.lebensfreude / max) * 100}%;background:${FARBE.lebensfreude}"></i></div>`).join('');
 
-  $('#kurse-body').innerHTML = `
+  $('#kurse-body').innerHTML = `<div data-sub="Verkäufe">
     <div class="board-bar">
       <div class="seg" role="group" aria-label="Zeitraum">${PRESETS.map(([k, l]) => `<button type="button" data-kp="${k}" aria-pressed="${S.preset === k}">${l}</button>`).join('')}</div>
       <label class="k-datum">von <input class="input" type="date" id="k-von" value="${von}"></label>
@@ -120,7 +121,8 @@ function render(von, bis, tage) {
     ${werbePanel()}
     <section class="panel"><div class="panel-h"><h2>Verkäufe pro ${woche ? 'Woche' : 'Tag'}</h2><span class="kc-leg">${KURSE.map(([k, n]) => `<span><i style="background:${FARBE[k]}"></i>${esc(n)}</span>`).join('')}</span></div>
       <div class="panel-b"><div class="kc">${saeulen}</div><div class="kc-ax"><span>${dmy(von)}</span><span>${dmy(bis)}</span></div></div></section>
-    <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Erstattete Bestellungen zählen nicht als verkauft. Umsatz brutto ist der Bestellwert inklusive aller Raten. Werbekosten sind die Meta-Ausgaben der Kurs-Kampagnen im gewählten Zeitraum; „Beide Kurse“ enthält auch die Lead-Kampagne „7 Tage ohne negative Gedanken“.${werbSync ? ` Werbedaten Stand ${new Date(werbSync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p>`;
+    <p class="tour-hinweis">${esc(hinweis.replace(/\.?$/, '.'))} Erstattete Bestellungen zählen nicht als verkauft. Umsatz brutto ist der Bestellwert inklusive aller Raten. Werbekosten sind die Meta-Ausgaben der Kurs-Kampagnen im gewählten Zeitraum; „Beide Kurse“ enthält auch die Lead-Kampagne „7 Tage ohne negative Gedanken“.${werbSync ? ` Werbedaten Stand ${new Date(werbSync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p></div>
+    ${kurs7Html(k7)}`;
 }
 
 /** Werbekosten je Kampagne im Zeitraum. */
