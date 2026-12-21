@@ -48,8 +48,8 @@ async function loadCounts() {
 
 function renderList() {
   const li = (p) => { const c = counts.get(p.id); return `<button type="button" class="proj-item" data-proj="${p.id}" aria-current="${p.id === aktiv}"><i style="background:${p.farbe || '#E7E1D8'}"></i><span>${esc(p.name)}</span><span class="cnt">${c ? `${c.offen}` : ''}</span></button>`; };
-  const eigene = projekte.filter((p) => !p.retreat_id), retreats = projekte.filter((p) => p.retreat_id);
-  $('#proj-list').innerHTML = eigene.map(li).join('') + (retreats.length ? `<div class="proj-group">Retreats</div>${retreats.map(li).join('')}` : '');
+  const eigene = projekte.filter((p) => !p.retreat_id && !p.bereich), retreats = projekte.filter((p) => p.retreat_id), tour = projekte.filter((p) => p.bereich === 'tour');
+  $('#proj-list').innerHTML = eigene.map(li).join('') + (tour.length ? `<div class="proj-group">Tour</div>${tour.map(li).join('')}` : '') + (retreats.length ? `<div class="proj-group">Retreats</div>${retreats.map(li).join('')}` : '');
 }
 
 function openBoard() {
@@ -59,7 +59,7 @@ function openBoard() {
   box.innerHTML = `<div class="page-head" style="margin-bottom:12px">
       <h1 class="proj-title" contenteditable="plaintext-only" role="textbox" aria-label="Projektname" data-id="${p.id}">${esc(p.name)}</h1>
       <span class="saved" id="proj-saved" role="status"></span><span class="spacer"></span>
-      ${p.retreat_id ? '' : `<button class="btn ghost" type="button" id="proj-archive">Archivieren</button>`}
+      ${p.retreat_id || p.bereich ? '' : `<button class="btn ghost" type="button" id="proj-archive">Archivieren</button>`}
     </div>
     <div class="proj-desc" contenteditable="plaintext-only" role="textbox" aria-label="Beschreibung" data-ph="Beschreibung: Worum geht es, was ist das Ziel?">${esc(p.beschreibung || '')}</div>
     <div class="board-host"></div>`;

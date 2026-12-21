@@ -1,0 +1,142 @@
+// Tour: Vorverkaufszahlen aus der Montags-Mail, Prognose der Auslastung je Termin, Maßnahmen und Aufgaben.
+import { TAGE, today, addDays, weekday, diffDays, dmy, nf, esc, icon, $, toast } from './util.js';
+import { mountBoard } from './projekte.js';
+
+let sb;
+let termine = [], vvk = [], importe = [], tourProjekt = null;
+const LS = 'biyon.tour';
+const S = Object.assign({ filter: 'kommend', sort: 'datum' }, JSON.parse(localStorage.getItem(LS) || '{}'));
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+// Grenzen der Ampel: Prognose unter 80 % der verfügbaren Plätze ist rot, unter 95 % gelb
+const ROT = 80, GELB = 95;
+const MASSNAHMEN = [['', 'Keine'], ['beobachten', 'Beobachten'], ['werbung', 'Mehr Werbung'], ['verlosung', 'Verlosung'], ['verkleinern', 'Kapazität verkleinern'], ['erledigt', 'Erledigt']];
+const pct = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+
+export function initTour(client) {
+  sb = client;
+  $('#tour-body').addEventListener('click', (e) => {
+    const f = e.target.closest('[data-tf]'); if (f) { S.filter = f.dataset.tf; save(); render(); return; }
+    const so = e.target.closest('[data-ts]'); if (so) { S.sort = so.dataset.ts; save(); render(); return; }
+    const row = e.target.closest('tr[data-id]');
+    if (row && !e.target.closest('select, input, textarea, button')) { row.classList.toggle('open'); const d = row.nextElementSibling; if (d?.classList.contains('tour-detail')) d.hidden = !d.hidden; }
+  });
+  $('#tour-body').addEventListener('change', async (e) => {
+    const t = e.target; const id = t.closest('[data-id]')?.dataset.id; if (!id) return;
+    const f = t.dataset.f; if (!f) return;
+    const v = t.value.trim() || null;
+    const it = termine.find((x) => x.id === id); if (it) it[f] = v;
+    const { error } = await sb.from('tour_termine').update({ [f]: v, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) { toast('Speichern fehlgeschlagen: ' + error.message); return; }
+    if (f === 'massnahme') render();
+  });
+}
+
+export async function loadTour(quiet) {
+  if (!quiet) $('#tour-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
+  const [a, b, c, d] = await Promise.all([
+    sb.from('tour_termine').select('*').order('datum'),
+    sb.from('tour_vvk').select('*').order('stand'),
+    sb.from('tour_import').select('*').order('stand', { ascending: false }).limit(1),
+    sb.from('projekte').select('*').eq('bereich', 'tour').limit(1),
+  ]);
+  const err = a.error || b.error || c.error || d.error;
+  if (err) { $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(err.message)}</span></div>`; return; }
+  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null;
+  render();
+  if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
+}
+
+/** Kennzahlen je Termin: Stand, Wochenverkäufe, Tempo und Prognose bis zum Showtag. */
+function analyse(t, stand) {
+  const reihe = vvk.filter((r) => r.termin_id === t.id).sort((x, y) => (x.stand < y.stand ? -1 : 1));
+  const letzte = reihe.at(-1);
+  const verkauft = letzte?.verkauft ?? 0;
+  const wochen = reihe.map((r, i) => (i ? r.verkauft - reihe[i - 1].verkauft : null)).slice(1);
+  const vorwoche = wochen.at(-1) ?? null;
+  const letzte4 = wochen.slice(-4);
+  const tempo = letzte4.length ? letzte4.reduce((s, v) => s + v, 0) / letzte4.length : null;
+  const plaetze = t.verfuegbar || 0;
+  const bisShow = Math.max(0, diffDays(stand, t.datum) / 7);
+  const vorbei = t.datum < today();
+  const imVerkauf = plaetze > 0;
+  let prognose = null, quote = null, noetig = null, ampel = 'grau';
+  if (imVerkauf && !vorbei) {
+    prognose = Math.min(plaetze, Math.round(verkauft + Math.max(0, tempo ?? 0) * bisShow));
+    quote = (prognose / plaetze) * 100;
+    noetig = bisShow > 0 ? Math.max(0, Math.ceil((plaetze - verkauft) / bisShow)) : null;
+    ampel = quote < ROT ? 'rot' : quote < GELB ? 'gelb' : 'gruen';
+  }
+  return { reihe, verkauft, wochen, vorwoche, tempo, plaetze, bisShow, vorbei, imVerkauf, prognose, quote, noetig, ampel, aktuell: letzte?.stand === stand };
+}
+
+function render() {
+  const stand = importe[0]?.stand || vvk.at(-1)?.stand || null;
+  $('#tour-stand').textContent = stand ? `VVK-Stand ${dmy(stand)} · neue Zahlen kommen jeden Montag per Mail` : '';
+  if (!termine.length) {
+    $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>Noch keine Vorverkaufszahlen. Sie werden jeden Montag aus der VVK-Mail übernommen.</span></div>`;
+    return;
+  }
+  const rows = termine.map((t) => ({ t, a: analyse(t, stand) }));
+  const kommend = rows.filter((r) => !r.a.vorbei && r.a.imVerkauf);
+  const rot = kommend.filter((r) => r.a.ampel === 'rot'), gelb = kommend.filter((r) => r.a.ampel === 'gelb');
+  const summe = rows.reduce((s, r) => s + (r.a.aktuell ? r.a.verkauft : 0), 0);
+  const woche = rows.reduce((s, r) => s + (r.a.aktuell && r.a.vorwoche != null ? r.a.vorwoche : 0), 0);
+  const offenRot = rot.filter((r) => !r.t.massnahme || r.t.massnahme === 'beobachten').length;
+
+  let list = rows;
+  if (S.filter === 'kommend') list = rows.filter((r) => !r.a.vorbei);
+  if (S.filter === 'kritisch') list = rows.filter((r) => !r.a.vorbei && (r.a.ampel === 'rot' || r.a.ampel === 'gelb'));
+  if (S.filter === 'vorbei') list = rows.filter((r) => r.a.vorbei);
+  if (S.sort === 'prognose') list = [...list].sort((x, y) => (x.a.quote ?? 999) - (y.a.quote ?? 999));
+
+  $('#tour-body').innerHTML = `
+    <div class="kpis tour-kpis">
+      <div class="kpi"><div class="kpi-l"><span>Karten verkauft</span></div><div class="kpi-v">${nf.format(summe)}</div><div class="kpi-d">alle Termine mit aktuellem Stand</div></div>
+      <div class="kpi"><div class="kpi-l"><span>Letzte Woche</span></div><div class="kpi-v up">+${nf.format(woche)}</div><div class="kpi-d">Ø ${kommend.length ? nf.format(Math.round(woche / kommend.length)) : 0} pro Termin</div></div>
+      <div class="kpi"><div class="kpi-l"><span>Wird nicht voll</span></div><div class="kpi-v down">${rot.length}</div><div class="kpi-d">Prognose unter ${ROT} %${offenRot ? ` · ${offenRot} ohne Maßnahme` : ''}</div></div>
+      <div class="kpi"><div class="kpi-l"><span>Knapp</span></div><div class="kpi-v warn">${gelb.length}</div><div class="kpi-d">Prognose ${ROT} bis ${GELB} %</div></div>
+    </div>
+    <div class="board-bar">
+      <div class="seg" role="group" aria-label="Termine">${[['kommend', 'Kommende'], ['kritisch', 'Rot und gelb'], ['vorbei', 'Vorbei'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" data-tf="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
+      <span class="spacer"></span>
+      <div class="seg" role="group" aria-label="Sortierung">${[['datum', 'Nach Datum'], ['prognose', 'Schwächste zuerst']].map(([k, l]) => `<button type="button" data-ts="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('')}</div>
+    </div>
+    <div class="panel"><div class="tbl-wrap"><table class="t tour-t">
+      <thead><tr><th>Termin</th><th class="num">Plätze</th><th class="num">Verkauft</th><th>Auslastung jetzt</th><th class="num">Letzte Woche</th><th class="num">Ø 4 Wochen</th><th class="num">Nötig pro Woche</th><th>Prognose</th><th>Maßnahme</th></tr></thead>
+      <tbody>${list.map(zeile).join('') || '<tr><td colspan="9" class="empty">Keine Termine in dieser Auswahl.</td></tr>'}</tbody>
+    </table></div></div>
+    <p class="tour-hinweis">Prognose: verkaufte Karten plus Ø der letzten 4 Wochen mal Wochen bis zur Show, höchstens die verfügbaren Plätze. Rot unter ${ROT} %, gelb bis ${GELB} %. „Plätze“ sind die verfügbaren Plätze aus der Liste (in Klammern), die Kapazität steht darunter.</p>`;
+}
+
+function zeile({ t, a }) {
+  const tag = `${TAGE[weekday(t.datum)].slice(0, 2)}, ${dmy(t.datum)}`;
+  const wochenBis = a.vorbei ? 'vorbei' : a.bisShow < 1 ? 'diese Woche' : `in ${Math.round(a.bisShow)} Wo.`;
+  const jetzt = a.plaetze ? (a.verkauft / a.plaetze) * 100 : null;
+  const bar = (v, cls) => v == null ? '–' : `<div class="t-bar ${cls || ''}"><i style="width:${Math.min(100, v)}%"></i></div><span class="t-pct">${pct.format(v)} %</span>`;
+  const prog = !a.imVerkauf ? '<span class="muted">noch nicht im Verkauf</span>' : a.vorbei ? `<span class="muted">${a.verkauft ? `${nf.format(a.verkauft)} verkauft` : ''}</span>`
+    : `<div class="t-prog ${a.ampel}">${bar(a.quote, a.ampel)}<span class="t-sub">≈ ${nf.format(a.prognose)} Karten</span></div>`;
+  const tempoWarn = a.noetig != null && a.tempo != null && a.noetig > a.tempo * 1.05 && a.ampel !== 'gruen';
+  const mass = a.imVerkauf && !a.vorbei ? `<select class="select t-mass ${t.massnahme ? 'set' : ''}" data-f="massnahme" aria-label="Maßnahme für ${esc(t.stadt)}">${MASSNAHMEN.map(([k, l]) => `<option value="${k}" ${(t.massnahme || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
+  const verlauf = a.wochen.length ? spalten(a) : '<span class="muted">Noch kein Verlauf.</span>';
+  return `<tr data-id="${t.id}" class="ampel-${a.ampel}${a.vorbei ? ' vorbei' : ''}">
+      <td><div class="t-stadt">${esc(t.stadt)}</div><div class="t-sub">${tag} · ${wochenBis}</div></td>
+      <td class="num">${a.plaetze ? nf.format(a.plaetze) : '–'}${t.kapazitaet && t.kapazitaet !== a.plaetze ? `<div class="t-sub">von ${nf.format(t.kapazitaet)}</div>` : ''}</td>
+      <td class="num">${a.imVerkauf || a.verkauft ? nf.format(a.verkauft) : '–'}${a.reihe.length && !a.aktuell ? '<div class="t-sub warn">keine aktuelle Zahl</div>' : ''}</td>
+      <td>${a.imVerkauf ? bar(jetzt) : '–'}</td>
+      <td class="num">${a.vorwoche != null ? (a.vorwoche >= 0 ? '+' : '') + nf.format(a.vorwoche) : '–'}</td>
+      <td class="num">${a.tempo != null ? nf.format(Math.round(a.tempo)) : '–'}</td>
+      <td class="num${tempoWarn ? ' down' : ''}">${a.noetig != null ? nf.format(a.noetig) : '–'}</td>
+      <td>${prog}</td>
+      <td>${mass}</td>
+    </tr>
+    <tr class="tour-detail" data-id="${t.id}" hidden><td colspan="9">
+      <div class="t-detail"><div><div class="t-dh">Verkäufe pro Woche</div>${verlauf}</div>
+      <label class="t-notiz">Notiz<textarea class="input" rows="3" data-f="notiz" placeholder="z. B. Saal verkleinert auf 600, Verlosung über Radio">${esc(t.notiz || '')}</textarea></label></div>
+    </td></tr>`;
+}
+
+/** Kleines Säulendiagramm der Wochenverkäufe mit Datum darunter. */
+function spalten(a) {
+  const max = Math.max(1, ...a.wochen.map((v) => Math.abs(v)));
+  return `<div class="t-cols">${a.wochen.map((v, i) => `<div class="t-col" title="Woche bis ${dmy(a.reihe[i + 1].stand)}: ${v >= 0 ? '+' : ''}${v}"><span class="t-v">${v}</span><i style="height:${Math.max(2, (Math.abs(v) / max) * 56)}px" class="${v < 0 ? 'neg' : ''}"></i><span class="t-d">${dmy(a.reihe[i + 1].stand).slice(0, 5)}</span></div>`).join('')}</div>`;
+}

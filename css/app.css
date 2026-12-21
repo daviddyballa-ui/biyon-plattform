@@ -675,3 +675,39 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .ads-st.warn { background: #fdecea; color: #b3261e; }
 @media (max-width: 720px) { .netto, .ads-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ads-kpis .spark { display: block; width: 100%; height: 34px; }
+
+/* Tour: Vorverkauf und Prognose */
+.tour-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kpi-v.warn, .t-sub.warn { color: #a5670c; }
+.tour-t td { vertical-align: middle; }
+.tour-t tbody tr[data-id]:not(.tour-detail) { cursor: pointer; }
+.tour-t tbody tr[data-id]:not(.tour-detail):hover td { background: var(--bg-2); }
+.tour-t tr.ampel-rot td:first-child { box-shadow: inset 3px 0 0 #c62828; }
+.tour-t tr.ampel-gelb td:first-child { box-shadow: inset 3px 0 0 #e0a100; }
+.tour-t tr.ampel-gruen td:first-child { box-shadow: inset 3px 0 0 #2f8a4f; }
+.tour-t tr.ampel-rot td { background: #fdf1f0; }
+.tour-t tr.vorbei td, .tour-t tr.ampel-grau td { color: var(--muted); }
+.t-stadt { font-weight: 600; color: var(--ink); }
+.t-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.t-bar { display: inline-block; vertical-align: middle; width: 84px; height: 6px; border-radius: 3px; background: var(--bg-2); overflow: hidden; margin-right: 8px; }
+.t-bar i { display: block; height: 100%; background: var(--ink-2); border-radius: 3px; }
+.t-bar.rot i { background: #c62828; } .t-bar.gelb i { background: #e0a100; } .t-bar.gruen i { background: #2f8a4f; }
+.t-pct { font-variant-numeric: tabular-nums; font-size: 13px; }
+.t-prog.rot .t-pct { color: #b3261e; font-weight: 700; }
+.t-prog.gelb .t-pct { color: #a5670c; font-weight: 600; }
+.t-mass { height: 30px; font-size: 12px; max-width: 170px; }
+.t-mass.set { border-color: var(--ink-2); font-weight: 600; }
+.tour-detail td { background: var(--bg) !important; padding: 12px 16px !important; }
+.t-detail { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.t-dh { font-size: 12px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; }
+.t-cols { display: flex; align-items: flex-end; gap: 6px; height: 96px; }
+.t-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 30px; height: 100%; }
+.t-col i { display: block; width: 18px; background: #56112a; border-radius: 3px 3px 0 0; }
+.t-col i.neg { background: #c62828; }
+.t-v { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.t-d { font-size: 10px; color: var(--muted); }
+.t-notiz { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.tour-t .empty { color: var(--muted); padding: 16px; }
+.tour-hinweis { font-size: 12px; color: var(--muted); margin: 8px 2px 0; max-width: 900px; }
+@media (max-width: 720px) { .tour-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .t-detail { grid-template-columns: 1fr; } }
+.t-prog .t-sub { display: inline; margin-left: 8px; }
