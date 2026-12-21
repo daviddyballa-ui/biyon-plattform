@@ -171,7 +171,8 @@ body {
   background:
     radial-gradient(1100px 620px at 100% -8%, rgba(176, 92, 112, .26), transparent 62%),
     radial-gradient(900px 560px at -6% 8%, rgba(236, 176, 112, .34), transparent 60%),
-    radial-gradient(1000px 700px at 55% 108%, rgba(214, 160, 120, .28), transparent 62%),
+    radial-gradient(760px 420px at 62% 110%, rgba(255, 190, 110, .42), transparent 70%),
+    radial-gradient(1300px 640px at 58% 112%, rgba(228, 108, 84, .3), transparent 68%),
     var(--background);
   background-attachment: fixed;
   min-height: 100vh;
@@ -557,9 +558,8 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sk { animation-timing-function: linear; }
 
 /* ---------- Begrüßung auf dem Dashboard ---------- */
-.gruss { align-items: baseline; }
 .gruss h1 { font-size: 26px; letter-spacing: -.025em; margin: 0; }
-.gruss .sub { color: var(--muted); font-size: 13.5px; }
+.gruss .sub { font-size: 13.5px; }
 
 /* ---------- Team ---------- */
 #view-team .page-head .sub { color: var(--muted); font-size: 13px; }
@@ -684,15 +684,15 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .code-row { margin-top: 24px; }
 
 .login-bild { position: sticky; top: 12px; height: calc(100dvh - 24px); isolation: isolate; overflow: hidden; display: grid; align-items: start; border-radius: 28px; background: linear-gradient(180deg, #fbeee3 0%, #f7dccf 45%, #eeb7a4 100%); }
-.login-licht { position: absolute; inset: 0; z-index: -1; }
+.licht { position: absolute; inset: 0; z-index: -1; }
 /* Vier weiche Lichtbögen, die wie ein Sonnenaufgang vom unteren Rand kommen. Höhe und Breite folgen der Fläche,
    damit die Botschaft oben immer auf hellem Grund steht. Bewegt wird nur transform. */
-.login-licht i { position: absolute; left: 50%; border-radius: 50%; will-change: transform; animation: login-licht 16s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
-.login-licht i:nth-child(1) { width: 230%; height: 176%; margin-left: -115%; bottom: -94%; background: radial-gradient(closest-side, #d9879a 0 38%, rgba(224, 150, 160, .75) 60%, rgba(240, 190, 180, 0) 100%); --x: 5%; --y: -5%; --s: 1.08; }
-.login-licht i:nth-child(2) { width: 180%; height: 140%; margin-left: -90%; bottom: -78%; background: radial-gradient(closest-side, #93304f 0 40%, rgba(168, 66, 98, .8) 64%, rgba(200, 110, 130, 0) 100%); --x: -6%; --y: -6%; --s: 1.12; animation-duration: 21s; }
-.login-licht i:nth-child(3) { width: 145%; height: 114%; margin-left: -72.5%; bottom: -70%; background: radial-gradient(closest-side, #f0774f 0 42%, rgba(238, 112, 86, .8) 66%, rgba(214, 80, 90, 0) 100%); --x: 7%; --y: -7%; --s: 1.14; animation-duration: 18s; }
-.login-licht i:nth-child(4) { width: 105%; height: 84%; margin-left: -52.5%; bottom: -56%; background: radial-gradient(closest-side, #ffcf7a 0 30%, rgba(255, 178, 92, .85) 58%, rgba(248, 140, 90, 0) 100%); --x: -8%; --y: -9%; --s: 1.2; animation-duration: 13s; }
-@keyframes login-licht { from { transform: translate(calc(var(--x) * -1), 0) scale(1); } to { transform: translate(var(--x), var(--y)) scale(var(--s)); } }
+.licht i { position: absolute; left: 50%; border-radius: 50%; will-change: transform; animation: licht 16s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+.licht i:nth-child(1) { width: 230%; height: 176%; margin-left: -115%; bottom: -94%; background: radial-gradient(closest-side, #d9879a 0 38%, rgba(224, 150, 160, .75) 60%, rgba(240, 190, 180, 0) 100%); --x: 5%; --y: -5%; --s: 1.08; }
+.licht i:nth-child(2) { width: 180%; height: 140%; margin-left: -90%; bottom: -78%; background: radial-gradient(closest-side, #93304f 0 40%, rgba(168, 66, 98, .8) 64%, rgba(200, 110, 130, 0) 100%); --x: -6%; --y: -6%; --s: 1.12; animation-duration: 21s; }
+.licht i:nth-child(3) { width: 145%; height: 114%; margin-left: -72.5%; bottom: -70%; background: radial-gradient(closest-side, #f0774f 0 42%, rgba(238, 112, 86, .8) 66%, rgba(214, 80, 90, 0) 100%); --x: 7%; --y: -7%; --s: 1.14; animation-duration: 18s; }
+.licht i:nth-child(4) { width: 105%; height: 84%; margin-left: -52.5%; bottom: -56%; background: radial-gradient(closest-side, #ffcf7a 0 30%, rgba(255, 178, 92, .85) 58%, rgba(248, 140, 90, 0) 100%); --x: -8%; --y: -9%; --s: 1.2; animation-duration: 13s; }
+@keyframes licht { from { transform: translate(calc(var(--x) * -1), 0) scale(1); } to { transform: translate(var(--x), var(--y)) scale(var(--s)); } }
 
 .login-botschaft { padding: clamp(28px, 4.4vw, 64px); max-width: 680px; }
 .login-botschaft p { margin: 0; font-size: clamp(28px, 3.3vw, 48px); font-weight: 600; line-height: 1.13; letter-spacing: -.03em; color: var(--accent); text-wrap: balance; }
@@ -705,7 +705,7 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (max-width: 860px) {
   .login { --spalte: max(24px, calc(50% - 190px)); position: relative; display: flex; flex-direction: column; padding: 0; gap: 0; }
   .login-bild { order: -1; position: relative; top: 0; flex: 1 0 auto; height: auto; min-height: 316px; margin-bottom: -28px; border-radius: 0; }
-  .login-licht { inset: 44% 0 -30%; }
+  .licht { inset: 44% 0 -30%; }
   .login-botschaft { padding: calc(env(safe-area-inset-top) + 108px) var(--spalte) 84px; max-width: none; }
   .login-botschaft p { font-size: clamp(28px, 8.2vw, 34px); line-height: 1.15; }
   .login-botschaft .login-tag { margin-top: 12px; font-size: 14px; }
@@ -725,7 +725,7 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
   @media (max-height: 720px) {
     .login-bild { min-height: 268px; }
-    .login-licht { inset: 52% 0 -42%; }
+    .licht { inset: 52% 0 -42%; }
     .login-botschaft { padding-top: calc(env(safe-area-inset-top) + 82px); padding-bottom: 66px; }
     .login-botschaft p { font-size: 27px; }
     .login-box > img { top: calc(env(safe-area-inset-top) + 20px); height: 40px; }
@@ -738,4 +738,16 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .login:has(#login-zwei:not([hidden])) .login-links { flex: 1; border-radius: 0; background: none; padding-top: calc(env(safe-area-inset-top) + 28px); }
   .login:has(#login-zwei:not([hidden])) .login-box > img { position: static; margin: 0 0 24px -3px; }
 }
-@media (prefers-reduced-motion: reduce) { .login-licht i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .licht i { animation: none; } }
+
+/* ---------- Übersicht: Begrüßung auf demselben Farbverlauf wie die Anmeldung ---------- */
+.gruss { position: relative; isolation: isolate; overflow: hidden; display: grid; justify-items: start; align-content: center; gap: 4px; min-height: 156px; padding: 24px 28px; border-radius: 28px; background: linear-gradient(100deg, #fbeee3 0%, #f9e4d6 48%, #f2c7b6 100%); box-shadow: 0 0 0 1px rgba(120, 90, 60, .07), 0 8px 24px -14px rgba(120, 50, 40, .3); }
+/* Die Sonne geht rechts auf, links bleibt der Text auf hellem Grund */
+.gruss .licht { inset: -96px -6% auto 54%; height: 430px; }
+.gruss h1, .gruss .sub, .gruss-text { color: var(--accent); }
+.gruss-text { margin: 10px 0 0; max-width: 48%; font-size: 17px; font-weight: 500; line-height: 1.4; text-wrap: balance; }
+@media (max-width: 860px) {
+  .gruss { min-height: 0; padding: 20px 20px 68px; border-radius: 24px; background: linear-gradient(180deg, #fbeee3 0%, #f7dccf 60%, #eeb7a4 100%); }
+  .gruss .licht { inset: auto 0 -104px; height: 210px; }
+  .gruss-text { max-width: none; font-size: 16px; }
+}

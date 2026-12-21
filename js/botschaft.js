@@ -1,4 +1,4 @@
-// Botschaft des Tages neben der Anmeldung: eigene kurze Texte, jeden Tag eine andere, nach zwei Monaten von vorn.
+// Botschaft des Tages auf der Anmeldung und oben auf der Übersicht: eigene kurze Texte, jeden Tag eine andere, nach zwei Monaten von vorn.
 // Höchstens rund 80 Zeichen, damit sie auf dem Handy in vier Zeilen passt.
 import { $ } from './util.js';
 
@@ -71,7 +71,7 @@ function zeige() {
   const jetzt = new Date();
   // Kalendertage seit 1970, damit die Botschaft um Mitternacht wechselt und an keinem Tag springt
   const tag = Math.round(Date.UTC(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate()) / 864e5);
-  $('#botschaft-text').textContent = BOTSCHAFTEN[tag % BOTSCHAFTEN.length];
+  document.querySelectorAll('[data-botschaft]').forEach((p) => { p.textContent = BOTSCHAFTEN[tag % BOTSCHAFTEN.length]; });
   $('#botschaft-tag').textContent = `Botschaft des Tages, ${jetzt.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}`;
 }
 

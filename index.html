@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="css/notizen.css?v=53">
   <link rel="stylesheet" href="css/planen.css?v=53">
   <link rel="stylesheet" href="css/shell.css?v=53">
-  <link rel="stylesheet" href="css/heroui.css?v=54">
+  <link rel="stylesheet" href="css/heroui.css?v=55">
   <link rel="stylesheet" href="css/kanaele.css?v=53">
   <link rel="stylesheet" href="css/redaktion.css?v=53">
 </head>
@@ -89,8 +89,8 @@
     </footer>
     </div>
     <div class="login-bild" id="login-bild">
-      <div class="login-licht" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="login-botschaft"><p id="botschaft-text"></p><p class="login-tag" id="botschaft-tag"></p></div>
+      <div class="licht" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="login-botschaft"><p data-botschaft></p><p class="login-tag" id="botschaft-tag"></p></div>
     </div>
   </section>
 
@@ -144,7 +144,7 @@
 
     <!-- Dashboard -->
     <main class="page" id="view-dashboard" data-view="dashboard" hidden>
-      <div class="page-head gruss"><h1 id="gruss">Übersicht</h1><span class="sub" id="gruss-tag"></span></div>
+      <div class="page-head gruss"><div class="licht" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1 id="gruss">Übersicht</h1><span class="sub" id="gruss-tag"></span><p class="gruss-text" data-botschaft></p></div>
       <div id="dash-erinnerung"></div>
       <div id="dash-achtung"></div>
       <div class="kpis d-geschaeft" id="dash-geschaeft"></div>
