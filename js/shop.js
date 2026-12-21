@@ -1,5 +1,6 @@
 // Seite „Shop“: die beiden Shopify-Shops getrennt (je ein Unterreiter). Tageszahlen aus shop_tage,
 // verkaufte Produkte aus shop_produkt_tage (beides von der Edge Function shopify-sync, ohne Kundendaten).
+// Laufende Meta-Anzeigen mit ROI über die DB-Funktion shop_werbung (Edge Function shop-werbung).
 import { today, addDays, diffDays, dmy, dm, nf, esc, icon, $ } from './util.js';
 import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
 
@@ -34,10 +35,11 @@ export async function loadShop() {
   const tage = diffDays(von, bis) + 1;
   const vorVon = addDays(von, -tage);
   try {
-    const [t, p, s] = await Promise.all([
+    const [t, p, s, w] = await Promise.all([
       sb.from('shop_tage').select('shop,datum,bestellungen,brutto,rabatte,retouren,netto,gesamt').gte('datum', vorVon).lte('datum', bis).order('datum').limit(2000),
       sb.from('shop_produkt_tage').select('shop,datum,produkt,stueck,netto').gte('datum', von).lte('datum', bis).limit(20000),
-      sb.from('plattform_sync').select('quelle,letzter_lauf,info').like('quelle', 'shopify-%'),
+      sb.from('plattform_sync').select('quelle,letzter_lauf,info').like('quelle', 'shop%'),
+      sb.rpc('shop_werbung', { p_von: von, p_bis: bis }),
     ]);
     if (n !== laedt) return;
     if (t.error) throw t.error;
@@ -45,12 +47,56 @@ export async function loadShop() {
     diagramme.clear();
     $('#shop-body').innerHTML = `
       <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${PRESETS.map(([k, l]) => `<button type="button" data-sp="${k}" aria-pressed="${S.preset === k}">${l}</button>`).join('')}</div></div>
-      ${SHOPS.map(([k, name, domain]) => shopHtml(k, name, domain, (t.data || []).filter((r) => r.shop === k), (p.data || []).filter((r) => r.shop === k), sync[k], von, bis, tage)).join('')}`;
+      ${SHOPS.map(([k, name, domain]) => shopHtml(k, name, domain, (t.data || []).filter((r) => r.shop === k), (p.data || []).filter((r) => r.shop === k), sync[k], von, bis, tage, { zeilen: (w.data || []).filter((r) => r.shop === k), fehler: w.error?.message, sync: sync['shop-werbung'], alt: sync['shop-werbung-alt'] })).join('')}`;
     for (const [k, o] of diagramme) saeulenDiagramm($(`#shop-chart-${k}`), o);
   } catch (e) { $('#shop-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(e.message)}</span></div>`; }
 }
 
-function shopHtml(k, name, domain, zeilen, produkte, sync, von, bis, tage) {
+/* ---------- Werbung: laufende Anzeigen und ihr ROI ---------- */
+const summeW = (l) => l.reduce((a, r) => ({ ausgaben: a.ausgaben + Number(r.ausgaben), kaeufe: a.kaeufe + Number(r.kaeufe), umsatz: a.umsatz + Number(r.umsatz) }), { ausgaben: 0, kaeufe: 0, umsatz: 0 });
+const roiVon = (o) => (o.ausgaben ? ((o.umsatz - o.ausgaben) / o.ausgaben) * 100 : null);
+const roiText = (x) => (x == null ? '–' : `${x >= 0 ? '+' : '−'}${nf.format(Math.abs(Math.round(x)))} %`);
+const roiHtml = (o) => { const r = roiVon(o); return r == null ? '–' : `<b class="${r >= 0 ? 'up' : 'down'}">${roiText(r)}</b>`; };
+/** Namen aus dem Werbekonto lesbar machen: ohne Agentur-Kürzel, Datum und Kampagnentyp. Der volle Name steht im Titel. */
+const KUERZEL = /^(\d{8}|DE|Meta|Purchase|CBO|ABO|VLA|((TOFU|MOFU|BOFU)\/?)+)$/;
+const lesbar = (n) => String(n || '').replace(/^\[[^\]]*\]\s*/, '').replace(/( Campaign)+$/, '').split('_').filter((x) => !KUERZEL.test(x)).join(' ').replace(/\s+/g, ' ').trim() || String(n);
+
+function werbungHtml(name, w, von, umsatzShop) {
+  const an = w.zeilen.filter((r) => r.aktiv), alle = summeW(w.zeilen), summe = summeW(an);
+  const stand = w.sync ? new Date(w.sync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  const laedtNoch = /^\d{4}/.test(w.alt?.info || '') && w.alt.info > von ? ` Werbedaten vor dem ${dmy(w.alt.info)} werden noch geladen.` : '';
+  const problem = w.fehler || (/^Fehler/.test(w.sync?.info || '') ? w.sync.info : '');
+  const zeile = (r, cls, titel) => `<tr${cls ? ` class="${cls}"` : ''}><td title="${esc(titel || r.name)}">${esc(r.name)}</td><td class="num">${eur.format(r.ausgaben)}</td><td class="num">${nf.format(r.kaeufe)}</td><td class="num">${eur.format(r.umsatz)}</td><td class="num">${r.kaeufe ? eur2.format(r.ausgaben / r.kaeufe) : '–'}</td><td class="num">${roiHtml(r)}</td></tr>`;
+  let innen;
+  if (an.length) {
+    const kamp = new Map();
+    for (const r of an) (kamp.get(r.kampagne_id) || kamp.set(r.kampagne_id, []).get(r.kampagne_id)).push(r);
+    const gruppen = [...kamp.values()].map((l) => ({ l: [...l].sort((a, b) => b.ausgaben - a.ausgaben), s: summeW(l) })).sort((a, b) => b.s.ausgaben - a.s.ausgaben);
+    innen = `<div class="tbl-wrap"><table class="t s-werb"><thead><tr><th>Anzeige</th><th class="num">Werbekosten</th><th class="num">Käufe</th><th class="num">Umsatz</th><th class="num">Kosten je Kauf</th><th class="num">ROI</th></tr></thead><tbody>
+      ${gruppen.map(({ l, s }) => zeile({ name: lesbar(l[0].kampagne), ...s }, 's-w-kamp', l[0].kampagne) + l.map((r) => zeile({ name: lesbar(r.anzeige), ausgaben: Number(r.ausgaben), kaeufe: Number(r.kaeufe), umsatz: Number(r.umsatz) }, 's-w-anz', r.anzeige)).join('')).join('')}
+      ${gruppen.length > 1 ? zeile({ name: 'Alle laufenden Anzeigen', ...summe }, 's-w-summe') : ''}</tbody></table></div>`;
+  } else {
+    const letzte = [...w.zeilen].filter((r) => r.zuletzt).sort((a, b) => b.zuletzt.localeCompare(a.zuletzt))[0];
+    innen = `<div class="empty">Für ${esc(name)} ist gerade keine Anzeige an.${letzte ? ` Zuletzt lief „${esc(lesbar(letzte.kampagne))}“ bis zum ${dmy(letzte.zuletzt)}.` : ''}</div>`;
+  }
+  const aus = alle.ausgaben - summe.ausgaben;
+  const gesamt = { ausgaben: alle.ausgaben, umsatz: umsatzShop };
+  const satz = [
+    aus > 0.5 ? `Mit den inzwischen ausgeschalteten Anzeigen: ${eur.format(alle.ausgaben)} Werbung, ${eur.format(alle.umsatz)} Umsatz laut Meta, ROI ${roiText(roiVon(alle))}.` : '',
+    alle.ausgaben ? `Zum Vergleich der ganze Shop: ${eur.format(umsatzShop)} Umsatz auf ${eur.format(alle.ausgaben)} Werbung, ROI ${roiText(roiVon(gesamt))}.` : '',
+  ].filter(Boolean).join(' ');
+  return {
+    kpi: ['ROI laufende Anzeigen', roiVon(summe) == null ? '–' : `<span class="${roiVon(summe) >= 0 ? 'up' : 'down'}">${roiText(roiVon(summe))}</span>`,
+      !an.length ? 'gerade keine Anzeige an' : summe.ausgaben ? `${eur.format(summe.ausgaben)} Werbung, ${eur.format(summe.umsatz)} Umsatz` : 'keine Ausgaben im Zeitraum'],
+    panel: `<section class="panel"><div class="panel-h"><h2>Laufende Anzeigen</h2><span class="sub">${an.length ? `${an.length} ${an.length === 1 ? 'Anzeige' : 'Anzeigen'} bei Meta an` : ''}</span></div>
+      ${problem ? `<div class="panel-b"><div class="note">${icon('info')}<span>Die Werbedaten konnten zuletzt nicht aktualisiert werden: ${esc(problem)}</span></div></div>` : ''}
+      ${innen}
+      ${satz ? `<p class="s-w-satz">${satz}</p>` : ''}
+      <p class="tour-hinweis">ROI = (Umsatz − Werbekosten) ÷ Werbekosten. Käufe und Umsatz ordnet Meta den Anzeigen selbst zu, das fällt oft etwas höher aus als in Shopify. Produktkosten, Versand und Steuer sind nicht abgezogen.${laedtNoch}${stand ? ` Stand ${stand}.` : ''}</p></section>`,
+  };
+}
+
+function shopHtml(k, name, domain, zeilen, produkte, sync, von, bis, tage, w) {
   if (!zeilen.length) {
     const grund = sync && /Fehler/.test(sync.info || '') ? sync.info : `${name} ist noch nicht mit der Plattform verbunden.`;
     return `<div data-sub="${esc(name)}"><div class="note">${icon('info')}<span>${esc(grund)} Für die Verbindung braucht es eine Shopify-App mit Leserecht auf Berichte (read_reports); die Zugangsdaten kommen als Secrets SHOPIFY_${k.toUpperCase()}_SHOP, SHOPIFY_${k.toUpperCase()}_CLIENT_ID und SHOPIFY_${k.toUpperCase()}_CLIENT_SECRET in Supabase.</span></div></div>`;
@@ -62,6 +108,8 @@ function shopHtml(k, name, domain, zeilen, produkte, sync, von, bis, tage) {
   const retouren = -sum(jetzt, 'retouren'), rabatte = -sum(jetzt, 'rabatte');
   const delta = (a, b) => !b ? '&nbsp;' : `<span class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))} %</span> ggü. ${tage} Tagen davor`;
   const kpi = (l, v, d) => `<div class="kpi"><div class="kpi-l"><span>${l}</span></div><div class="kpi-v">${v}</div><div class="kpi-d">${d}</div></div>`;
+
+  const werb = werbungHtml(name, w, von, umsatz);
 
   // Umsatz pro Tag oder Woche
   const woche = tage > 62, schritt = woche ? 7 : 1;
@@ -84,12 +132,14 @@ function shopHtml(k, name, domain, zeilen, produkte, sync, von, bis, tage) {
   const prodListe = top.length ? `<ol class="s-prod">${top.map(([t, o]) => `<li><span class="s-p-name">${esc(t)}</span><span class="s-p-spur"><i style="width:${(o.netto / maxP) * 100}%"></i></span><span class="s-p-zahl">${nf.format(o.stueck)} Stück</span><span class="s-p-zahl">${eur.format(o.netto)}</span></li>`).join('')}</ol>` : '<div class="empty">Keine Verkäufe im Zeitraum.</div>';
 
   return `<div data-sub="${esc(name)}">
-    <div class="kpis vier">
+    <div class="kpis fuenf">
       ${kpi('Umsatz', eur.format(umsatz), delta(umsatz, umsatzVor))}
       ${kpi('Bestellungen', nf.format(best), delta(best, bestVor))}
       ${kpi('Ø Bestellwert', best ? eur2.format(umsatz / best) : '–', 'pro Bestellung')}
       ${kpi('Rabatte und Retouren', eur.format(rabatte + retouren), `${eur.format(rabatte)} Rabatte, ${eur.format(retouren)} Retouren`)}
+      ${kpi(...werb.kpi)}
     </div>
+    ${werb.panel}
     <section class="panel"><div class="panel-h"><h2>Umsatz pro ${woche ? 'Woche' : 'Tag'}</h2><span class="chart-leg"><span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
       <div class="panel-b"><div class="chart" id="shop-chart-${k}"></div></div></section>
     <section class="panel"><div class="panel-h"><h2>Meistverkaufte Produkte</h2></div><div class="panel-b">${prodListe}</div></section>

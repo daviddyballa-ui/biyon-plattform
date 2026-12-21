@@ -1,6 +1,6 @@
 // Tour: Vorverkaufszahlen aus der Montags-Mail, Prognose der Auslastung je Termin, Maßnahmen und Aufgaben.
 import { darf } from './rechte.js';
-import { TAGE, today, addDays, weekday, diffDays, dmy, nf, esc, icon, $, toast } from './util.js';
+import { TAGE, today, addDays, weekday, diffDays, dmy, nf, esc, icon, $, toast, berlinDay, berlinTime } from './util.js';
 import { mountBoard } from './projekte.js';
 import { tafelBild, TAFEL } from './tafel.js';
 
@@ -609,62 +609,125 @@ async function ladeFluege(ziele, neu) {
   if (neu) fehlt.forEach((t) => fluege.delete(flugKey(t)));
   const zeichne = () => fehlt.forEach((t) => { const li = document.querySelector(`[data-flug="${CSS.escape(flugKey(t))}"]`); if (li) li.innerHTML = flugHtml(t); });
   zeichne();
-  const { data, error } = await sb.functions.invoke('tour-fluege', { body: { ziele: fehlt.map((t) => ({ stadt: t.stadt, datum: t.datum, rueck: !!t.rueck })), neu: !!neu } });
+  const { data, error } = await sb.functions.invoke('tour-fluege', { body: { ziele: fehlt.map((t) => ({ stadt: t.stadt, datum: t.datum, rueck: !!t.rueck, vortag: !!t.vortag })), neu: !!neu } });
   const liste = data?.fluege || [];
   for (const t of fehlt) fluege.set(flugKey(t), liste.find((x) => x.stadt === t.stadt && x.datum === t.datum && !!x.rueck === !!t.rueck) || { fehler: error?.message || data?.reason || 'Keine Antwort' });
   zeichne();
 }
 const dauer = (min) => { if (min == null) return '–'; const m = Math.round(min / 5) * 5, h = Math.floor(m / 60), r = m % 60; return h ? `${h} Std.${r ? ` ${r} Min.` : ''}` : `${r} Min.`; };
 
+/** Kalendertermine rund um den Block (Tag davor bis Tag danach). Termine mit Ort aus tour_stopps sind Stationen der Route. */
+async function blockKalender(block) {
+  const von = addDays(block[0].datum, -1), bis = addDays(block.at(-1).datum, 1);
+  const sieht = darf('wochenplan'); // den Kalender selbst dürfen nicht alle lesen, eingetragene Stationen schon
+  const [k, s] = await Promise.all([
+    sieht ? sb.from('termine').select('id,titel,beginn,ende,ganztag,ort').eq('kalender', 'Biyon David').gte('beginn', addDays(von, -7)).lte('beginn', addDays(bis, 1)).order('beginn') : null,
+    sb.from('tour_stopps').select('*').gte('datum', addDays(von, -30)).lte('datum', addDays(bis, 30)),
+  ]);
+  const stopps = s.data || [];
+  if (!sieht || k.error) return stopps.filter((x) => x.datum >= von && x.datum <= bis).map((x) => ({ key: x.id, titel: x.titel, datum: x.datum, min: 9 * 60, zeit: '', ort: x.ort, stopp: x }));
+  const da = new Map();
+  for (const x of k.data || []) {
+    const start = berlinDay(x.beginn), ende = x.ende ? berlinDay(new Date(Date.parse(x.ende) - 1000).toISOString()) : start;
+    if (ende < von || start > bis) continue;
+    const datum = start < von ? von : start, zeit = x.ganztag ? '' : berlinTime(x.beginn);
+    if (!da.has(`${datum}|${x.titel}`)) da.set(`${datum}|${x.titel}`, { key: x.id, titel: x.titel, datum, min: zeit ? Number(zeit.slice(0, 2)) * 60 + Number(zeit.slice(3, 5)) : 9 * 60, zeit: zeit ? `${zeit} Uhr` : 'ganztägig', vorschlag: x.ort || '' });
+  }
+  const liste = [...da.values()];
+  for (const t of liste) {
+    const gleich = stopps.filter((x) => x.titel === t.titel);
+    // verschobener Termin: gleicher Titel, sonst eindeutig
+    t.stopp = gleich.find((x) => x.datum === t.datum) || (gleich.length === 1 && liste.filter((x) => x.titel === t.titel).length === 1 ? gleich[0] : null);
+    t.ort = t.stopp?.ort || '';
+  }
+  return liste;
+}
+
+let blockTermine = [], blockFluege = [], blockLauf = 0;
 async function renderBlock() {
   const sec = $('#tour-block'); if (!sec) return;
   const block = naechsterBlock();
   if (!block) { sec.hidden = true; return; }
   sec.hidden = false;
+  const lauf = ++blockLauf;
   const tage = diffDays(today(), block[0].datum);
-  $('#block-sub').textContent = `${kurz(block[0].datum)}–${dmy(block.at(-1).datum)} · ${block.length} Termine · ${tage <= 0 ? 'läuft' : tage === 1 ? 'ab morgen' : `in ${tage} Tagen`}`;
-  const staedte = block.map((t) => t.stadt);
-  const key = staedte.join('|');
+  blockTermine = await blockKalender(block).catch(() => []);
+  if (lauf !== blockLauf) return;
+  const vor = (a, b) => (a.datum === b.datum ? a.min - b.min : a.datum < b.datum ? -1 : 1);
+  const stationen = [...block.map((t) => ({ show: t, name: t.stadt, datum: t.datum, min: 20 * 60 })), ...blockTermine.filter((t) => t.ort).map((t) => ({ termin: t, name: t.ort, datum: t.datum, min: t.min }))].sort(vor);
+  const lose = blockTermine.filter((t) => !t.ort).sort(vor);
+  const extra = stationen.length - block.length;
+  $('#block-sub').textContent = `${kurz(stationen[0].datum)}–${dmy(stationen.at(-1).datum)} · ${block.length} Shows${extra ? ` und ${extra === 1 ? 'eine weitere Station' : `${extra} weitere Stationen`}` : ''} · ${tage <= 0 ? 'läuft' : tage === 1 ? 'ab morgen' : `in ${tage} Tagen`}`;
+  const orte = stationen.map((x) => x.name);
+  const key = orte.join('|');
   let r = routen.get(key);
   if (!r) {
     $('#block-body').innerHTML = '<p class="merch-ok">Fahrzeiten werden berechnet …</p>';
-    const { data, error } = await sb.functions.invoke('tour-route', { body: { staedte } });
+    const { data, error } = await sb.functions.invoke('tour-route', { body: { staedte: orte } });
+    if (lauf !== blockLauf) return;
     r = error || !data?.ok ? { fehler: error?.message || data?.reason || 'Unbekannter Fehler' } : data;
     if (!r.fehler) routen.set(key, r);
   }
   const start = r.start || 'Zuhause';
   // Im Link an Google nur der Ort, nicht die Hausadresse.
   const mapsStart = 'Grafschaft, Landkreis Ahrweiler';
-  const maps = `https://www.google.com/maps/dir/${[mapsStart, ...staedte, mapsStart].map((x) => encodeURIComponent(x)).join('/')}`;
-  $('#block-maps').href = maps;
+  $('#block-maps').href = `https://www.google.com/maps/dir/${[mapsStart, ...orte, mapsStart].map((x) => encodeURIComponent(x)).join('/')}`;
   const strecken = r.strecken || [];
-  const zeilen = [];
   const tag = (d) => `${TAGE[weekday(d)].slice(0, 2)}, ${kurz(d)}`;
-  const leg = (i) => strecken[i] ? `<span class="leg"><b>${dauer(strecken[i].minuten)}</b>${strecken[i].km != null ? ` · ${nf.format(Math.round(strecken[i].km))} km` : ''}</span>` : '<span class="leg">–</span>';
-  const heute = today();
-  const flugNoetig = (i) => i === 0 && (strecken[0]?.minuten || 0) > FLUG_AB_MIN && block[0].datum >= heute;
-  const flug = (i) => flugNoetig(i) ? `<li class="bl-flug" data-flug="${esc(flugKey(block[i]))}">${flugHtml(block[i])}</li>` : '';
-  zeilen.push(`<li class="bl-fahrt">${leg(0)}<span class="bl-strecke">${esc(start)} → ${esc(block[0].stadt)}</span></li>${flug(0)}`);
-  block.forEach((t, i) => {
-    zeilen.push(`<li class="bl-show"><span class="bl-tag">${tag(t.datum)}</span><b>${esc(t.stadt)}</b>${flagge(t.stadt)}</li>`);
-    const naechste = block[i + 1];
-    if (naechste) {
-      const frei = diffDays(t.datum, naechste.datum) - 1;
-      zeilen.push(`<li class="bl-fahrt">${leg(i + 1)}<span class="bl-strecke">${esc(t.stadt)} → ${esc(naechste.stadt)}${frei > 0 ? ` <em>${frei === 1 ? '1 freier Tag' : `${frei} freie Tage`} dazwischen</em>` : ''}</span></li>${flug(i + 1)}`);
-    }
+  const leg = (i) => strecken[i]?.minuten != null ? `<span class="leg"><b>${dauer(strecken[i].minuten)}</b>${strecken[i].km != null ? ` · ${nf.format(Math.round(strecken[i].km))} km` : ''}</span>` : '<span class="leg">–</span>';
+  const heute = today(), erste = stationen[0], letzte = stationen.at(-1);
+  // Über 5 Stunden Anreise: Flug dazu. Zu einem Drehtag geht es am Tag vorher, weil es dort meist früh losgeht.
+  const hin = (strecken[0]?.minuten || 0) > FLUG_AB_MIN && erste.datum >= heute ? { stadt: erste.name, datum: erste.datum, vortag: !!erste.termin } : null;
+  const rueck = (strecken[stationen.length]?.minuten || 0) > FLUG_AB_MIN && letzte.datum >= heute ? { stadt: letzte.name, datum: letzte.datum, rueck: true } : null;
+  blockFluege = [hin, rueck].filter(Boolean);
+  const flugZeile = (t) => t ? `<li class="bl-flug" data-flug="${esc(flugKey(t))}">${flugHtml(t)}</li>` : '';
+  const ortKnopf = (t) => `<button type="button" class="btn ghost bl-ort" data-ort="${esc(t.key)}" aria-label="${t.ort ? 'Ort ändern' : 'Ort eintragen'}: ${esc(t.titel)}">Ort<span class="bl-breit"> ${t.ort ? 'ändern' : 'eintragen'}</span></button>`;
+  const loseZeilen = (von, bis) => lose.filter((t) => (!von || vor(t, von) >= 0) && (!bis || vor(t, bis) < 0)).map((t) => `<li class="bl-termin"><span class="bl-tag">${tag(t.datum)}</span>${icon('cal')}<span class="bl-text">${esc(t.titel)} <em>${esc(t.zeit)}</em></span>${ortKnopf(t)}</li>`).join('');
+  const zeilen = [loseZeilen(null, erste), `<li class="bl-fahrt">${leg(0)}<span class="bl-strecke">${esc(start)} → ${esc(erste.name)}</span></li>${flugZeile(hin)}`];
+  stationen.forEach((x, i) => {
+    zeilen.push(x.show ? `<li class="bl-show"><span class="bl-tag">${tag(x.datum)}</span><b>${esc(x.name)}</b>${flagge(x.name)}</li>`
+      : `<li class="bl-show bl-station"><span class="bl-tag">${tag(x.datum)}</span>${icon('cal')}<span class="bl-text"><b>${esc(x.termin.titel)}</b> <em>${esc([x.name, x.termin.zeit].filter(Boolean).join(' · '))}</em>${strecken.length && strecken[i]?.minuten == null ? '<em class="bl-warn">Ort nicht gefunden, bitte genauer eintragen, z. B. „Name, Stadt“.</em>' : ''}</span>${ortKnopf(x.termin)}</li>`);
+    const n = stationen[i + 1];
+    zeilen.push(loseZeilen(x, n));
+    if (!n) return;
+    const frei = diffDays(x.datum, n.datum) - 1;
+    zeilen.push(`<li class="bl-fahrt">${leg(i + 1)}<span class="bl-strecke">${esc(x.name)} → ${esc(n.name)}${frei > 0 ? ` <em>${frei === 1 ? '1 Tag ohne Show' : `${frei} Tage ohne Show`} dazwischen</em>` : ''}</span></li>`);
   });
-  // Heimweg nach der letzten Show: über 5 Stunden Fahrt → Rückflug am Tag danach
-  const rueck = (strecken[block.length]?.minuten || 0) > FLUG_AB_MIN && block.at(-1).datum >= heute ? { ...block.at(-1), rueck: true } : null;
-  zeilen.push(`<li class="bl-fahrt">${leg(block.length)}<span class="bl-strecke">${esc(block.at(-1).stadt)} → ${esc(start)}</span></li>${rueck ? `<li class="bl-flug" data-flug="${esc(flugKey(rueck))}">${flugHtml(rueck)}</li>` : ''}`);
+  zeilen.push(`<li class="bl-fahrt">${leg(stationen.length)}<span class="bl-strecke">${esc(letzte.name)} → ${esc(start)}</span></li>${flugZeile(rueck)}`);
   const sumMin = strecken.reduce((s, x) => s + (x.minuten || 0), 0), sumKm = strecken.reduce((s, x) => s + (Number(x.km) || 0), 0);
   $('#block-body').innerHTML = r.fehler
     ? `<div class="note">${icon('info')}<span>Fahrzeiten konnten nicht berechnet werden: ${esc(r.fehler)}</span></div>`
-    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.${block.some((t, i) => flugNoetig(i)) ? ' Weil die Anreise zum ersten Termin über 5 Stunden dauert, stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: am Showtag mit Abflug vor 13 Uhr, sonst am Vortag.' : ''}${rueck ? ' Weil der Heimweg nach der letzten Show über 5 Stunden dauert, stehen Rückflüge am Tag danach dabei.' : ''}${block.some((t, i) => flugNoetig(i)) || rueck ? ' Preise je Person, Stand der Suche.' : ''}</p>`;
-  if (!r.fehler) {
-    const body = $('#block-body');
-    if (!body.dataset.fl) { body.dataset.fl = '1'; body.addEventListener('click', (e) => { const b = e.target.closest('[data-flug-neu]'); if (!b) return; const k = b.dataset.flugNeu, zurueck = k.startsWith('rueck:'); const t = termine.find((x) => flugKey(x) === k.replace(/^rueck:/, '')); if (t) ladeFluege([zurueck ? { ...t, rueck: true } : t], true); }); }
-    ladeFluege([...block.filter((t, i) => flugNoetig(i)), ...(rueck ? [rueck] : [])]);
-  }
+    : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen.${blockTermine.length ? ' Termine kommen aus Biyons Kalender. Sobald bei einem Termin ein Ort steht, wird er als Station in die Route eingerechnet.' : ''}${hin ? ` Weil die Anreise über 5 Stunden dauert, stehen Flüge ab Köln/Bonn oder Düsseldorf dabei: ${hin.vortag ? 'am Tag vor dem Termin' : 'am Showtag mit Abflug vor 13 Uhr, sonst am Vortag'}.` : ''}${rueck ? ' Weil der Heimweg über 5 Stunden dauert, stehen Rückflüge am Tag danach dabei.' : ''}${hin || rueck ? ' Preise je Person, Stand der Suche.' : ''}</p>`;
+  const body = $('#block-body');
+  if (!body.dataset.fl) { body.dataset.fl = '1'; body.addEventListener('click', blockKlick); body.addEventListener('submit', ortSpeichern); }
+  if (!r.fehler) ladeFluege(blockFluege);
+}
+
+function blockKlick(e) {
+  const f = e.target.closest('[data-flug-neu]');
+  if (f) { const t = blockFluege.find((x) => flugKey(x) === f.dataset.flugNeu); if (t) ladeFluege([t], true); return; }
+  if (e.target.closest('[data-ort-zu]')) { renderBlock(); return; }
+  const weg = e.target.closest('[data-ort-weg]');
+  if (weg) { ortSetzen(blockTermine.find((x) => x.key === weg.dataset.ortWeg), ''); return; }
+  const o = e.target.closest('[data-ort]'); if (!o) return;
+  const t = blockTermine.find((x) => x.key === o.dataset.ort), li = o.closest('li'); if (!t) return;
+  li.className = 'bl-form';
+  li.innerHTML = `<form data-key="${esc(t.key)}"><label><span>Wo ist „${esc(t.titel)}“?</span><input class="input" name="ort" maxlength="120" required value="${esc(t.ort || t.vorschlag || '')}" placeholder="Stadt oder Name, Stadt" autocomplete="off"></label>
+    <button type="submit" class="btn primary">Speichern</button>${t.ort ? `<button type="button" class="btn" data-ort-weg="${esc(t.key)}">Aus der Route nehmen</button>` : ''}<button type="button" class="btn ghost" data-ort-zu>Abbrechen</button></form>`;
+  li.querySelector('input').focus();
+}
+function ortSpeichern(e) {
+  e.preventDefault();
+  const ort = e.target.elements.ort.value.trim(); if (ort.length < 2) return;
+  ortSetzen(blockTermine.find((x) => x.key === e.target.dataset.key), ort);
+}
+async function ortSetzen(t, ort) {
+  if (!t) return;
+  const tab = sb.from('tour_stopps');
+  const { error } = !ort ? await tab.delete().eq('id', t.stopp.id) : t.stopp ? await tab.update({ ort, datum: t.datum }).eq('id', t.stopp.id) : await tab.insert({ datum: t.datum, titel: t.titel, ort });
+  if (error) { toast('Der Ort konnte nicht gespeichert werden'); return; }
+  toast(ort ? 'Ort gespeichert, Route neu berechnet' : 'Termin aus der Route genommen');
+  renderBlock();
 }
 
 /* ---------- Werbekosten ---------- */

@@ -8,21 +8,22 @@ import { zugang } from './rechte.js';
 import { initThreads, ladeThreads } from './threads.js';
 
 export const KANAELE = {
-  instagram: { name: 'Instagram', knopf: 'Beitrag planen' },
-  tiktok: { name: 'TikTok', knopf: 'Beitrag planen' },
-  facebook: { name: 'Facebook', knopf: 'Beitrag planen' },
-  youtube: { name: 'YouTube' }, // nur Zahlen, geplant wird hier nicht
-  threads: { name: 'Threads', knopf: 'Beitrag planen' },
-  stories: { name: 'Storys', knopf: 'Story planen' },
+  instagram: { name: 'Instagram', knopf: 'Beitrag planen', url: 'https://www.instagram.com/biyon/' },
+  tiktok: { name: 'TikTok', knopf: 'Beitrag planen', url: 'https://www.tiktok.com/@biyon' },
+  facebook: { name: 'Facebook', knopf: 'Beitrag planen', url: 'https://www.facebook.com/biyon/' },
+  youtube: { name: 'YouTube', url: 'https://www.youtube.com/@biyon' }, // nur Zahlen, geplant wird hier nicht
+  threads: { name: 'Threads', knopf: 'Beitrag planen', url: 'https://www.threads.com/@biyon' },
+  stories: { name: 'Storys', knopf: 'Story planen', url: 'https://www.instagram.com/biyon/', ziel: 'Instagram' },
 };
 let sb;
-const Y = { tage: 28, sort: 'neu', daten: null };
+const Y = { tage: 28, sort: 'neu', art: 'alle', daten: null };
 
 export function initKanaele(client) {
   sb = client;
   for (const [k, v] of Object.entries(KANAELE)) {
     const el = $(`#view-${k}`);
     el.innerHTML = `<div class="page-head">${k === 'stories' ? '' : appIcon(k)}<h1>${v.name}</h1><span class="sub" id="kn-${k}"></span><span class="spacer"></span>
+      <a class="btn" href="${v.url}" target="_blank" rel="noopener">${icon('ext')}${v.ziel || v.name} öffnen</a>
       ${v.knopf ? `<button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button>` : ''}</div>
       <div id="kb-${k}"></div>`;
     el.addEventListener('click', onClick);
@@ -44,6 +45,7 @@ const offen = () => Object.keys(KANAELE).find((k) => !$(`#view-${k}`).hidden);
 async function onClick(e) {
   const z = e.target.closest('[data-yz]'); if (z) { Y.tage = Number(z.dataset.yz); zeichneYoutube(); return; }
   const s = e.target.closest('[data-ys]'); if (s) { Y.sort = s.dataset.ys; zeichneYoutube(); return; }
+  const a = e.target.closest('[data-ya]'); if (a) { Y.art = a.dataset.ya; zeichneYoutube(); return; }
   const v = e.target.closest('[data-yt-verbinden]');
   if (v) {
     v.disabled = true;
@@ -146,20 +148,30 @@ async function verbindung(k) {
 
 /* ---------- YouTube-Zahlen ---------- */
 async function ladeYoutube() {
-  const [k, t, v, s] = await Promise.all([
+  const [k, t, v, s, ta] = await Promise.all([
     sb.from('youtube_kanal').select('*').limit(1),
     sb.from('youtube_tage').select('*').gte('datum', addDays(today(), -400)).order('datum'),
-    sb.from('youtube_videos').select('*').order('veroeffentlicht_am', { ascending: false }).limit(200),
+    sb.from('youtube_videos').select('*').order('veroeffentlicht_am', { ascending: false }).limit(300),
     sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'youtube').maybeSingle(),
+    sb.from('youtube_tage_art').select('*').gte('datum', addDays(today(), -400)).order('datum').limit(1000),
   ]);
-  Y.daten = { kanal: k.data?.[0] || null, tage: t.data || [], videos: v.data || [], sync: s.data };
+  Y.daten = { kanal: k.data?.[0] || null, tage: t.data || [], videos: v.data || [], sync: s.data, proArt: ta.data || [] };
 }
 const summe = (l, f) => l.reduce((s, x) => s + (Number(x[f]) || 0), 0);
 const minSek = (s) => (s == null ? '–' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
 function zeichneYoutube() {
   const box = $('#yt-zahlen'); if (!box || !Y.daten) return;
-  const { kanal, tage, videos, sync } = Y.daten;
+  const { kanal, sync, proArt } = Y.daten;
+  const nur = Y.art === 'alle' ? null : Y.art; // 'short', 'video' oder beides
+  const videos = Y.daten.videos.filter((v) => !nur || v.art === nur);
+  // Tageswerte mit Aufteilung in Shorts und Videos; bei einer Auswahl zählen nur deren Aufrufe und Wiedergabezeit
+  const teil = new Map(proArt.map((x) => [`${x.datum}|${x.art}`, x]));
+  const tage = Y.daten.tage.map((t) => {
+    const s = teil.get(`${t.datum}|short`), v = teil.get(`${t.datum}|video`), x = nur === 'short' ? s : v;
+    return { ...t, shorts: s?.aufrufe || 0, lang: v?.aufrufe || 0, ...(nur ? { aufrufe: x?.aufrufe || 0, minuten: x?.minuten || 0 } : {}) };
+  });
+  const wort = nur === 'short' ? 'Shorts' : 'Videos';
   $('#kn-youtube').textContent = kanal?.handle || kanal?.name || '';
   const admin = zugang().admin;
   const knopf = (l, cls = '') => (admin ? `<button type="button" class="btn ${cls}" data-yt-verbinden>${l}</button>` : '');
@@ -176,33 +188,36 @@ function zeichneYoutube() {
   const delta = (f) => { const a = summe(jetzt, f), b = summe(vor, f); return b ? `<span class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))} %</span> ggü. ${Y.tage} Tagen davor` : '&nbsp;'; };
   const netto = summe(jetzt, 'abos_neu') - summe(jetzt, 'abos_weg');
   const kpi = (l, v, d) => `<div class="kpi"><div class="kpi-l"><span>${l}</span></div><div class="kpi-v">${v}</div><div class="kpi-d">${d}</div></div>`;
-  const seit = videos.filter((v) => v.veroeffentlicht_am && berlinDay(v.veroeffentlicht_am) >= von).length;
+  const neue = videos.filter((v) => v.veroeffentlicht_am && berlinDay(v.veroeffentlicht_am) >= von), seit = neue.length;
+  const neuVon = (art) => neue.filter((v) => v.art === art).length;
+  const gesamt = nur === 'short' ? kanal.shorts_anzahl : kanal.videos_anzahl;
   const sortiert = [...videos].sort(Y.sort === 'beliebt' ? (a, b) => (b.aufrufe || 0) - (a.aufrufe || 0) : (a, b) => String(b.veroeffentlicht_am).localeCompare(String(a.veroeffentlicht_am))).slice(0, 50);
   box.innerHTML = `
     ${abgelaufen ? `<div class="note kn-note">${icon('info')}<span>Der YouTube-Login ist abgelaufen. Die Zahlen sind von ${dmy(berlinDay(kanal.updated_at))}.</span>${knopf('Neu verbinden')}</div>` : ''}
-    <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${[[7, '7 Tage'], [28, '28 Tage'], [90, '90 Tage']].map(([n, l]) => `<button type="button" data-yz="${n}" aria-pressed="${Y.tage === n}">${l}</button>`).join('')}</div></div>
+    <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${[[7, '7 Tage'], [28, '28 Tage'], [90, '90 Tage']].map(([n, l]) => `<button type="button" data-yz="${n}" aria-pressed="${Y.tage === n}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Shorts oder Videos">${[['alle', 'Alle'], ['short', 'Shorts'], ['video', 'Videos']].map(([n, l]) => `<button type="button" data-ya="${n}" aria-pressed="${Y.art === n}">${l}</button>`).join('')}</div></div>
     <div class="kpis vier">
-      ${kpi('Abonnenten', kanal.abos != null ? nf.format(kanal.abos) : '–', `${netto >= 0 ? '+' : '−'}${nf.format(Math.abs(netto))} in ${Y.tage} Tagen`)}
+      ${kpi('Abonnenten', kanal.abos != null ? nf.format(kanal.abos) : '–', `${netto >= 0 ? '+' : '−'}${nf.format(Math.abs(netto))} in ${Y.tage} Tagen${nur ? ', ganzer Kanal' : ''}`)}
       ${kpi('Aufrufe', nf.format(summe(jetzt, 'aufrufe')), delta('aufrufe'))}
       ${kpi('Wiedergabezeit', `${nf.format(Math.round(summe(jetzt, 'minuten') / 60))} <small>Std.</small>`, delta('minuten'))}
-      ${kpi('Neue Videos', nf.format(seit), kanal.videos != null ? `${nf.format(kanal.videos)} insgesamt` : '&nbsp;')}
+      ${kpi(nur ? `Neue ${wort}` : 'Neu veröffentlicht', nf.format(seit), nur ? (gesamt != null ? `${nf.format(gesamt)} insgesamt` : '&nbsp;') : `${nf.format(neuVon('short'))} Shorts, ${nf.format(neuVon('video'))} Videos`)}
     </div>
-    <section class="panel"><div class="panel-h"><h2>Aufrufe pro Tag</h2><span class="chart-leg"><span><i style="background:#e09a5f"></i>Neues Video</span><span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
+    <section class="panel"><div class="panel-h"><h2>Aufrufe pro Tag</h2><span class="chart-leg">${nur ? '' : `<span><i style="background:${DIAGRAMM_FARBEN.rose}"></i>Shorts</span><span><i style="background:${DIAGRAMM_FARBEN.salbei}"></i>Videos</span>`}<span><i style="background:#e09a5f"></i>${nur === 'short' ? 'Neuer Short' : nur ? 'Neues Video' : 'Neu veröffentlicht'}</span><span><i class="strich"></i>Ø <b data-avg></b></span></span></div>
       <div class="panel-b">${jetzt.length ? '<div class="chart" id="yt-chart"></div>' : '<div class="empty">Noch keine Tageswerte.</div>'}</div></section>
-    <section class="panel"><div class="panel-h"><h2>Videos</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Aufrufe']].map(([n, l]) => `<button type="button" data-ys="${n}" aria-pressed="${Y.sort === n}">${l}</button>`).join('')}</div></div>
-      ${sortiert.length ? `<div class="yt-tab"><table class="t"><thead><tr><th>Video</th><th class="r">Aufrufe</th><th class="r">Likes</th><th class="r">Kommentare</th><th class="r">Ø angesehen</th></tr></thead><tbody>${sortiert.map((v) => `<tr>
-        <td><a class="yt-video" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener">${v.bild_url ? `<img src="${esc(v.bild_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span><b>${esc(v.titel)}</b><span class="t-sub">${v.veroeffentlicht_am ? dmy(berlinDay(v.veroeffentlicht_am)) : ''}${v.dauer_s ? ` · ${minSek(v.dauer_s)} Min.` : ''}</span></span></a></td>
+    <section class="panel"><div class="panel-h"><h2>${nur ? wort : 'Shorts und Videos'}</h2><span class="spacer"></span><div class="seg" role="group" aria-label="Sortierung">${[['neu', 'Neueste'], ['beliebt', 'Meiste Aufrufe']].map(([n, l]) => `<button type="button" data-ys="${n}" aria-pressed="${Y.sort === n}">${l}</button>`).join('')}</div></div>
+      ${sortiert.length ? `<div class="yt-tab"><table class="t"><thead><tr><th>${nur === 'short' ? 'Short' : 'Video'}</th><th class="r">Aufrufe</th><th class="r">Likes</th><th class="r">Kommentare</th><th class="r">Ø angesehen</th></tr></thead><tbody>${sortiert.map((v) => `<tr>
+        <td><a class="yt-video" href="https://www.youtube.com/${v.art === 'short' ? 'shorts/' : 'watch?v='}${esc(v.id)}" target="_blank" rel="noopener">${v.bild_url ? `<img src="${esc(v.bild_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<span><b>${esc(v.titel)}</b><span class="t-sub">${nur ? '' : `<span class="chip${v.art === 'short' ? ' reel' : ''}">${v.art === 'short' ? 'Short' : 'Video'}</span> `}${v.veroeffentlicht_am ? dmy(berlinDay(v.veroeffentlicht_am)) : ''}${v.dauer_s ? ` · ${minSek(v.dauer_s)} Min.` : ''}</span></span></a></td>
         <td class="r num">${v.aufrufe != null ? nf.format(v.aufrufe) : '–'}</td><td class="r num">${v.likes != null ? nf.format(v.likes) : '–'}</td><td class="r num">${v.kommentare != null ? nf.format(v.kommentare) : '–'}</td>
-        <td class="r num">${v.schnitt_prozent != null ? `${nf.format(Math.round(v.schnitt_prozent))} % <span class="t-sub">${minSek(v.schnitt_s)}</span>` : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Noch keine öffentlichen Videos.</div>'}</section>
-    <p class="tour-hinweis">Stand ${dmy(berlinDay(kanal.updated_at))}, ${berlinTime(kanal.updated_at)} Uhr. Tageswerte liefert YouTube zwei bis drei Tage später nach.</p>`;
+        <td class="r num">${v.schnitt_prozent != null ? `${nf.format(Math.round(v.schnitt_prozent))} % <span class="t-sub">${minSek(v.schnitt_s)}</span>` : '–'}</td></tr>`).join('')}</tbody></table></div>` : `<div class="empty">Noch keine öffentlichen ${wort}.</div>`}</section>
+    <p class="tour-hinweis">Stand ${dmy(berlinDay(kanal.updated_at))}, ${berlinTime(kanal.updated_at)} Uhr. Tageswerte liefert YouTube zwei bis drei Tage später nach. Die Aufteilung in Shorts und Videos kommt von YouTube selbst, Livestreams zählen zu den Videos. In der Liste stehen die neuesten 100 Shorts und 100 Videos.</p>`;
   if (jetzt.length) {
     const neu = new Map(videos.filter((v) => v.veroeffentlicht_am).map((v) => [berlinDay(v.veroeffentlicht_am), v.titel]));
     saeulenDiagramm($('#yt-chart'), {
       label: 'YouTube-Aufrufe pro Tag', durchschnitt: true, einheit: 'Aufrufe',
-      punkte: jetzt.map((t) => ({ d: t.datum, t, werte: { a: t.aufrufe || 0 }, markiert: neu.has(t.datum) })),
-      reihen: [{ k: 'a', name: 'Aufrufe', farbe: DIAGRAMM_FARBEN.rose }],
+      punkte: jetzt.map((t) => ({ d: t.datum, t, werte: nur ? { a: t.aufrufe || 0 } : teil.size ? { s: t.shorts, v: t.lang } : { a: t.aufrufe || 0 }, markiert: neu.has(t.datum) })),
+      reihen: nur || !teil.size ? [{ k: 'a', name: 'Aufrufe', farbe: nur === 'video' ? DIAGRAMM_FARBEN.salbei : DIAGRAMM_FARBEN.rose }] : [{ k: 's', name: 'Shorts', farbe: DIAGRAMM_FARBEN.rose }, { k: 'v', name: 'Videos', farbe: DIAGRAMM_FARBEN.salbei }],
       achse: (d) => dm(d),
-      titel: (p) => `<b>${TAGE[weekday(p.d)]}, ${dmy(p.d)}</b><br>${nf.format(p.t.aufrufe)} Aufrufe<br>${nf.format(Math.round(p.t.minuten / 60))} Std. angesehen<br>+${nf.format(p.t.abos_neu)} / −${nf.format(p.t.abos_weg)} Abos${p.markiert ? `<br>Neues Video: ${esc(neu.get(p.d))}` : ''}`,
+      titel: (p) => `<b>${TAGE[weekday(p.d)]}, ${dmy(p.d)}</b><br>${nf.format(p.t.aufrufe)} Aufrufe${!nur && teil.size ? `<br>${nf.format(p.t.shorts)} Shorts, ${nf.format(p.t.lang)} Videos` : ''}<br>${nf.format(Math.round(p.t.minuten / 60))} Std. angesehen${nur ? '' : `<br>+${nf.format(p.t.abos_neu)} / −${nf.format(p.t.abos_weg)} Abos`}${p.markiert ? `<br>Neu: ${esc(neu.get(p.d))}` : ''}`,
     });
   }
 }
