@@ -343,8 +343,12 @@ dialog.fe-dlg::backdrop { background: rgba(0,0,0,.45); }
 
 @media (max-width: 767px) {
   .fe-top { padding: 0 10px; gap: 6px; }
-  .fe-top .bk span, .fe-top .sep, .fe-top .saved, .fe-top .pen { display: none; }
-  .fe-top .nm { flex: 1 1 80px; max-width: none; }
+  .fe-top .bk > span:last-child, .fe-top .sep, .fe-top .saved, .fe-top .pen { display: none; }
+  /* nur der Pfeil: runder Knopf wie die anderen Icon-Knöpfe */
+  .fe-top .bk { flex: none; width: 40px; height: 40px; min-width: 40px; padding: 0; gap: 0; justify-content: center; border-radius: 50%; }
+  /* Name so breit wie sein Text, das Abzeichen sitzt direkt daneben */
+  .fe-top .nm { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .fe-top > .btn, .fe-top .fe-menu { flex: none; white-space: nowrap; }
   .fe-ban, .fe-ban.wide { left: 50%; }
   .fe-kmh { left: calc(86vw + 10px); }
   .fe-zoom { right: 12px; }
@@ -354,4 +358,9 @@ dialog.fe-dlg::backdrop { background: rgba(0,0,0,.45); }
 }
 @media (prefers-reduced-motion: reduce) {
   .fe-km, .fe-km.shut, .fe-kmh, .fe-ban { transition: none; }
+}
+@media (max-width: 480px) {
+  /* sehr schmal: das Abzeichen weicht, damit der Name lesbar bleibt (Live schalten / Ausschalten zeigt den Zustand) */
+  .fe-top .st-b { display: none; }
+  .fe-top > .btn:not(.bk) { padding-inline: 12px; }
 }

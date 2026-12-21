@@ -329,7 +329,7 @@ export async function oeffneEditor(o) {
     dazu(menueBox, el('button', { type: 'button', class: 'opt', role: 'menuitem', onclick: () => wiederholen() }, 'Wiederholen'));
     dazu(menueBox, el('button', { type: 'button', role: 'menuitem', class: 'opt danger', onclick: inPapierkorb }, 'In den Papierkorb'));
     dazu(kopfEl, [
-      el('button', { type: 'button', class: 'btn ghost bk', onclick: schliessen }, [el('span', { icon: 'chev', style: 'display:grid' }), el('span', { text: 'Automationen' })]),
+      el('button', { type: 'button', class: 'btn ghost bk', 'aria-label': 'Zurück zu den Automationen', onclick: schliessen }, [el('span', { icon: 'chev', style: 'display:grid' }), el('span', { text: 'Automationen' })]),
       el('span', { class: 'sep', icon: 'chev' }),
       name,
       DARF ? el('span', { class: 'pen', icon: 'pen', title: 'Umbenennen', onclick: () => { name.focus(); name.select(); } }) : null,
