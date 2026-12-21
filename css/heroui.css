@@ -586,6 +586,9 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .team-b:has(.cb:disabled) { cursor: default; opacity: .55; }
 .team-b .cb:disabled { cursor: default; }
 @media (hover: hover) and (pointer: fine) { .team-b:not(:has(.cb:disabled)):hover { background: var(--fill); } }
+.team-frage { margin-top: 14px; }
+.team-frage p { margin: 0 0 10px; }
+.team-frage .team-akt { justify-content: flex-end; }
 .team-fuss { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .team-fuss .saved { margin-right: auto; }
 .team-form { margin-bottom: 16px; }
@@ -623,3 +626,24 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (max-width: 1179px) {
   .side { background: linear-gradient(180deg, rgba(255, 252, 247, .97), rgba(250, 242, 233, .97)); }
 }
+
+/* ---------- Zweiter Anmeldeschritt (Handy-Code) ---------- */
+.zw .zw-code { height: 48px; font-size: 22px; font-weight: 500; letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums; }
+.zw .zw-code::placeholder { font-weight: 400; opacity: .5; }
+.zw .login-msg:empty { display: none; }
+.zw .zw-klein { font-size: 12.5px; line-height: 1.5; margin: 16px 0 0; }
+.zw-schritte { list-style: none; counter-reset: zw; margin: 0; padding: 0; display: grid; gap: 22px; }
+.zw-schritte > li { counter-increment: zw; display: grid; gap: 4px; }
+.zw-schritte > li > b { font-size: 14.5px; font-weight: 600; }
+.zw-schritte > li > b::before { content: counter(zw) ". "; }
+.zw-schritte span { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.zw-qr { width: 180px !important; height: 180px !important; margin: 12px auto 4px !important; padding: 12px; background: #fff; border-radius: 12px; box-sizing: content-box; }
+.zw-schritte form { margin-top: 8px; }
+.zw-hand { font-size: 13px; }
+.zw-hand summary { cursor: pointer; text-align: center; padding: 8px; color: var(--ink-2); font-weight: 500; }
+.login-box .zw-schritte > li > .btn { margin-top: 10px; }
+.login-box .zw-hand > .btn { margin: 4px 0 0; }
+.zw-schritte .zw-oder { display: block; margin: 12px 0 6px; }
+.zw-key { display: flex; align-items: center; gap: 8px; }
+.zw-key code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: var(--ink); background: var(--fill); padding: 8px 10px; border-radius: 10px; }
+.login-box .zw-key .btn.icon { width: 40px; flex: none; margin: 0; }

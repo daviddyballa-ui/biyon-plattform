@@ -3,6 +3,7 @@ import { createClient } from './vendor/supabase-2.120.1.js';
 import { $, $$, esc, berlinDay, berlinTime, dm, today, toast, closePop } from './util.js';
 import { subnav, subWaehlen } from './subnav.js';
 import { setzeZugang, zugang, darf } from './rechte.js';
+import { zweiterSchritt } from './zweitcode.js';
 import { initTeam, loadTeam } from './team.js';
 import { initDashboard, loadDashboard } from './dashboard.js';
 import { initInstagram, loadInstagram } from './instagram.js';
@@ -109,6 +110,7 @@ async function doEnter(session) {
   const { data, error } = await sb.rpc('mein_zugang');
   if (error) { showLogin('Der Zugang konnte nicht geprüft werden. Bitte die Seite neu laden.', true); return; }
   if (!data?.length) { await sb.auth.signOut(); showLogin(`${email} hat keinen Zugang zur Plattform.`, true); return; }
+  if (!(await zweiterSchritt(sb, () => enter(session)))) return;
   setzeZugang(data[0]);
   entered = true;
   if (/access_token|error_description/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#dashboard');

@@ -9,6 +9,7 @@ let sb;
 let personen = [];
 let offen = null;        // E-Mail der Person, deren Bereiche gerade aufgeklappt sind
 let formOffen = false;
+let zurueck = null;      // E-Mail der Person, deren Handy-Code gleich zurückgesetzt wird (Rückfrage offen)
 let speichern = Promise.resolve();
 
 export function initTeam(client) {
@@ -42,12 +43,14 @@ function karte(p) {
   return `<li class="panel team-p" data-email="${esc(p.email)}">
     <div class="team-kopf">
       <span class="team-av" aria-hidden="true">${esc((p.name || p.email).trim().slice(0, 1).toUpperCase())}</span>
-      <div class="team-wer"><b>${esc(p.name || p.email)}</b><small>${esc(p.email)} · ${p.letzte_anmeldung ? `zuletzt angemeldet ${dmy(berlinDay(p.letzte_anmeldung))}` : 'noch nie angemeldet'}</small></div>
-      ${admin ? '<span class="team-alles">Admin, sieht alles</span>' : `<div class="team-akt">
+      <div class="team-wer"><b>${esc(p.name || p.email)}</b><small>${esc(p.email)} · ${p.letzte_anmeldung ? `zuletzt angemeldet ${dmy(berlinDay(p.letzte_anmeldung))}` : 'noch nie angemeldet'} · ${p.handy_code ? 'Handy-Code aktiv' : 'Handy-Code noch nicht eingerichtet'}</small></div>
+      ${admin ? `<span class="team-alles">Admin, sieht alles</span>${p.handy_code ? '<div class="team-akt"><button type="button" class="btn ghost" data-code>Handy-Code zurücksetzen</button></div>' : ''}` : `<div class="team-akt">
         <button type="button" class="btn ghost" data-mail>Anmelde-Mail schicken</button>
         <button type="button" class="btn" data-auf aria-expanded="${auf}">${auf ? 'Fertig' : 'Bereiche ändern'}</button></div>`}
     </div>
-    ${admin ? '' : auf ? `${wahl(p.bereiche, 'b-' + p.email)}<div class="team-fuss"><button type="button" class="btn ghost-danger" data-weg>Aus dem Team entfernen</button></div>`
+    ${zurueck === p.email ? `<div class="note team-frage" role="alertdialog" aria-label="Handy-Code zurücksetzen">${icon('info')}<div><p><b>Handy-Code von ${esc(p.name || p.email)} zurücksetzen?</b> Danach reicht zum Anmelden wieder die E-Mail, bis ein neuer Code eingerichtet ist. Alle Geräte werden abgemeldet. Mach das nur, wenn du sicher weißt, dass die Bitte echt ist.</p>
+      <div class="team-akt"><button type="button" class="btn" data-code-nein>Abbrechen</button><button type="button" class="btn ghost-danger" data-code-ja>Zurücksetzen</button></div></div></div>` : ''}
+    ${admin ? '' : auf ? `${wahl(p.bereiche, 'b-' + p.email)}<div class="team-fuss">${p.handy_code ? '<button type="button" class="btn ghost" data-code>Handy-Code zurücksetzen</button>' : ''}<button type="button" class="btn ghost-danger" data-weg>Aus dem Team entfernen</button></div>`
     : `<p class="team-b-kurz">${namen.length ? esc(namen.join(', ')) : 'Noch kein Bereich freigeschaltet'}</p>`}
   </li>`;
 }
@@ -134,6 +137,19 @@ async function onClick(e) {
   if (e.target.closest('[data-auf]')) {
     offen = offen === p.email ? null : p.email; render();
     [...document.querySelectorAll('.team-p')].find((x) => x.dataset.email === p.email)?.querySelector('[data-auf]').focus();
+    return;
+  }
+  const karteVon = () => [...document.querySelectorAll('.team-p')].find((x) => x.dataset.email === p.email);
+  if (e.target.closest('[data-code]')) { zurueck = p.email; render(); karteVon().querySelector('[data-code-nein]').focus(); return; }
+  if (e.target.closest('[data-code-nein]')) { zurueck = null; render(); karteVon().querySelector('[data-code]')?.focus(); return; }
+  const ja = e.target.closest('[data-code-ja]');
+  if (ja) {
+    ja.disabled = true; ja.textContent = 'Wird zurückgesetzt …';
+    const r = await rufe({ aktion: 'code_zurueck', email: p.email });
+    zurueck = null;
+    if (!r.ok) { render(); toast(r.reason); return; }
+    await loadTeam();
+    toast(`Der Handy-Code von ${p.name || p.email} ist zurückgesetzt`);
     return;
   }
   const w = e.target.closest('[data-weg]');
