@@ -6,7 +6,6 @@ import { angezeigteWoche } from './wochenplan.js';
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const STILLE = 2200; // so lange darf eine Denkpause sein, danach wird gesendet
-const LISTE = { top: 'Wichtigste To-Dos', kopf: 'Oben unter dem Tag' };
 const SPALTE = { videos: 'Videos', podcast: 'Podcast', newsletter: 'Newsletter', story: 'Instagram Story', notiz: 'Notiz' };
 const PRIO = { 1: 'hoch', 2: 'mittel', 3: 'niedrig' };
 const OP_FELD = { titel: 'Titel', kunde: 'Kunde', rechnungsnr: 'Rechnungsnummer', betrag: 'Betrag', gestellt_am: 'Gestellt am', faellig_am: 'Frist', status: 'Status', bezahlt_am: 'Bezahlt am', notiz: 'Notiz' };
@@ -54,8 +53,7 @@ function bauen() {
       <textarea id="as-text" rows="1" maxlength="1500" placeholder="${SR ? 'Schreib oder sprich …' : 'Schreib, was du brauchst …'}" enterkeyhint="send"></textarea>
       ${SR ? `<button type="button" class="as-mic" id="as-mic" aria-label="Sprechen" aria-pressed="false">${icon('mic')}</button>` : ''}
       <button type="submit" class="as-senden" id="as-senden" aria-label="Senden" disabled>${icon('send')}</button>
-    </form>
-    <p class="as-fuss">Claude bekommt deine Nachricht und die Einträge dieser Bereiche.${SR ? ' Sprache wandelt dein Browser über Apple oder Google in Text um.' : ''} Gespeichert wird erst nach „Übernehmen“.</p>`;
+    </form>`;
   document.body.append(panel, fab);
   verlaufEl = $('#as-verlauf'); feld = $('#as-text');
 
@@ -142,7 +140,7 @@ function beschreiben(x) {
   }
   const plan = x.typ.startsWith('wp') ? 'Wochenplan' : 'Redaktionsplan';
   const weg = (von, nach) => `${tagName(von)} <span aria-label="nach">→</span> <b>${tagName(nach)}</b>`;
-  if (x.typ === 'wp_neu') return { art: 'Neu', was: esc(x.text), wo: `<b>${tagName(x.datum)}</b> · ${[plan, x.bereich !== 'top' && LISTE[x.bereich], x.prio && `Priorität ${PRIO[x.prio]}`, x.person && `für ${esc(x.person)}`].filter(Boolean).join(' · ')}` };
+  if (x.typ === 'wp_neu') return { art: 'Neu', was: esc(x.text), wo: `<b>${tagName(x.datum)}</b> · ${[plan, x.prio && `Priorität ${PRIO[x.prio]}`, x.person && `für ${esc(x.person)}`].filter(Boolean).join(' · ')}` };
   if (x.typ === 'rp_neu') return { art: 'Neu', was: esc(x.text), wo: `<b>${tagName(x.datum)}</b> · ${plan} · ${SPALTE[x.spalte]}` };
   if (x.typ === 'wp_verschieben') return { art: 'Verschieben', was: esc(x.text), wo: `${weg(x.von, x.nach)} · ${plan}` };
   if (x.typ === 'rp_verschieben') return { art: 'Verschieben', was: esc(x.text), wo: `${weg(x.von, x.nach)} · ${plan} · ${SPALTE[x.spalte]}` };
@@ -241,7 +239,7 @@ async function ansEnde(woche, tag, bereich) {
 async function wochenplan(x) {
   if (x.typ === 'wp_neu') {
     const woche = monday(x.datum), tag = weekday(x.datum);
-    const neu = pruefe(await sb.from('wp_items').insert({ woche, tag, bereich: x.bereich, text: x.text, prio: x.prio, zustaendig: x.person, position: await ansEnde(woche, tag, x.bereich) }).select().single());
+    const neu = pruefe(await sb.from('wp_items').insert({ woche, tag, bereich: 'top', text: x.text, prio: x.prio, zustaendig: x.person, position: await ansEnde(woche, tag, 'top') }).select().single());
     return async () => pruefe(await sb.from('wp_items').delete().eq('id', neu.id));
   }
   const alt = pruefe(await sb.from('wp_items').select('*').eq('id', x.id).maybeSingle());

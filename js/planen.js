@@ -1,5 +1,5 @@
 // Reels, Beiträge und Videos planen: Instagram, TikTok und Facebook über scheduled.so (Edge Function "scheduled-api"),
-// Threads über Storrito (Edge Function "storrito-api"). Storys plant js/stories.js. Die API-Schlüssel liegen nur in den Functions.
+// Threads (nur Text) direkt über die eigene Threads-App (Edge Function "threads-api"). Storys plant js/stories.js. Die API-Schlüssel liegen nur in den Functions.
 // Exporte: initPlanen(sb), openPlanen(datumISO?), ladeGeplante(sb, lo, hi), geplanteChips(liste)
 import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.js';
 import { captionVorschlag } from './caption.js';
@@ -30,7 +30,9 @@ export const vorschauHtml = (row, art = row?.art) => {
 };
 const PF_NAME = { instagram: 'Instagram', facebook_page: 'Facebook', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', threads: 'Threads' };
 const handle = (k) => (k?.label || '').replace(/^[A-Z]{2}@/, '@') || k?.name || '';
-const kontoFuer = (pf) => (pf === 'threads' ? storrito : konten || [])?.find((k) => k.plattform === pf && !k.getrennt);
+const kontoFuer = (pf) => (pf === 'threads' ? [threadsKonto].filter(Boolean) : konten || [])?.find((k) => k.plattform === pf && !k.getrennt);
+/** Threads läuft direkt über die eigene Threads-App (Edge Function "threads-api"), nur Text. */
+const vonThreads = (row) => row?.quelle === 'threads' || row?.daten?.quelle === 'threads';
 /** Kontoname für die Kanalseiten, null wenn nicht verbunden. Storys laufen über das Instagram-Konto bei Storrito. */
 export const kontoName = (pf, story) => { const k = story ? storrito.find((x) => x.plattform === 'instagram' && !x.getrennt) : kontoFuer(pf); return k ? handle(k) : null; };
 const MB = 1024 * 1024;
@@ -42,13 +44,14 @@ const TYPEN = {
 const KARUSSELL_MAX = 10;
 // Arten im Dialog: Trial-Reel ist ein Reel mit Schalter, nur mit Instagram
 const ARTEN = [['reel', 'Reel/Video', 'reel'], ['trial', 'Trial-Reel', 'reel'], ['beitrag', 'Bild', 'bild'], ['karussell', 'Karussell', 'bild']];
-export const STATUS = { draft: 'Entwurf', scheduled: 'geplant', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
+export const STATUS = { draft: 'Entwurf', scheduled: 'geplant', publishing: 'wird gepostet', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
 export const WEG = new Set(['deleted', 'soft_deleted', 'cancelled', 'canceled']);
 export const FEHLER = new Set(['failed', 'validation_failed', 'linkedin_limit_exceeded']);
 
 let sb, dlg;
 let konten = null; // scheduled.so: [{id,label,platform,plattform,name,instagram}]
 let storrito = []; // Storrito: [{id,plattform,name,getrennt,facebook,…}]
+let threadsKonto = null; // {id:'threads', plattform:'threads', name:'@…'} sobald die Threads-App verbunden ist
 let kontenLauf = null;
 let s = null;      // Zustand des offenen Dialogs
 
@@ -99,7 +102,7 @@ async function openGeplant(id) {
   const { data: row, error } = await sb.from('geplante_posts').select('*').eq('id', id).maybeSingle();
   if (error || !row) { toast('Eintrag nicht gefunden'); return; }
   // Storys und Threads-Beiträge zeigt js/stories.js
-  if (row.storrito_id) { window.dispatchEvent(new CustomEvent('storrito:oeffnen', { detail: row })); return; }
+  if (row.storrito_id || vonThreads(row)) { window.dispatchEvent(new CustomEvent('storrito:oeffnen', { detail: row })); return; }
   const t = row.geplant_fuer ? new Date(row.geplant_fuer) : null;
   s = neuerZustand({
     row,
@@ -137,7 +140,7 @@ const mitThreads = () => s?.plattformen.includes('threads');
 const mitScheduled = () => s?.plattformen.some((p) => p !== 'threads');
 const nurThreads = () => mitThreads() && !mitScheduled();
 const maxText = () => (nurThreads() ? MAX_THREADS : MAX);
-const artName = (art, trial, pfs = []) => (art === 'story' ? 'Story' : art === 'karussell' ? 'Karussell' : art === 'reel' ? (trial ? 'Trial-Reel' : pfs.length && pfs.every((p) => p === 'youtube' || p === 'threads') ? 'Video' : 'Reel') : 'Beitrag');
+const artName = (art, trial, pfs = []) => (art === 'text' ? 'Text' : art === 'story' ? 'Story' : art === 'karussell' ? 'Karussell' : art === 'reel' ? (trial ? 'Trial-Reel' : pfs.length && pfs.every((p) => p === 'youtube' || p === 'threads') ? 'Video' : 'Reel') : 'Beitrag');
 const istFertig = () => s?.row?.status === 'published';
 const istEntwurf = () => s?.row?.status === 'draft';
 
@@ -146,7 +149,7 @@ const istEntwurf = () => s?.row?.status === 'draft';
 export async function ladeGeplante(client, lo, hi) {
   const c = client || sb;
   const { data, error } = await c.from('geplante_posts')
-    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,storrito_id,plattformen:daten->connections')
+    .select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,storrito_id,quelle:daten->>quelle,plattformen:daten->connections')
     .gte('geplant_fuer', lo).lte('geplant_fuer', hi).order('geplant_fuer');
   if (error) return [];
   return data.filter((r) => !WEG.has(r.status));
@@ -166,6 +169,7 @@ export async function umplanen(row, tag, zeit) {
     return error ? { ok: false, reason: error.message } : { ok: true };
   }
   if (Date.parse(wann) < Date.now() + 3 * 60e3) return { ok: false, reason: `${zeit} Uhr ist an diesem Tag schon vorbei. Bitte im Eintrag eine spätere Uhrzeit wählen.` };
+  if (vonThreads(row)) return { ...(await rufe('threads-api', 'umplanen', { id: row.id, wann })), dienst: 'Threads' };
   const r = row.storrito_id ? await rufe('storrito-api', 'umplanen', { id: row.id, wann }) : await call('post_update', { id: row.id, scheduled_for: wann });
   return { ...r, dienst: row.storrito_id ? 'Storrito' : 'scheduled.so' };
 }
@@ -201,9 +205,10 @@ const ohneToken = (r) => /SCHEDULED_API_TOKEN/.test(r?.reason || '');
 
 /** Verbundene Konten beider Dienste, einmal je Sitzung. Fehlgeschlagenes wird beim nächsten Mal neu versucht. */
 export function holeKonten() {
-  kontenLauf ||= Promise.all([rufe(FN, 'connections'), rufe('storrito-api', 'konten')]).then(([a, b]) => {
+  kontenLauf ||= Promise.all([rufe(FN, 'connections'), rufe('storrito-api', 'konten'), rufe('threads-api', 'status')]).then(([a, b, t]) => {
     if (a.ok) konten = a.connections || [];
     if (b.ok) storrito = b.konten || [];
+    threadsKonto = t.ok && t.verbunden ? { id: 'threads', plattform: 'threads', name: t.name ? '@' + t.name : 'Threads' } : null;
     if (!a.ok || !b.ok) kontenLauf = null;
     return {
       scheduledFehler: a.ok ? null : ohneToken(a) ? 'Scheduled ist noch nicht verbunden. Es fehlt der API-Schlüssel in Supabase (Secret SCHEDULED_API_TOKEN).' : 'Konten konnten nicht geladen werden: ' + a.reason,
@@ -218,7 +223,7 @@ async function ladeKonten() {
   if (!s) return;
   if (r.scheduledFehler) {
     s.msg = { art: 'err', text: r.scheduledFehler };
-    s.keinZugang = !storrito.some((k) => k.plattform === 'threads');
+    s.keinZugang = !threadsKonto;
     konten ||= [];
     zeichne();
     return;
@@ -403,10 +408,11 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   if (caption.length > maxText()) return setMsg('err', `Der Text ist ${caption.length - maxText()} Zeichen zu lang.`);
   const neu = !s.row;
   const conns = s.plattformen.filter((p) => p !== 'threads').map((p) => { const k = kontoFuer(p); return k ? { id: k.id, label: k.label || k.name, plattform: p } : null; }).filter(Boolean);
-  if (neu && !conns.length && !mitThreads()) return setMsg('err', 'Bitte oben mindestens eine Plattform wählen.');
-  if (neu && !karussell && !s.mediaId && !s.datei && !s.link) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video wählen.' : 'Bitte zuerst ein Bild wählen.');
-  if (neu && modus === 'entwurf' && mitThreads()) return setMsg('err', 'Threads kennt keine Entwürfe. Bitte Threads abwählen oder gleich planen.');
   const karussell = s.art === 'karussell';
+  if (neu && !conns.length && !mitThreads()) return setMsg('err', 'Bitte oben mindestens eine Plattform wählen.');
+  if (neu && conns.length && !karussell && !s.mediaId && !s.datei && !s.link) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video wählen.' : 'Bitte zuerst ein Bild wählen.');
+  if (neu && modus === 'entwurf' && mitThreads()) return setMsg('err', 'Threads kennt keine Entwürfe. Bitte Threads abwählen oder gleich planen.');
+  if (neu && nurThreads() && !caption.trim()) return setMsg('err', 'Bitte einen Text für Threads schreiben.');
   if (neu && karussell && s.dateien.length < 2) return setMsg('err', 'Ein Karussell braucht mindestens 2 Bilder oder Videos.');
   if (mitYT() && modus === 'planen' && !s.ytTitel.trim()) { setMsg('err', 'Bitte einen Titel für YouTube eintragen.'); $('#gp-yt-titel', dlg)?.focus(); return; }
   const threadsText = (s.threadsText.trim() || caption).trim();
@@ -452,13 +458,8 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
       }
       if (mitThreads()) {
         teil = conns.length > 0;
-        if (!s.storritoUrl) {
-          if (s.datei) {
-            s.upload = { p: 0, text: 'Wird für Threads hochgeladen …' }; zeichneFortschritt();
-            s.storritoUrl = await zuStorrito(s.datei, (p) => { if (s) { s.upload = { p, text: 'Wird für Threads hochgeladen …' }; zeichneFortschritt(); } });
-          } else s.storritoUrl = { link: s.link, video: true, name: s.medienName };
-        }
-        const th = await rufe('storrito-api', 'threads_planen', { id: s.threadsId, ...(s.sofort ? { sofort: true } : { wann: when }), text: threadsText, medium: s.storritoUrl });
+        // Threads bekommt nur den Text, direkt über die eigene Threads-App
+        const th = await rufe('threads-api', 'planen', { id: s.threadsId, ...(s.sofort ? { sofort: true } : { wann: when }), text: threadsText });
         if (!th.ok) throw new Error(th.reason);
         r = r.row ? r : th;
       }
@@ -522,7 +523,6 @@ function onClick(e) {
     if (art === s.art) { s.trial = wahl === 'trial'; zeichneArt(); zeichneTrial(); return; }
     s.art = art; s.trial = wahl === 'trial';
     if (s.art !== 'reel') s.plattformen = s.plattformen.filter((p) => p !== 'youtube');
-    if (s.art === 'karussell') s.plattformen = s.plattformen.filter((p) => p !== 'threads');
     if (s.preview) URL.revokeObjectURL(s.preview);
     s.dateien.forEach((d) => URL.revokeObjectURL(d.preview));
     Object.assign(s, { mediaId: null, datei: null, preview: null, upload: null, medienName: '', link: null, storritoUrl: null, dateien: [], vorschlag: null });
@@ -534,7 +534,7 @@ function onClick(e) {
     s.plattformen = s.plattformen.includes(p) ? s.plattformen.filter((x) => x !== p) : Object.keys(PF).filter((x) => x === p || s.plattformen.includes(x));
     if (!s.vonKanal) localStorage.setItem(LS_PF, JSON.stringify(s.plattformen));
     if (!mitIG()) s.trial = false;
-    zeichnePlattformen(); zeichneArt(); zeichneTrial(); zeichneExtra(); zeichneZaehler(); zeichneKnoepfe();
+    zeichnePlattformen(); zeichneNurText(); zeichneArt(); zeichneTrial(); zeichneExtra(); zeichneZaehler(); zeichneKnoepfe();
     return;
   }
   if (b.dataset.wann) { s.sofort = b.dataset.wann === 'sofort'; zeichneWann(); zeichneKnoepfe(); return; }
@@ -604,14 +604,14 @@ function zeichne() {
         <div id="gp-pf"></div>
       </div>
 
-      <div class="gp-row">
+      <div class="gp-row" id="gp-art-row">
         <span class="gp-l" id="gp-art-l">Art</span>
         <div id="gp-art"></div>
       </div>
 
       <div id="gp-trial-box"></div>
 
-      <div class="gp-row gp-top">
+      <div class="gp-row gp-top" id="gp-medium-row">
         <span class="gp-l">${s.art === 'reel' ? 'Video' : s.art === 'karussell' ? 'Dateien' : 'Bild'}</span>
         <div id="gp-medium"></div>
       </div>
@@ -634,7 +634,15 @@ function zeichne() {
     </div>
     <footer class="gp-f" id="gp-f"></footer>
   </form>`;
-  zeichneMsg(); zeichnePlattformen(); zeichneArt(); zeichneTrial(); zeichneMedium(); zeichneExtra(); zeichneZaehler(); zeichneVorschlag(); zeichneWann(); zeichneKnoepfe();
+  zeichneMsg(); zeichnePlattformen(); zeichneNurText(); zeichneArt(); zeichneTrial(); zeichneMedium(); zeichneExtra(); zeichneZaehler(); zeichneVorschlag(); zeichneWann(); zeichneKnoepfe();
+}
+
+/** Nur Threads gewählt: dann gibt es nur Text, ohne Art und ohne Datei. */
+function zeichneNurText() {
+  if (!s) return;
+  const nur = nurThreads() && !s.row;
+  ['#gp-art-row', '#gp-medium-row', '#gp-trial-box'].forEach((id) => { const el = $(id, dlg); if (el) el.hidden = nur; });
+  const ta = $('#gp-caption', dlg); if (ta) ta.placeholder = nur ? 'Text für Threads, höchstens 500 Zeichen' : 'Caption mit Hashtags';
 }
 
 /** Art: Reel/Video, Trial-Reel (nur mit Instagram), Bild, Karussell. */
@@ -683,7 +691,7 @@ function zeichneExtra() {
       <span class="gp-hint">Der Text oben wird zur Beschreibung.</span></div></div>` : ''}
     ${mitThreads() && !s.row ? `<div class="gp-row gp-top"><label class="gp-l" for="gp-th-text">Threads</label><div class="gp-cap">
       ${nurThreads() ? '' : `<textarea class="input gp-kurz" id="gp-th-text" rows="3" maxlength="${MAX_THREADS}" placeholder="Eigener Text für Threads. Leer lassen, dann gilt der Text oben.">${esc(s.threadsText)}</textarea><div class="gp-count num" id="gp-th-n">${s.threadsText.length} / ${MAX_THREADS}</div>`}
-      <span class="gp-hint">Threads bekommt das Bild oder Video im Hochformat 9:16 und lässt sich nach dem Planen nur noch löschen.</span></div></div>` : ''}`;
+      <span class="gp-hint">Threads bekommt nur den Text, ohne Bild oder Video. Nach dem Planen lässt er sich noch verschieben oder löschen.</span></div></div>` : ''}`;
 }
 
 function zeichnePlattformen() {
@@ -696,10 +704,9 @@ function zeichnePlattformen() {
     const an = s.plattformen.includes(p);
     const fehlt = geladen && !k;
     const nurVideo = p === 'youtube' && s.art !== 'reel';
-    const keinKarussell = p === 'threads' && s.art === 'karussell';
-    const aus = fix || !geladen || fehlt || nurVideo || keinKarussell;
-    const unter = fehlt ? 'nicht verbunden' : nurVideo ? 'nur Videos' : keinKarussell ? 'kein Karussell' : k ? handle(k) : '';
-    return `<button type="button" class="gp-pfb ${an && !fehlt ? 'an' : ''}" data-pf="${p}" aria-pressed="${an && !fehlt}" ${aus ? 'disabled' : ''} title="${esc(fehlt ? `${PF[p].name} ist bei ${p === 'threads' ? 'Storrito' : 'scheduled.so'} nicht verbunden` : PF[p].name)}">
+    const aus = fix || !geladen || fehlt || nurVideo;
+    const unter = fehlt ? 'nicht verbunden' : nurVideo ? 'nur Videos' : p === 'threads' ? 'nur Text' : k ? handle(k) : '';
+    return `<button type="button" class="gp-pfb ${an && !fehlt ? 'an' : ''}" data-pf="${p}" aria-pressed="${an && !fehlt}" ${aus ? 'disabled' : ''} title="${esc(fehlt ? (p === 'threads' ? 'Threads ist noch nicht verbunden. Ein Admin verbindet es auf der Seite Threads.' : `${PF[p].name} ist bei scheduled.so nicht verbunden`) : PF[p].name)}">
       <span class="gp-pfi">${appIcon(p)}<span class="gp-haken" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span></span><b>${PF[p].name}</b><small>${esc(unter || '\u00a0')}</small></button>`;
   }).join('')}</div>`;
 }

@@ -282,14 +282,16 @@ function openDetail(row) {
   s = { row, busy: false, sicher: false, msg: null };
   zeichneDetail();
   if (!dlg.open) dlg.showModal();
-  if (row.status !== 'scheduled' && row.vorschau_url) return;
-  rufe('storrito-api', 'status', { id: row.id }).then((r) => {
+  if (row.status !== 'scheduled' && (row.vorschau_url || row.daten?.quelle === 'threads')) return;
+  rufe(dienst(row), 'status', { id: row.id }).then((r) => {
     if (!s?.row || s.row.id !== row.id || !r.ok || !r.row) return;
     const neu = r.row.status !== row.status;
     s.row = r.row; if (!s.busy) zeichneDetail();
     if (neu) window.dispatchEvent(new CustomEvent('geplant:geaendert'));
   });
 }
+/** Text-Beiträge für Threads laufen direkt über die Threads-App, alles andere über Storrito. */
+const dienst = (row) => (row.daten?.quelle === 'threads' ? 'threads-api' : 'storrito-api');
 function zeichneDetail() {
   const r = s.row, story = r.art === 'story', pfs = (r.daten?.connections || []).map((c) => c.plattform);
   const wann = r.geplant_fuer ? `${dmy(berlinDay(r.geplant_fuer))}, ${berlinTime(r.geplant_fuer)} Uhr` : '';
@@ -298,7 +300,7 @@ function zeichneDetail() {
       <button type="button" class="btn ghost icon" data-act="zu" aria-label="Schließen">${icon('close')}</button></header>
     <div class="st-detail"><div id="st-msg"></div>
       ${r.fehler ? `<div class="note gp-note err">${icon('info')}<span>${esc(r.fehler)}</span></div>` : ''}
-      ${r.vorschau_url ? `<img class="st-fertig-bild" src="${esc(r.vorschau_url)}" alt="Vorschau" referrerpolicy="no-referrer">` : r.status === 'scheduled' ? '<p>Storrito erstellt die Vorschau, das dauert ein paar Minuten.</p>' : ''}
+      ${r.vorschau_url ? `<img class="st-fertig-bild" src="${esc(r.vorschau_url)}" alt="Vorschau" referrerpolicy="no-referrer">` : r.status === 'scheduled' && dienst(r) === 'storrito-api' ? '<p>Storrito erstellt die Vorschau, das dauert ein paar Minuten.</p>' : ''}
       ${r.caption ? `<p>${esc(r.caption)}</p>` : ''}<p><b>${r.status === 'published' ? 'Gepostet' : 'Geplant für'}</b> ${wann}</p>
       ${verschiebbar(r) ? `<div class="gp-when"><label class="sr" for="st-datum">Neuer Tag</label><input type="date" class="input num" id="st-datum" value="${berlinDay(r.geplant_fuer)}" min="${today()}"><label class="sr" for="st-zeit">Neue Uhrzeit</label><input type="time" class="input num" id="st-zeit" value="${berlinTime(r.geplant_fuer)}" step="300"><button type="button" class="btn" data-act="umplanen" ${s.busy ? 'disabled' : ''}>${s.zieht ? 'Wird umgeplant …' : 'Umplanen'}</button></div>` : ''}
       ${r.permalink ? `<p><a href="${esc(r.permalink)}" target="_blank" rel="noopener">Auf ${story ? 'Instagram' : 'Threads'} ansehen</a></p>` : ''}</div>
@@ -324,7 +326,7 @@ async function loeschen() {
   if (s.busy) return;
   if (!s.sicher) { s.sicher = true; zeichneDetail(); return; }
   s.busy = true; s.msg = null; zeichneDetail();
-  const r = await rufe('storrito-api', 'loeschen', { id: s.row.id });
+  const r = await rufe(dienst(s.row), 'loeschen', { id: s.row.id });
   if (!s) return;
   s.busy = false;
   if (!r.ok) { s.sicher = false; s.msg = 'Löschen fehlgeschlagen: ' + r.reason; zeichneDetail(); return; }

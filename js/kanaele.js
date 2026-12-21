@@ -161,7 +161,7 @@ async function terminSpeichern(e) {
 function liste(rows, k) {
   return `<ul class="kn-liste">${rows.map((r) => {
     const tag = r.geplant_fuer ? berlinDay(r.geplant_fuer) : null;
-    const art = r.art === 'story' ? 'Story' : r.art === 'karussell' ? 'Karussell' : r.art === 'reel' ? (k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    const art = r.art === 'text' ? 'Text' : r.art === 'story' ? 'Story' : r.art === 'karussell' ? 'Karussell' : r.art === 'reel' ? (k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
     // Alle Kanäle des Beitrags zeigen, nicht nur die anderen: sonst wirkt ein Instagram+Facebook-Reel wie ein reiner Facebook-Beitrag
     const andere = [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))];
     return `<li><button type="button" class="kn-zeile" data-gp="${esc(r.id)}">

@@ -192,7 +192,7 @@ async function online(box, gilt) {
   Object.assign(D, { nl, rp, gp, ig });
   const eigene = new Set(gp.map((r) => r.storrito_id).filter(Boolean));
   const l = [
-    ...gp.map((r) => ({ z: r.geplant_fuer, bild: r.storrito_id ? r.vorschau_url : medienVon(r).find((a) => a.type !== 'video')?.url || null, art: r.art === 'story' ? 'Story' : r.art === 'reel' ? 'Reel' : r.art === 'karussell' ? 'Karussell' : 'Beitrag', text: (r.caption || '').split('\n')[0], pf: r.art === 'story' ? ['instagram'] : [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))], attr: `data-gp="${esc(r.id)}"` })),
+    ...gp.map((r) => ({ z: r.geplant_fuer, bild: r.storrito_id ? r.vorschau_url : medienVon(r).find((a) => a.type !== 'video')?.url || null, art: r.art === 'text' ? 'Text' : r.art === 'story' ? 'Story' : r.art === 'reel' ? 'Reel' : r.art === 'karussell' ? 'Karussell' : 'Beitrag', text: (r.caption || '').split('\n')[0], pf: r.art === 'story' ? ['instagram'] : [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))], attr: `data-gp="${esc(r.id)}"` })),
     ...st.filter((r) => !eigene.has(r.id)).map((r) => ({ z: r.geplant_fuer, bild: r.vorschau_url, art: 'Story', text: 'Direkt in Storrito geplant', pf: ['instagram'], href: '#stories' })),
     ...nl.filter((n) => !n.gesendet_am && n.geplant_fuer > jetzt).map((n) => ({ z: n.geplant_fuer, art: 'Newsletter', text: nlName(n.name), pf: [], attr: `data-nl="${esc(n.id)}"` })),
   ].sort((a, b) => Date.parse(a.z) - Date.parse(b.z));

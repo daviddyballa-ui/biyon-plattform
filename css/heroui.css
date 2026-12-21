@@ -311,7 +311,14 @@ select.select, select.input {
 .day.today .day-h h2 { color: #fff; }
 .day.today .day-h span { color: rgba(255, 255, 255, .78); }
 .day.past .day-h h2, .day.past .day-h span { opacity: .7; }
-@media (max-width: 760px) { .week { grid-template-columns: 1fr; overflow: visible; } }
+/* Handy: jeder Tag ist eine eigene runde Karte */
+@media (max-width: 760px) {
+  .week { grid-template-columns: 1fr; gap: 12px; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .day { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .day:last-child { border-right: 1px solid var(--line); }
+  .day.past { background: #fafafa; }
+  .day-h { border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+}
 
 /* Wochenplan: Abschnittslabel und "Aufgabe hinzufügen" passen in schmale Spalten */
 .sec-mark { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-size: 11.5px; }

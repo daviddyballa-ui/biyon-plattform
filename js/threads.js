@@ -1,12 +1,12 @@
 // Threads-Woche: sieben Tage nebeneinander vorbereiten und mit einem Klick planen. Darunter Ideen aus englischen
 // Threads- und X-Beiträgen, übersetzt und in Biyons Worten (Edge Function "threads-ideen", montags früh per Cron).
-// Storrito kann Threads nur mit Medium posten: Aus dem Kernsatz entsteht deshalb eine Textkarte, gezeichnet in storrito-api (karteHtml).
-import { $, $$, esc, icon, toast, today, addDays, monday, weekday, isoWeek, rangeLabel, berlinDay, berlinTime, dm, nf, TAGE, debounce } from './util.js';
-import { berlinISO, openPlanen, rufe, STATUS, WEG, FEHLER } from './planen.js';
+// Gepostet wird nur Text, direkt über die eigene Threads-App (Edge Function "threads-api", pünktlich per Cron).
+import { $, esc, icon, toast, today, addDays, monday, weekday, isoWeek, rangeLabel, berlinDay, berlinTime, dm, nf, TAGE, debounce } from './util.js';
+import { berlinISO, rufe, STATUS, WEG, FEHLER } from './planen.js';
+import { zugang } from './rechte.js';
 
-const MAX = 500, MAX_KARTE = 120;
-const STILE = { creme: 'Creme', beere: 'Beere', abend: 'Abend', nacht: 'Nacht' };
-let sb, woche = null, entwuerfe = new Map(), geplant = [], ideen = [], laeuft = null;
+const MAX = 500;
+let sb, woche = null, entwuerfe = new Map(), geplant = [], ideen = [], laeuft = null, konto = null;
 const auftrag = new Map(); // Tag → UUID, damit ein zweiter Versuch nichts doppelt anlegt
 
 export function initThreads(client) {
@@ -16,14 +16,16 @@ export function initThreads(client) {
   view.addEventListener('input', (e) => { const k = e.target.closest('.th-tag'); if (k && e.target.dataset.f) aendern(k, e.target); });
   const neu = debounce(() => { if (!view.hidden && !laeuft && !document.activeElement?.closest('.th-tag')) ladeThreads(); }, 400);
   sb.channel('threads-woche').on('postgres_changes', { event: '*', schema: 'public', table: 'threads_entwuerfe' }, neu).subscribe();
+  // Rückkehr vom Threads-Login
+  const q = new URLSearchParams(location.search), erg = q.get('threads');
+  if (erg) {
+    q.delete('threads');
+    history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '') + location.hash);
+    toast({ ok: 'Threads ist verbunden', abgebrochen: 'Der Threads-Login wurde abgebrochen', abgelaufen: 'Der Login hat zu lange gedauert. Bitte noch einmal starten.' }[erg] || 'Der Threads-Login hat nicht geklappt. Bitte noch einmal versuchen.');
+  }
 }
-const entwurf = (d) => entwuerfe.get(d) || { datum: d, zeit: '18:00', text: '', karte: '', stil: Object.keys(STILE)[weekday(d) % 4], idee_id: null };
-/** Ohne eigenen Kartentext nimmt die Karte den ersten Satz. */
-const kartentext = (x) => {
-  if (x.karte.trim()) return x.karte.trim();
-  const satz = (x.text.trim().split('\n')[0].match(/^.+?[.!?…](?=\s|$)/) || [x.text.trim().split('\n')[0]])[0];
-  return satz.length > MAX_KARTE ? satz.slice(0, satz.lastIndexOf(' ', MAX_KARTE - 1)) + ' …' : satz;
-};
+const entwurf = (d) => entwuerfe.get(d) || { datum: d, zeit: '18:00', text: '', idee_id: null };
+const zeichen = (t) => [...t].length;
 const amTag = (d) => geplant.filter((g) => berlinDay(g.geplant_fuer) === d);
 const tage = () => Array.from({ length: 7 }, (_, i) => addDays(woche, i));
 const vorbei = (d, zeit) => Date.parse(berlinISO(d, zeit)) < Date.now() + 3 * 60e3;
@@ -34,12 +36,14 @@ const bereit = () => offen().filter((d) => entwurf(d).text.trim());
 export async function ladeThreads() {
   // Am Wochenende gleich die nächste Woche zeigen
   woche ||= addDays(monday(today()), weekday(today()) >= 5 ? 7 : 0);
-  const [a, b, c, d] = await Promise.all([
+  const [a, b, c, d, k] = await Promise.all([
     sb.from('threads_entwuerfe').select('*').gte('datum', woche).lte('datum', addDays(woche, 6)),
     sb.from('geplante_posts').select('id,caption,geplant_fuer,status,plattformen:daten->connections').gte('geplant_fuer', addDays(woche, -1)).lte('geplant_fuer', addDays(woche, 8)).order('geplant_fuer'),
     sb.from('threads_ideen').select('*').eq('status', 'neu').order('created_at', { ascending: false }).limit(40),
     sb.from('plattform_sync').select('letzter_lauf,info').eq('quelle', 'threads_ideen').maybeSingle(),
+    rufe('threads-api', 'status'),
   ]);
+  konto = k.ok ? k : { verbunden: false, fehler: k.reason };
   if (!$('#th-woche')) return;
   if (a.error || b.error) { $('#th-woche').innerHTML = `<div class="note">${icon('info')}<span>Die Woche konnte nicht geladen werden: ${esc((a.error || b.error).message)}</span></div>`; return; }
   entwuerfe = new Map(a.data.map((x) => [x.datum, x]));
@@ -54,15 +58,27 @@ function zeichneWoche() {
   box.innerHTML = `<div class="panel-h"><h2>Woche ${isoWeek(woche)}</h2><span class="sub">${rangeLabel(woche, addDays(woche, 6))}</span>
       <button type="button" class="btn icon" data-th="zurueck" aria-label="Vorige Woche">${icon('left')}</button><button type="button" class="btn icon" data-th="weiter" aria-label="Nächste Woche">${icon('right')}</button>
       <span class="spacer"></span><span id="th-knoepfe" class="th-knoepfe"></span></div>
+    ${kontoHtml()}
     <div class="th-woche">${tage().map(tagHtml).join('')}</div>`;
   tage().forEach((d) => nachziehen(d));
   zeichneKnoepfe();
+}
+/** Verbindung zur Threads-App: ohne sie lässt sich nichts planen. */
+function kontoHtml() {
+  if (!konto) return '';
+  if (konto.verbunden) return `<p class="th-konto">${icon('check')}<span>Postet direkt als <b>@${esc(konto.name || 'threads')}</b>, nur Text</span>${zugang().admin ? '<button type="button" class="btn ghost" data-th="trennen">Trennen</button>' : ''}</p>`;
+  const admin = zugang().admin;
+  const text = konto.fehler ? `Der Threads-Zugang antwortet nicht: ${esc(konto.fehler)}`
+    : !konto.eingerichtet ? 'Threads ist noch nicht eingerichtet. Es fehlen die Schlüssel der Threads-App in Supabase.'
+    : admin ? 'Threads ist noch nicht verbunden. Einmal anmelden, danach postet die Plattform die Texte pünktlich selbst.'
+    : 'Threads ist noch nicht verbunden. Das kann nur ein Admin einrichten.';
+  return `<div class="note th-verbinden">${icon('info')}<span>${text}</span>${admin && konto.eingerichtet && !konto.fehler ? '<button type="button" class="btn primary" data-th="verbinden">Mit Threads verbinden</button>' : ''}</div>`;
 }
 function zeichneKnoepfe() {
   const b = $('#th-knoepfe'); if (!b) return;
   const n = bereit().length, frei = offen().length - n;
   b.innerHTML = laeuft ? `<span class="sub" role="status">${laeuft}</span>` : `${frei && ideen.length ? `<button type="button" class="btn" data-th="fuellen">${icon('bulb')}Leere Tage füllen</button>` : ''}
-    <button type="button" class="btn primary" data-th="planen" ${n ? '' : 'disabled'}>${n > 1 ? `Alle ${n} planen` : n ? 'Beitrag planen' : 'Woche planen'}</button>`;
+    <button type="button" class="btn primary" data-th="planen" ${n && konto?.verbunden ? '' : 'disabled'}>${n > 1 ? `Alle ${n} planen` : n ? 'Beitrag planen' : 'Woche planen'}</button>`;
 }
 function tagHtml(d) {
   const posts = amTag(d), kopf = `<b>${TAGE[weekday(d)]}</b><span>${dm(d)}</span>`;
@@ -72,23 +88,17 @@ function tagHtml(d) {
   return `<article class="th-tag" data-d="${d}"><header>${kopf}<label class="sr" for="th-z-${d}">Uhrzeit</label><input type="time" class="input num" id="th-z-${d}" data-f="zeit" value="${esc(x.zeit)}" step="300"></header>
     <label class="sr" for="th-t-${d}">Text für ${TAGE[weekday(d)]}</label><textarea class="input" id="th-t-${d}" data-f="text" rows="7" placeholder="Text schreiben oder unten eine Idee übernehmen">${esc(x.text)}</textarea>
     <div class="th-zahl num" data-zahl></div>
-    <div class="th-karte"><div class="th-bild stil-${esc(x.stil)}" data-bild></div>
-      <div><label for="th-k-${d}">Text auf der Karte</label><textarea class="input" id="th-k-${d}" data-f="karte" rows="3" maxlength="${MAX_KARTE}" placeholder="Automatisch der erste Satz">${esc(x.karte)}</textarea>
-        <div class="th-stile" role="group" aria-label="Farbe der Karte">${Object.entries(STILE).map(([k, l]) => `<button type="button" class="stil-${k}" data-stil="${k}" aria-pressed="${x.stil === k}" aria-label="${l}" title="${l}"></button>`).join('')}</div></div></div>
-    <button type="button" class="btn ghost" data-th="bild">Eigenes Bild oder Video nehmen</button>
     <div class="th-msg" data-msg aria-live="polite"></div></article>`;
 }
 function zeichneTag(d, msg) {
   const el = $(`#th-woche .th-tag[data-d="${d}"]`); if (!el) return;
   el.outerHTML = tagHtml(d); nachziehen(d, msg);
 }
-/** Zähler und Kartenvorschau, ohne das Textfeld neu zu zeichnen. */
+/** Zähler, ohne das Textfeld neu zu zeichnen. */
 function nachziehen(d, msg) {
   const el = $(`#th-woche .th-tag[data-d="${d}"]`), z = el && $('[data-zahl]', el); if (!z) return;
-  const x = entwurf(d), n = x.text.length, t = kartentext(x);
+  const n = zeichen(entwurf(d).text.trim());
   z.textContent = n ? `${n} / ${MAX}` : ''; z.classList.toggle('zuviel', n > MAX);
-  const b = $('[data-bild]', el); b.className = `th-bild stil-${x.stil}`;
-  b.innerHTML = `<span style="font-size:${(t.length <= 40 ? 150 : t.length <= 80 ? 122 : t.length <= 130 ? 98 : 82) / 10}px">${esc(t)}</span>`;
   if (msg != null) $('[data-msg]', el).textContent = msg;
 }
 function aendern(k, feld) {
@@ -105,8 +115,8 @@ function setze(d, x) {
 async function speichere(d) {
   clearTimeout(uhren.get(d)); uhren.delete(d);
   const x = entwuerfe.get(d); if (!x) return true;
-  const { error } = x.text.trim() || x.karte.trim()
-    ? await sb.from('threads_entwuerfe').upsert({ datum: d, zeit: x.zeit, text: x.text.slice(0, 2000), karte: x.karte.slice(0, 200), stil: x.stil, idee_id: x.idee_id || null, updated_at: new Date().toISOString() }, { onConflict: 'datum' })
+  const { error } = x.text.trim()
+    ? await sb.from('threads_entwuerfe').upsert({ datum: d, zeit: x.zeit, text: x.text.slice(0, 2000), idee_id: x.idee_id || null, updated_at: new Date().toISOString() }, { onConflict: 'datum' })
     : await sb.from('threads_entwuerfe').delete().eq('datum', d);
   if (error) nachziehen(d, 'Nicht gespeichert: ' + error.message);
   return !error;
@@ -115,11 +125,12 @@ async function speichere(d) {
 /* ---------- Planen ---------- */
 async function planen() {
   const liste = bereit(); if (!liste.length || laeuft) return;
+  if (!konto?.verbunden) { toast('Bitte zuerst Threads verbinden'); return; }
   // Erst alles prüfen, damit nicht die halbe Woche geplant wird
   let schlecht = null;
   for (const d of liste) {
     const x = entwurf(d);
-    const m = x.text.trim().length > MAX ? `Der Text ist ${x.text.trim().length - MAX} Zeichen zu lang.` : vorbei(d, x.zeit) ? `${x.zeit} Uhr ist schon vorbei. Bitte eine spätere Uhrzeit wählen.` : '';
+    const m = zeichen(x.text.trim()) > MAX ? `Der Text ist ${zeichen(x.text.trim()) - MAX} Zeichen zu lang.` : vorbei(d, x.zeit) ? `${x.zeit} Uhr ist schon vorbei. Bitte eine spätere Uhrzeit wählen.` : '';
     nachziehen(d, m); if (m) schlecht ||= d;
   }
   if (schlecht) { $(`#th-woche .th-tag[data-d="${schlecht}"]`)?.scrollIntoView({ block: 'center' }); toast('Bitte erst die markierten Tage prüfen'); return; }
@@ -129,7 +140,7 @@ async function planen() {
     await speichere(d);
     const x = entwurf(d);
     if (!auftrag.has(d)) auftrag.set(d, crypto.randomUUID());
-    const r = await rufe('storrito-api', 'threads_planen', { id: auftrag.get(d), wann: berlinISO(d, x.zeit), text: x.text.trim(), karte: { text: kartentext(x), stil: x.stil } });
+    const r = await rufe('threads-api', 'planen', { id: auftrag.get(d), wann: berlinISO(d, x.zeit), text: x.text.trim() });
     if (!r.ok) { fehler.push([d, r.reason]); continue; }
     gut++; auftrag.delete(d); entwuerfe.delete(d);
     geplant.push({ id: r.row.id, caption: r.row.caption, geplant_fuer: r.row.geplant_fuer, status: r.row.status });
@@ -156,7 +167,7 @@ function zeichneIdeen(sync) {
 }
 /** Idee auf einen Tag legen. */
 async function nimm(idee, d) {
-  setze(d, { ...entwurf(d), text: idee.biyon_text, karte: (idee.karte || '').slice(0, MAX_KARTE), idee_id: idee.id });
+  setze(d, { ...entwurf(d), text: idee.biyon_text, idee_id: idee.id });
   ideen = ideen.filter((x) => x !== idee);
   zeichneTag(d);
   await Promise.all([speichere(d), sb.from('threads_ideen').update({ status: 'benutzt' }).eq('id', idee.id)]);
@@ -164,18 +175,21 @@ async function nimm(idee, d) {
 const leer = () => offen().filter((d) => !entwurf(d).text.trim() && !vorbei(d, entwurf(d).zeit));
 
 async function onClick(e) {
-  const stil = e.target.closest('[data-stil]');
-  if (stil) {
-    const k = stil.closest('.th-tag'), d = k.dataset.d;
-    setze(d, { ...entwurf(d), stil: stil.dataset.stil }); nachziehen(d);
-    $$('[data-stil]', k).forEach((b) => b.setAttribute('aria-pressed', String(b === stil)));
-    return;
-  }
   const b = e.target.closest('[data-th]'); if (!b || laeuft) return;
   const was = b.dataset.th, d = b.closest('.th-tag')?.dataset.d, idee = ideen.find((x) => x.id === b.closest('.th-idee')?.dataset.id);
   if (was === 'zurueck' || was === 'weiter') { await Promise.all([...uhren.keys()].map(speichere)); woche = addDays(woche, was === 'weiter' ? 7 : -7); ladeThreads(); }
   else if (was === 'planen') planen();
-  else if (was === 'bild') openPlanen(d, 'threads', entwurf(d).text);
+  else if (was === 'verbinden') {
+    b.disabled = true;
+    const r = await rufe('threads-api', 'verbinden');
+    if (r.ok && /^https:\/\/(www\.)?threads\.(com|net)\//.test(r.url)) { location.href = r.url; return; }
+    b.disabled = false; toast(r.reason || 'Der Login konnte nicht gestartet werden');
+  } else if (was === 'trennen') {
+    if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich trennen?'; return; }
+    const r = await rufe('threads-api', 'trennen');
+    toast(r.ok ? 'Threads ist getrennt. Geplante Texte werden erst nach neuem Verbinden gepostet.' : 'Trennen fehlgeschlagen: ' + r.reason);
+    ladeThreads();
+  }
   else if (was === 'nehmen' && idee) {
     const tag = leer()[0];
     if (!tag) { toast('In dieser Woche ist kein Tag mehr frei. Oben zur nächsten Woche wechseln.'); return; }

@@ -82,7 +82,7 @@ body.as-offen .toaster { bottom: 20px; right: 440px; }
 .as-ok { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #2f6b3d; }
 .as-ok .i { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.4; fill: none; }
 
-.as-eingabe { display: flex; align-items: flex-end; gap: 6px; margin: 6px 10px 0; padding: 6px 6px 6px 14px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(120, 90, 60, .16); transition: box-shadow 140ms ease; }
+.as-eingabe { display: flex; align-items: flex-end; gap: 6px; margin: 6px 10px 10px; padding: 6px 6px 6px 14px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px rgba(120, 90, 60, .16); transition: box-shadow 140ms ease; }
 .as-eingabe:focus-within { box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--wine) 60%, transparent), 0 0 0 4px rgba(138, 47, 79, .1); }
 .as-eingabe textarea { flex: 1; min-width: 0; border: 0; outline: none; resize: none; background: transparent; font: inherit; font-size: 15px; line-height: 1.45; padding: 7px 0; max-height: 160px; color: var(--ink); }
 .as-eingabe textarea::placeholder { color: var(--faint); }
@@ -97,7 +97,6 @@ body.as-offen .toaster { bottom: 20px; right: 440px; }
 .as[data-hoert] .as-mic { background: var(--accent); color: #fffdf9; }
 .as[data-hoert] .as-mic::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); z-index: -1; animation: as-hoert 1.6s cubic-bezier(.23, 1, .32, 1) infinite; }
 @keyframes as-hoert { from { transform: scale(1); opacity: .4; } to { transform: scale(1.7); opacity: 0; } }
-.as-fuss { margin: 6px 14px 10px; font-size: 11px; line-height: 1.4; color: var(--faint); text-align: center; }
 
 @media (max-width: 760px) {
   .as-fab { right: 14px; bottom: 14px; height: 50px; width: 50px; padding: 0; justify-content: center; }
@@ -107,7 +106,7 @@ body.as-offen .toaster { bottom: 20px; right: 440px; }
   body.as-offen .toaster { right: 16px; bottom: 16px; z-index: 97; }
   .as { right: 0; bottom: 0; width: 100vw; height: 100dvh; border-radius: 0; }
   .as-eingabe textarea { font-size: 16px; }
-  .as-fuss { margin-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .as-eingabe { margin-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .as:not([hidden]) { animation: none; }

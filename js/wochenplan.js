@@ -12,7 +12,6 @@ let week = monday(today());
 let items = [], legende = [], termine = [];
 let pendingReload = false;
 const BEREICHE = [
-  { k: 'kopf', l: 'Oben unter dem Tag', kopf: true },
   { k: 'top', l: 'Wichtigste To-Dos', open: true },
 ];
 const MAX_EBENE = 3;
@@ -126,8 +125,6 @@ function render() {
     const tm = termine.filter((x) => berlinDay(x.beginn) === d);
     return `<section class="day ${d === t ? 'today' : d < t ? 'past' : ''}" data-tag="${tag}" aria-label="${name}, ${dm(d)}">
       <div class="day-h"><h2>${name}</h2><span>${dm(d)}</span></div>
-      ${BEREICHE.filter((b) => b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
-      <hr class="day-rule">
       ${tm.length ? `<div class="termine">${tm.map((x) => `<div class="termin" title="Termin aus deinem Kalender „${esc(x.kalender)}“">${icon('cal')}<span>${x.ganztag ? '' : `<b>${berlinTime(x.beginn)}</b> `}${esc(x.titel)}</span><button type="button" class="termin-weg" data-ausblenden="${esc(x.titel)}" title="Diesen Termin im Wochenplan nicht mehr zeigen" aria-label="„${esc(x.titel)}“ ausblenden">${icon('close')}</button></div>`).join('')}</div>` : ''}
       ${BEREICHE.filter((b) => !b.kopf).map((b) => sectionHtml(tag, b, m)).join('')}
     </section>`;
