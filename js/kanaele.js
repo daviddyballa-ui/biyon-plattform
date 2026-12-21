@@ -2,7 +2,7 @@
 // Jede Seite zeigt, was geplant, als Entwurf gespeichert, fehlgeschlagen und gepostet ist, dazu den Knopf zum Planen.
 // Die Seite YouTube zeigt außerdem die Kanalzahlen (Google-Login über die Edge Function "youtube").
 import { addDays, today, berlinDay, berlinTime, dmy, dm, nf, esc, icon, toast, weekday, TAGE, previewHtml, $ } from './util.js';
-import { appIcon, holeKonten, kontoName, STATUS, FEHLER, WEG } from './planen.js';
+import { appIcon, holeKonten, kontoName, berlinISO, STATUS, FEHLER, WEG } from './planen.js';
 import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
 import { zugang } from './rechte.js';
 import { initThreads, ladeThreads } from './threads.js';
@@ -27,6 +27,7 @@ export function initKanaele(client) {
       ${v.knopf ? `<button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button>` : ''}</div>
       <div id="kb-${k}"></div>`;
     el.addEventListener('click', onClick);
+    if (k === 'stories') el.addEventListener('submit', terminSpeichern);
   }
   initThreads(sb);
   const neu = () => { const k = offen(); if (k) loadKanal(k, true); };
@@ -46,6 +47,8 @@ async function onClick(e) {
   const z = e.target.closest('[data-yz]'); if (z) { Y.tage = Number(z.dataset.yz); zeichneYoutube(); return; }
   const s = e.target.closest('[data-ys]'); if (s) { Y.sort = s.dataset.ys; zeichneYoutube(); return; }
   const a = e.target.closest('[data-ya]'); if (a) { Y.art = a.dataset.ya; zeichneYoutube(); return; }
+  const t = e.target.closest('[data-st-termin]'); if (t) { terminForm(t); return; }
+  if (e.target.closest('[data-st-zu]')) { loadKanal('stories', true); return; }
   const v = e.target.closest('[data-yt-verbinden]');
   if (v) {
     v.disabled = true;
@@ -103,9 +106,30 @@ export async function loadKanal(k, quiet) {
 
 const gruppe = (titel, rows, k) => `<section class="panel"><div class="panel-h"><h2>${titel}</h2></div>${liste(rows, k)}</section>`;
 
-/** Storys, die jemand direkt in Storrito geplant hat. Den Termin gibt Storrito nicht immer weiter. */
-const direktBeiStorrito = (l) => `<section class="panel"><div class="panel-h"><h2>Direkt in Storrito geplant</h2><span class="sub">Verschieben und löschen geht nur dort</span><span class="spacer"></span><a class="btn ghost" href="https://storrito.com/ui/" target="_blank" rel="noopener">Storrito öffnen</a></div>
-  <ul class="kn-liste">${l.map((x) => `<li><div class="kn-zeile"><span class="kn-bild">${x.vorschau_url ? `<img src="${esc(x.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon('story')}</span><span class="kn-text"><b>Story</b><span class="t-sub">${x.geplant_fuer ? `${dmy(berlinDay(x.geplant_fuer))}, ${berlinTime(x.geplant_fuer)} Uhr` : 'Termin steht in Storrito'}</span></span></div></li>`).join('')}</ul></section>`;
+/** Storys, die jemand direkt in Storrito geplant hat. Storrito meldet den Termin nicht mit, deshalb lässt er sich hier eintragen. */
+const storritoLink = (l) => { try { const u = new URL(l.find((x) => x.vorschau_url)?.vorschau_url); return u.protocol === 'https:' && u.hostname.endsWith('.storrito.com') ? u.origin + '/' : 'https://storrito.com/'; } catch { return 'https://storrito.com/'; } };
+const direktBeiStorrito = (l) => `<section class="panel"><div class="panel-h"><h2>Direkt in Storrito geplant</h2><span class="sub">Verschieben und löschen geht nur dort</span><span class="spacer"></span><a class="btn ghost" href="${esc(storritoLink(l))}" target="_blank" rel="noopener">Storrito öffnen</a></div>
+  <ul class="kn-liste">${l.map((x) => { const d = x.geplant_fuer ? berlinDay(x.geplant_fuer) : ''; return `<li><div class="kn-zeile"><span class="kn-bild">${x.vorschau_url ? `<img src="${esc(x.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon('story')}</span><span class="kn-text"><b>Story</b><span class="t-sub">${d ? `${TAGE[weekday(d)].slice(0, 2)}, ${dmy(d)}, ${berlinTime(x.geplant_fuer)} Uhr` : 'Storrito meldet den Termin nicht mit'}</span></span>
+    <button type="button" class="btn ghost" data-st-termin="${esc(x.id)}" data-tag="${d}" data-zeit="${d ? berlinTime(x.geplant_fuer) : ''}">${d ? 'Termin ändern' : 'Termin eintragen'}</button></div></li>`; }).join('')}</ul></section>`;
+
+function terminForm(b) {
+  const li = b.closest('li');
+  li.className = 'bl-form kn-termin';
+  li.innerHTML = `<form data-id="${esc(b.dataset.stTermin)}"><label><span>Tag</span><input class="input num" type="date" name="tag" required value="${esc(b.dataset.tag || addDays(today(), 1))}"></label>
+    <label><span>Uhrzeit</span><input class="input num" type="time" name="zeit" required value="${esc(b.dataset.zeit)}"></label>
+    <button type="submit" class="btn primary">Speichern</button><button type="button" class="btn ghost" data-st-zu>Abbrechen</button>
+    <p>Der Termin gilt nur für die Anzeige hier und im Redaktionsplan. In Storrito ändert sich nichts.</p></form>`;
+  li.querySelector(b.dataset.zeit ? '[name=tag]' : '[name=zeit]').focus();
+}
+async function terminSpeichern(e) {
+  const f = e.target.closest('.kn-termin form'); if (!f) return;
+  e.preventDefault();
+  const knopf = f.querySelector('[type=submit]'); knopf.disabled = true;
+  const { data, error } = await sb.from('storrito_stories').update({ geplant_fuer: berlinISO(f.elements.tag.value, f.elements.zeit.value) }).eq('id', f.dataset.id).select('id');
+  if (error || !data?.length) { knopf.disabled = false; toast('Der Termin konnte nicht gespeichert werden'); return; }
+  toast('Termin gespeichert, die Story steht jetzt im Redaktionsplan');
+  loadKanal('stories', true);
+}
 
 function liste(rows, k) {
   return `<ul class="kn-liste">${rows.map((r) => {
@@ -142,7 +166,7 @@ async function verbindung(k) {
   if (name) { kopf.textContent = k === 'stories' ? `${name}, über Storrito` : name; box.innerHTML = ''; return; }
   const beiStorrito = k === 'threads' || k === 'stories';
   const grund = beiStorrito ? r.storritoFehler : r.scheduledFehler;
-  const wo = beiStorrito ? ['Storrito', 'https://storrito.com/ui/'] : ['scheduled.so', 'https://app.scheduled.so'];
+  const wo = beiStorrito ? ['Storrito', 'https://storrito.com/'] : ['scheduled.so', 'https://app.scheduled.so'];
   box.innerHTML = `<div class="note kn-note">${icon('info')}<span>${grund ? esc(grund) : `${KANAELE[k].name} ist bei ${wo[0]} noch nicht verbunden. Sobald das Konto dort hinzugefügt ist, könnt ihr hier planen.`}</span><a class="btn" href="${wo[1]}" target="_blank" rel="noopener">${wo[0]} öffnen</a></div>`;
 }
 
