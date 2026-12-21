@@ -413,7 +413,7 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   if (neu && conns.length && !karussell && !s.mediaId && !s.datei && !s.link) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video wählen.' : 'Bitte zuerst ein Bild wählen.');
   if (neu && modus === 'entwurf' && mitThreads()) return setMsg('err', 'Threads kennt keine Entwürfe. Bitte Threads abwählen oder gleich planen.');
   if (neu && nurThreads() && !caption.trim()) return setMsg('err', 'Bitte einen Text für Threads schreiben.');
-  if (neu && karussell && s.dateien.length < 2) return setMsg('err', 'Ein Karussell braucht mindestens 2 Bilder oder Videos.');
+  if (neu && karussell && conns.length && s.dateien.length < 2) return setMsg('err', 'Ein Karussell braucht mindestens 2 Bilder oder Videos.');
   if (mitYT() && modus === 'planen' && !s.ytTitel.trim()) { setMsg('err', 'Bitte einen Titel für YouTube eintragen.'); $('#gp-yt-titel', dlg)?.focus(); return; }
   const threadsText = (s.threadsText.trim() || caption).trim();
   if (neu && mitThreads() && threadsText.length > MAX_THREADS) { setMsg('err', `Threads erlaubt höchstens ${MAX_THREADS} Zeichen. Bitte unten einen kürzeren Text für Threads eintragen.`); return; }
@@ -425,7 +425,7 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   }
   const wunsch = s.datum && s.zeit ? berlinISO(s.datum, s.zeit) : null;
   try {
-    if (neu && karussell) { await karussellHochladen(); if (s.dateien.some((d) => !d.mediaId)) throw new Error('Nicht alle Dateien sind hochgeladen. Bitte noch einmal versuchen.'); }
+    if (neu && karussell && conns.length) { await karussellHochladen(); if (s.dateien.some((d) => !d.mediaId)) throw new Error('Nicht alle Dateien sind hochgeladen. Bitte noch einmal versuchen.'); }
     else if (neu && conns.length && !s.mediaId && s.datei) await zuScheduled();
     if (neu && !karussell && conns.length && !s.mediaId) throw new Error('Bitte den Link noch einmal mit „Übernehmen“ bestätigen.');
   } catch (e) { setMsg('err', e.message || String(e)); return; }
@@ -474,7 +474,7 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
       // Entwurf bleibt Entwurf; gewünschten Tag lokal merken
       if (wunsch) await sb.from('geplante_posts').update({ geplant_fuer: wunsch }).eq('id', s.row.id);
     }
-    const name = artName(s.art, s.trial && mitIG(), pfs) + (pfs.length > 1 ? ` (${pfs.map((p) => PF[p]?.name).join(', ')})` : '');
+    const name = (nurThreads() ? 'Threads-Beitrag' : artName(s.art, s.trial && mitIG(), pfs)) + (pfs.length > 1 ? ` (${pfs.map((p) => PF[p]?.name).join(', ')})` : '');
     const row = r.row || s.row;
     const sofort = s.sofort;
     s.busy = false;
@@ -520,6 +520,7 @@ function onClick(e) {
   if (!b || !s) return;
   if (b.dataset.art && !s.row && !s.busy) {
     const wahl = b.dataset.art, art = wahl === 'trial' ? 'reel' : wahl;
+    s.msg = null; zeichneMsg();
     if (art === s.art) { s.trial = wahl === 'trial'; zeichneArt(); zeichneTrial(); return; }
     s.art = art; s.trial = wahl === 'trial';
     if (s.art !== 'reel') s.plattformen = s.plattformen.filter((p) => p !== 'youtube');
@@ -534,6 +535,7 @@ function onClick(e) {
     s.plattformen = s.plattformen.includes(p) ? s.plattformen.filter((x) => x !== p) : Object.keys(PF).filter((x) => x === p || s.plattformen.includes(x));
     if (!s.vonKanal) localStorage.setItem(LS_PF, JSON.stringify(s.plattformen));
     if (!mitIG()) s.trial = false;
+    s.msg = null; zeichneMsg();
     zeichnePlattformen(); zeichneNurText(); zeichneArt(); zeichneTrial(); zeichneExtra(); zeichneZaehler(); zeichneKnoepfe();
     return;
   }
@@ -834,11 +836,13 @@ function zeichneKnoepfe(laeuft) {
 }
 
 /* ---------- Helfer ---------- */
-function startZeit(d) {
+/** Vorschlag: 18 Uhr, heute aber nie in der Vergangenheit (mindestens 10 Minuten voraus, auf 5 Minuten gerundet). */
+export function startZeit(d) {
   if (d !== today()) return '18:00';
-  const now = new Date();
-  const h = parseInt(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(now), 10);
-  return h >= 17 ? `${String(Math.min(h + 1, 23)).padStart(2, '0')}:00` : '18:00';
+  const [h, m] = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  const min = Math.max(18 * 60, Math.ceil((h * 60 + m + 10) / 5) * 5);
+  if (min >= 24 * 60) return '23:55';
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }
 
 /** 'JJJJ-MM-TT' + 'HH:MM' in Berliner Zeit → ISO mit Offset, z. B. 2026-11-20T09:00:00+01:00 */

@@ -13,7 +13,7 @@ const STATUS = { offen: 'offen', bezahlt: 'bezahlt', storniert: 'storniert' };
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
 let sb, neuLaden, seite;
-let panel, verlaufEl, feld, fab;
+let panel, verlaufEl, feld, fab, leiste;
 let rec = null, lauf = 0;     // laufende Aufnahme; lauf macht verspätete Antworten ungültig
 let nachrichten = [];         // { rolle: 'ich' | 'ki', text, aktionen?, zustand?, zurueck?, fehler? }
 let denkt = false;
@@ -27,8 +27,12 @@ export function initSprache(client, { laden, aktuell }) {
   if (!darf('wochenplan') && !darf('redaktionsplan') && !darf('posten')) { knoepfe.forEach((b) => b.remove()); return; }
   sb = client; neuLaden = laden; seite = aktuell;
   bauen();
-  // Die Mikrofon-Knöpfe in der Leiste öffnen den Assistenten und hören gleich zu
-  knoepfe.forEach((b) => { b.setAttribute('aria-label', 'Assistent, per Sprache'); b.title = 'Assistent: Fragen stellen und Pläne ändern, per Sprache oder Text'; b.addEventListener('click', () => oeffnen(true)); });
+  // Die Mikrofon-Knöpfe oben hören sofort zu, ohne den Chat zu öffnen. Die Antwort kommt danach im Assistenten.
+  knoepfe.forEach((b) => {
+    if (!SR) { b.remove(); return; }
+    b.setAttribute('aria-label', 'Sprechen'); b.title = 'Sprechen: Fragen stellen oder Pläne ändern';
+    b.addEventListener('click', () => (rec?.leiste ? fertigSprechen() : !panel.hidden ? hoeren() : hoeren(true)));
+  });
 }
 
 /* ---------- Aufbau ---------- */
@@ -54,7 +58,13 @@ function bauen() {
       ${SR ? `<button type="button" class="as-mic" id="as-mic" aria-label="Sprechen" aria-pressed="false">${icon('mic')}</button>` : ''}
       <button type="submit" class="as-senden" id="as-senden" aria-label="Senden" disabled>${icon('send')}</button>
     </form>`;
-  document.body.append(panel, fab);
+  leiste = document.createElement('div');
+  leiste.className = 'as-hoer'; leiste.hidden = true; leiste.setAttribute('role', 'status');
+  leiste.innerHTML = `<span class="as-hoer-mic" aria-hidden="true">${icon('mic')}</span><span class="as-hoer-text">Ich höre zu …</span>
+    <button type="button" class="btn primary" data-hoer="fertig">Fertig</button><button type="button" class="btn ghost icon" data-hoer="weg" aria-label="Abbrechen">${icon('close')}</button>`;
+  leiste.addEventListener('click', (e) => { const b = e.target.closest('[data-hoer]'); if (!b) return; if (b.dataset.hoer === 'fertig') fertigSprechen(); else abbrechen(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rec?.leiste) { e.preventDefault(); abbrechen(); } });
+  document.body.append(panel, fab, leiste);
   verlaufEl = $('#as-verlauf'); feld = $('#as-text');
 
   fab.addEventListener('click', () => (panel.hidden ? oeffnen(false) : schliessen()));
@@ -71,7 +81,11 @@ function bauen() {
     else if (e.target.closest('[data-zurueck]')) zuruecknehmen(+e.target.closest('[data-zurueck]').dataset.zurueck);
   });
   panel.addEventListener('change', (e) => { const k = e.target.closest('[data-m]'); if (k) knopfText(+k.dataset.m); });
-  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('.pop')) { e.preventDefault(); schliessen(); } });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || panel.hidden || document.querySelector('.pop') || document.querySelector('dialog[open]')) return;
+    if (!panel.contains(document.activeElement) && document.activeElement !== document.body) return;
+    e.preventDefault(); schliessen();
+  });
   $('#as-mic')?.addEventListener('click', () => (rec ? fertigSprechen() : hoeren()));
   $('#as-form').addEventListener('submit', (e) => { e.preventDefault(); senden(); });
   feld.addEventListener('input', () => { if (rec && !rec.text) abbrechen(); hoehe(); $('#as-senden').disabled = !feld.value.trim() || denkt; });
@@ -186,10 +200,11 @@ const FEHLER = {
   network: 'Die Spracherkennung ist gerade nicht erreichbar. Du kannst auch tippen.',
   'language-not-supported': 'Dein Browser versteht hier kein Deutsch. Du kannst auch tippen.',
 };
-function hoeren() {
-  if (denkt) return;
+/** Zuhören. Mit leiste=true ohne Chat: nur die kleine Leiste oben, die Antwort öffnet danach den Assistenten. */
+function hoeren(mitLeiste = false) {
+  if (denkt) { if (mitLeiste) oeffnen(false); return; }
   abbrechen();
-  const r = new SR(), a = { r, text: '', fehler: '', stille: 0, ende: 0 };
+  const r = new SR(), a = { r, text: '', fehler: '', stille: 0, ende: 0, leiste: mitLeiste };
   r.lang = 'de-DE'; r.interimResults = true;
   // Android meldet beim Dauerhören Wörter doppelt, dort endet die Aufnahme von selbst nach dem Satz
   r.continuous = !/Android/i.test(navigator.userAgent);
@@ -198,12 +213,14 @@ function hoeren() {
     if (rec !== a) return;
     a.text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
     feld.value = a.text; hoehe(); $('#as-senden').disabled = !a.text;
+    if (a.leiste) $('.as-hoer-text', leiste).textContent = a.text || 'Ich höre zu …';
     if (a.text) pause();
   };
   r.onerror = (e) => { if (e.error !== 'aborted' && e.error !== 'no-speech') a.fehler = FEHLER[e.error] || 'Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe.'; };
   r.onend = () => ausgehoert(a);
   rec = a; feld.value = ''; feld.placeholder = 'Ich höre zu …';
   panel.dataset.hoert = '1'; $('#as-mic')?.setAttribute('aria-pressed', 'true'); $('#as-mic')?.setAttribute('aria-label', 'Fertig gesprochen');
+  if (a.leiste) { $('.as-hoer-text', leiste).textContent = 'Ich höre zu …'; leiste.hidden = false; $$('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', 'true')); }
   try { r.start(); } catch { a.fehler = 'Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe.'; ausgehoert(a); }
 }
 function fertigSprechen() {
@@ -216,11 +233,14 @@ function ausgehoert(a) {
   if (rec !== a) return;
   zuhoerenAus(a);
   if (a.fehler) { toast(a.fehler); return; }
-  if (a.text) senden();
+  if (!a.text) return;
+  if (a.leiste) { oeffnen(false); feld.value = a.text; }
+  senden();
 }
 function zuhoerenAus(a) {
   rec = null; clearTimeout(a.stille); clearTimeout(a.ende);
   delete panel.dataset.hoert; $('#as-mic')?.setAttribute('aria-pressed', 'false'); $('#as-mic')?.setAttribute('aria-label', 'Sprechen');
+  if (a.leiste) { leiste.hidden = true; $$('[data-sprache]').forEach((b) => b.setAttribute('aria-pressed', 'false')); }
   feld.placeholder = SR ? 'Schreib oder sprich …' : 'Schreib, was du brauchst …';
 }
 function abbrechen() {

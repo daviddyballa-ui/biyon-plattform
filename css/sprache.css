@@ -113,3 +113,17 @@ body.as-offen .toaster { bottom: 20px; right: 440px; }
   .as[data-hoert] .as-mic::before { animation: none; transform: scale(1.2); opacity: .25; }
   .as-denkt span { animation: none; opacity: .6; }
 }
+
+/* Sprechen über das Mikrofon oben: kleine Leiste statt Chat */
+.as-hoer { position: fixed; z-index: 90; top: calc(env(safe-area-inset-top, 0px) + 72px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; width: min(560px, calc(100vw - 24px)); padding: 8px 8px 8px 12px;
+  border-radius: 999px; background: var(--panel, #fffdf9); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(40, 25, 15, .16);
+  animation: as-hoer-auf 200ms cubic-bezier(.23, 1, .32, 1); }
+.as-hoer[hidden] { display: none; }
+.as-hoer-mic { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fffdf9; isolation: isolate; }
+.as-hoer-mic .i { width: 18px; height: 18px; }
+.as-hoer-mic::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); z-index: -1; animation: as-hoert 1.6s cubic-bezier(.23, 1, .32, 1) infinite; }
+.as-hoer-text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.35; color: var(--ink); }
+.as-hoer .btn { flex: none; }
+@keyframes as-hoer-auf { from { opacity: 0; transform: translate(-50%, -6px); } }
+@media (prefers-reduced-motion: reduce) { .as-hoer, .as-hoer-mic::before { animation: none; } }

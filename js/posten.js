@@ -1,7 +1,7 @@
 // Offene Posten: Rechnungen an Konzertbüro Augsburg, Kooperationen, Anderes, B2B-Vorträge und Buchbestellungen.
 // Status: grün bezahlt, gelb offen, rot über der Zahlungsfrist.
 // Zahlungseingänge kommen über Kontoflux (Edge Function kontoflux-sync) und werden zugeordnet oder vorgeschlagen.
-import { today, addDays, diffDays, dmy, esc, icon, $, $$, toast, popover, closePop, debounce } from './util.js';
+import { today, addDays, diffDays, dmy, esc, icon, $, $$, toast, popover, closePop, debounce, merkeRueckgaengig } from './util.js';
 
 export const BEREICHE = [
   ['kba', 'Konzertbüro Augsburg'],
@@ -236,12 +236,16 @@ async function onAdd(e) {
   $('#op-new [name=' + (aktiv === 'kba' ? 'titel' : 'kunde') + ']')?.focus();
 }
 
-async function save(p, values) {
+async function save(p, values, merken = true) {
   const alt = { ...p };
   Object.assign(p, values);
   render();
   const { error } = await sb.from('offene_posten').update(values).eq('id', p.id);
   if (error) { Object.assign(p, alt); render(); toast('Speichern fehlgeschlagen: ' + error.message); return false; }
+  if (merken) {
+    const vorher = Object.fromEntries(Object.keys(values).map((k) => [k, alt[k] ?? null]));
+    merkeRueckgaengig('Änderung bei Offene Posten', () => save(p, vorher, false), `op:${p.id}:${Object.keys(values).join(',')}`);
+  }
   return true;
 }
 
@@ -295,11 +299,15 @@ function editPop(anchor, p) {
       posten = posten.filter((x) => x !== p); render();
       const { error } = await sb.from('offene_posten').delete().eq('id', p.id);
       if (error) { posten.splice(idx, 0, p); render(); toast('Löschen fehlgeschlagen: ' + error.message); return; }
-      toast(`„${p.titel}“ gelöscht`, { label: 'Rückgängig', run: async () => {
+      let einmal = false; // Toast und ⌘Z dürfen den Posten nur einmal zurückholen
+      const zurueck = async () => {
+        if (einmal) return; einmal = true;
         const { data, error: e2 } = await sb.from('offene_posten').insert({ ...p }).select().single();
         if (e2) { toast('Wiederherstellen fehlgeschlagen: ' + e2.message); return; }
         posten.push(data); render();
-      } });
+      };
+      merkeRueckgaengig('Posten gelöscht', zurueck);
+      toast(`„${p.titel}“ gelöscht`, { label: 'Rückgängig', run: zurueck });
     }
   });
   if (!pop) return;

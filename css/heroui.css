@@ -433,7 +433,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 .sec-h { padding-bottom: 7px; }
 .sec { padding: 12px 6px 8px; }
 .item, .item.has-bg { padding-left: 8px; padding-right: 7px; gap: 8px; }
-.item .txt { hyphens: manual; -webkit-hyphens: manual; }
+.item .txt { hyphens: auto; -webkit-hyphens: auto; } /* lange Wörter mit Bindestrich trennen statt mitten im Wort umzubrechen */
 .item.sub { margin-left: 18px; }
 
 /* ---------- Redaktionsplan: Videofarbe als abgerundeter Verlauf in der Zelle (wie im Wochenplan) ---------- */
@@ -794,3 +794,42 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #wp-week .termin:hover .termin-weg, #wp-week .termin-weg:focus-visible { opacity: 1; }
 #wp-week .termin-weg:hover { background: rgba(120, 90, 60, .12); color: var(--ink); }
 @media (hover: none) { #wp-week .termin-weg { opacity: .6; } }
+
+/* =====================================================================
+   Durchsicht aller Fenster: Einheitlichkeit und Abstände
+   ===================================================================== */
+/* Der runde Assistent-Knopf darf das Seitenende nicht verdecken */
+body:has(.as-fab) .page { padding-bottom: 104px; }
+@media (max-width: 760px) { body:has(.as-fab) .page { padding-bottom: 88px; } }
+
+/* Kartenköpfe: Titel bricht nie Wort für Wort um, Zusatz und Legende rutschen bei Platzmangel in die nächste Zeile */
+.panel-h { flex-wrap: wrap; row-gap: 6px; }
+.panel-h > h2 { white-space: nowrap; }
+.panel-h .legend-inline > * { white-space: nowrap; }
+
+/* Fortschrittsbalken: sichtbare Spur, auch direkt auf dem beigen Hintergrund */
+.bb-prog .bar, .wp-progress .bar, .t-bar { background: rgba(120, 90, 60, .13); }
+
+/* Angepinnte Notiz: dunkle Fläche gewinnt gegen den Ghost-Stil (sonst weißes Symbol auf hellem Grund) */
+.btn.ghost.notiz-pin[aria-pressed="true"], .btn.ghost.notiz-pin[aria-pressed="true"]:hover { background: var(--knopf); color: #fffdf9; box-shadow: none; }
+
+@media (max-width: 760px) {
+  /* Wochenplan: farbige Aufgaben enden rechts bündig mit den Terminen darüber (am Rechner zählt dort jeder Pixel Textbreite) */
+  #wp-week .items { padding-right: 4px; }
+  /* Werkzeuge als eine wischbare Zeile statt fünf Zeilen untereinander */
+  #view-wochenplan .wp-tools { display: flex; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding: 4px 12px; }
+  #view-wochenplan .wp-tools::-webkit-scrollbar { display: none; }
+  #view-wochenplan .wp-tools > * { flex: none; white-space: nowrap; }
+}
+
+/* Tour: Prozent und Platzangaben bleiben zusammen */
+.t-pct, .tour-t td.num .t-sub { white-space: nowrap; }
+
+/* Offene Posten: festgehaltene letzte Spalte im Tabellenkopf in Kopffarbe statt weißem Kasten */
+.op-t thead th:last-child { background: color-mix(in oklab, #fffdf9 95%, rgb(120, 90, 60)); }
+
+/* Podcast-Folgen: Kopfzeile wie alle Tabellenköpfe; auf dem Handy zweispaltig ohne seitliches Scrollen */
+.p-kopf { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: rgba(120, 90, 60, .045); padding-top: 10px; padding-bottom: 9px; }
+@media (max-width: 720px) {
+  .p-folgen li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 16px; padding: 12px 16px; }
+}

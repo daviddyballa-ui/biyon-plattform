@@ -14,7 +14,7 @@ export function initThreads(client) {
   const view = $('#view-threads');
   view.addEventListener('click', onClick);
   view.addEventListener('input', (e) => { const k = e.target.closest('.th-tag'); if (k && e.target.dataset.f) aendern(k, e.target); });
-  const neu = debounce(() => { if (!view.hidden && !laeuft && !document.activeElement?.closest('.th-tag')) ladeThreads(); }, 400);
+  const neu = debounce(() => { if (!view.hidden && !laeuft && !document.activeElement?.matches?.('.th-tag textarea, .th-tag input')) ladeThreads(); }, 400);
   sb.channel('threads-woche').on('postgres_changes', { event: '*', schema: 'public', table: 'threads_entwuerfe' }, neu).subscribe();
   // Rückkehr vom Threads-Login
   const q = new URLSearchParams(location.search), erg = q.get('threads');

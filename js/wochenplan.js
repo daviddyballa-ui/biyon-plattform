@@ -62,6 +62,8 @@ export function initWochenplan(client) {
     <select class="select" id="wp-wer"><option value="">Alle Personen</option>${TEAM.map((n) => `<option ${ansicht.wer === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <button class="btn" id="wp-hide-done" type="button" aria-pressed="${ansicht.ohneErledigte}">Erledigte ausblenden</button>`;
   head.insertBefore(tools, sortBtn);
+  // alle Werkzeuge in einer Gruppe, damit sie auf dem Handy als eine wischbare Zeile stehen
+  tools.append(sortBtn, $('#wp-legend-edit'));
   $('#wp-prep').addEventListener('click', (e) => wocheVorbereiten(e.currentTarget));
   $('#wp-wer').addEventListener('change', (e) => { ansicht.wer = e.target.value; merkeAnsicht(); render(); });
   $('#wp-hide-done').addEventListener('click', (e) => {
@@ -140,12 +142,17 @@ function renderFortschritt() {
   el.innerHTML = `<span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Fortschritt der Woche"><i style="width:${pct}%"></i></span><span>${fertig} von ${zaehlt.length} erledigt${ansicht.wer ? ` · ${esc(ansicht.wer)}` : ''}</span>`;
 }
 
+/** „erledigt/gesamt“ für die Aufgaben, die der Personenfilter zeigt. */
+function zaehler(list) {
+  const l = list.filter((x) => !ansicht.wer || x.zustaendig === ansicht.wer);
+  return l.length ? `${l.filter((x) => x.erledigt).length}/${l.length}` : '';
+}
 function sectionHtml(tag, b, m) {
   const list = listOf(tag, b.k);
   const lis = list.filter(sichtbar).map((it) => itemHtml(it, m)).join('');
   const add = `<div class="add wp-add">${icon('plus')}<label class="sr" for="add-${tag}-${b.k}">Neue Aufgabe, ${TAGE[tag]}</label><input id="add-${tag}-${b.k}" data-add data-tag="${tag}" data-bereich="${b.k}" placeholder="Aufgabe" autocomplete="off"></div>`;
   if (b.kopf) return `<ul class="items kopf" data-tag="${tag}" data-bereich="${b.k}" aria-label="${b.l}">${lis}</ul>`;
-  if (b.open) return `<div class="sec"><div class="sec-h"><span class="sec-mark">${b.l}</span>${list.length ? ` <span class="cnt">${list.filter((x) => x.erledigt).length}/${list.length}</span>` : ''}</div><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</div>`;
+  if (b.open) return `<div class="sec"><div class="sec-h"><span class="sec-mark">${b.l}</span><span class="cnt">${zaehler(list)}</span></div><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</div>`;
   const key = `${b.k}`;
   const open = list.length > 0 || openSecs.has(key);
   return `<details class="sec" data-k="${key}" ${open ? 'open' : ''}><summary class="sec-h">${icon('right')}${b.l}${list.length ? ` <span class="cnt">${list.length}</span>` : ''}</summary><ul class="items" data-tag="${tag}" data-bereich="${b.k}">${lis}</ul>${add}</details>`;
@@ -197,7 +204,8 @@ async function add(tag, bereich, text, nach = null) {
     position = danach ? (block.at(-1).position + danach.position) / 2 : block.at(-1).position + 1;
     ebene = nach.ebene || 0;
   }
-  const row = { woche: week, tag, bereich, text, position, ebene };
+  // Ist nach einer Person gefiltert, gehört die neue Aufgabe ihr, sonst wäre sie sofort unsichtbar
+  const row = { woche: week, tag, bereich, text, position, ebene, ...(ansicht.wer ? { zustaendig: ansicht.wer } : {}) };
   const { data, error } = await sb.from('wp_items').insert(row).select().single();
   if (error) { saved(false, 'Fehler: ' + error.message); return null; }
   items.push(data); saved();
@@ -255,6 +263,8 @@ function onChange(e) {
   if (e.target.classList.contains('cb')) {
     const li = e.target.closest('.item'); li.classList.toggle('done', e.target.checked);
     patch(li.dataset.id, { erledigt: e.target.checked }); renderFortschritt();
+    const ul = li.closest('.items'), cnt = li.closest('.sec')?.querySelector('.cnt');
+    if (ul && cnt) cnt.textContent = zaehler(listOf(+ul.dataset.tag, ul.dataset.bereich));
     if (ansicht.ohneErledigte && e.target.checked) { li.classList.add('geht'); setTimeout(render, 600); }
   }
 }

@@ -2,7 +2,7 @@
 // Die Vorschau zeichnet Storritos eigenes Sticker-Skript in einem abgeschotteten Rahmen (iframe ohne Zugriff auf die App).
 // Auch der Detail-Dialog für alles, was über Storrito läuft (Storys und Threads-Beiträge), liegt hier.
 import { $, esc, icon, toast, today, addDays, berlinDay, berlinTime, dmy } from './util.js';
-import { appIcon, berlinISO, holeKonten, rufe, umplanen, zuStorrito, STATUS, FEHLER } from './planen.js';
+import { appIcon, berlinISO, holeKonten, rufe, umplanen, zuStorrito, startZeit, STATUS, FEHLER } from './planen.js';
 
 const MB = 1024 * 1024;
 const POS = { oben: 'Oben', mitte: 'Mitte', unten: 'Unten' };
@@ -76,8 +76,7 @@ export function initStories(client) {
 /* ---------- Neue Story ---------- */
 export function openStory(tag) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(tag || '') && tag > today() ? tag : today();
-  const std = Number(berlinTime(new Date().toISOString()).slice(0, 2));
-  s = { id: crypto.randomUUID(), bild: null, datei: null, link: null, video: false, name: '', medium: null, passform: 'fuellen', sticker: [], facebook: false, datum: d, zeit: d === today() && std >= 17 ? `${String(Math.min(std + 1, 23)).padStart(2, '0')}:00` : '18:00', sofort: false, busy: false, msg: null, rahmen: false, voll: false };
+  s = { id: crypto.randomUUID(), bild: null, datei: null, link: null, video: false, name: '', medium: null, passform: 'fuellen', sticker: [], facebook: false, datum: d, zeit: startZeit(d), sofort: false, busy: false, msg: null, rahmen: false, voll: false };
   zeichne();
   dlg.showModal();
   holeKonten().then((r) => {

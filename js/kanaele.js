@@ -120,7 +120,7 @@ export async function loadKanal(k, quiet) {
     // Die Woche bleibt stehen, damit angefangene Texte nicht neu gezeichnet werden
     if (!$('#th-woche')) box.innerHTML = '<section class="panel" id="th-woche" aria-label="Threads-Woche"></section><section class="panel" id="th-ideen" aria-label="Ideen"></section><div id="th-rest"></div>';
     $('#th-rest').innerHTML = planung;
-    if (!document.activeElement?.closest('.th-tag')) ladeThreads();
+    if (!document.activeElement?.matches?.('.th-tag textarea, .th-tag input')) ladeThreads();
   } else box.innerHTML = planung;
   verbindung(k);
 }
