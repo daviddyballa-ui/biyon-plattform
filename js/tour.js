@@ -858,7 +858,9 @@ function scrollHinweis(ul) {
     box.classList.toggle('mehr-unten', ul.scrollTop + ul.clientHeight < ul.scrollHeight - 4);
   };
   ul.addEventListener('scroll', pruefen, { passive: true });
-  ul.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  // nur die Liste selbst scrollen, nie die ganze Seite
+  const akt = ul.querySelector('[aria-current]');
+  if (akt) { const o = akt.getBoundingClientRect().top - ul.getBoundingClientRect().top + ul.scrollTop; if (o < ul.scrollTop || o + akt.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = o - 8; }
   pruefen();
 }
 

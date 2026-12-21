@@ -253,7 +253,7 @@ function editorAufbauen(main) {
       <span class="notiz-meta"></span>
       <span class="saved notiz-status" role="status"></span>
       <span class="spacer"></span>
-      <button type="button" class="btn ghost notiz-pin" data-act="pin" aria-pressed="${!!n.angeheftet}">${I.pin}<span>${n.angeheftet ? 'Lösen' : 'Anheften'}</span></button>
+      <button type="button" class="btn ghost notiz-pin" data-act="pin" aria-pressed="${!!n.angeheftet}">${I.pin}<span>${n.angeheftet ? 'Angeheftet' : 'Anheften'}</span></button>
       <button type="button" class="btn ghost danger-t" data-act="del">${I.trash}<span>Löschen</span></button>
     </div>
     <div class="notiz-paper">
@@ -272,7 +272,7 @@ function renderMeta() {
   const wann = wannLang(n.updated_at);
   m.textContent = n.geaendert_von ? `Zuletzt geändert von ${n.geaendert_von}, ${wann}` : `Zuletzt geändert ${wann}`;
   const p = $('.notiz-pin', root);
-  if (p) { p.setAttribute('aria-pressed', String(!!n.angeheftet)); p.querySelector('span').textContent = n.angeheftet ? 'Lösen' : 'Anheften'; }
+  if (p) { p.setAttribute('aria-pressed', String(!!n.angeheftet)); p.querySelector('span').textContent = n.angeheftet ? 'Angeheftet' : 'Anheften'; }
 }
 
 /** Nach dem Verlassen des Editors: inzwischen eingetroffene Änderungen der anderen Person übernehmen */
