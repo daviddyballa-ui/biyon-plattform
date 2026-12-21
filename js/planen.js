@@ -18,7 +18,7 @@ const handle = (k) => (k?.label || '').replace(/^[A-Z]{2}@/, '@') || k?.name || 
 const kontoFuer = (pf) => (konten || []).find((k) => k.plattform === pf);
 const MB = 1024 * 1024;
 const TYPEN = {
-  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 500 * MB, hint: 'Ein Video (MP4 oder MOV, bis 500 MB). Hochformat 9:16 passt am besten.' },
+  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 1024 * MB, hint: 'Ein Video (MP4 oder MOV, bis 1 GB, so viel nimmt Instagram an). Hochformat 9:16 passt am besten.' },
   beitrag: { accept: 'image/jpeg,image/png', mimes: ['image/jpeg', 'image/png'], max: 30 * MB, hint: 'Ein Bild (JPG oder PNG, bis 30 MB). Am sichersten ist JPG.' },
 };
 const STATUS = { draft: 'Entwurf', scheduled: 'geplant', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
@@ -170,7 +170,7 @@ async function waehleDatei(file) {
   if (!s || istFertig()) return;
   const t = TYPEN[s.art];
   if (!t.mimes.includes(file.type)) { setMsg('err', s.art === 'reel' ? 'Bitte ein Video im Format MP4 oder MOV wählen.' : 'Bitte ein Bild im Format JPG oder PNG wählen.'); return; }
-  if (file.size > t.max) { setMsg('err', `Die Datei ist zu groß (höchstens ${Math.round(t.max / MB)} MB).`); return; }
+  if (file.size > t.max) { setMsg('err', s.art === 'reel' ? 'Das Video ist größer als 1 GB, das nimmt Instagram nicht an. Bitte kleiner exportieren (z. B. 1080 × 1920, H.264).' : `Die Datei ist zu groß (höchstens ${Math.round(t.max / MB)} MB).`); return; }
   if (s.preview) URL.revokeObjectURL(s.preview);
   Object.assign(s, { datei: file, preview: URL.createObjectURL(file), mediaId: null, medienName: file.name, upload: { p: 0, text: 'Wird hochgeladen …' }, msg: null, busy: true });
   zeichneMedium(); zeichneKnoepfe();
@@ -184,6 +184,42 @@ async function waehleDatei(file) {
     if (s !== meins) return;
     s.upload = null; s.datei = null; s.medienName = '';
     setMsg('err', 'Hochladen fehlgeschlagen: ' + (e.message || e));
+  } finally {
+    if (s === meins) { s.busy = false; zeichneMedium(); zeichneKnoepfe(); }
+  }
+}
+
+// Video per Freigabelink: scheduled.so lädt die Datei selbst herunter (kein Upload aus dem Browser nötig)
+async function nimmLink() {
+  if (!s || s.busy || istFertig()) return;
+  const url = $('#gp-link', dlg)?.value.trim();
+  if (!url) { setMsg('err', 'Bitte einen Dropbox- oder Google-Drive-Link einfügen.'); $('#gp-link', dlg)?.focus(); return; }
+  if (s.preview) URL.revokeObjectURL(s.preview);
+  Object.assign(s, { datei: null, preview: null, mediaId: null, medienName: '', upload: { p: 0.05, text: 'Link wird geprüft …' }, msg: null, busy: true });
+  zeichneMedium(); zeichneKnoepfe();
+  const meins = s;
+  try {
+    const r = await call('media_from_url', { url });
+    if (!r.ok) throw new Error(r.reason);
+    if (s !== meins) return;
+    s.upload = { p: 0.3, text: 'scheduled.so lädt das Video …' }; zeichneFortschritt();
+    // bis zu 3 Minuten auf die Verarbeitung warten
+    for (let i = 0; i < 60; i++) {
+      const st = await call('media_status', { media_id: r.media_id });
+      if (st.ok && /fail|error|reject/i.test(st.status || '')) throw new Error('scheduled.so konnte das Video nicht laden (' + st.status + ')');
+      if (st.ok && /ready|done|complete|processed|uploaded|available|active/i.test(st.status || '')) break;
+      if (s !== meins) return;
+      s.upload = { p: Math.min(0.95, 0.3 + i * 0.012), text: 'scheduled.so lädt das Video …' }; zeichneFortschritt();
+      await new Promise((ok) => setTimeout(ok, 3000));
+    }
+    if (s !== meins) return;
+    const mb = r.size_bytes ? ` (${Math.round(r.size_bytes / MB)} MB)` : '';
+    Object.assign(s, { mediaId: r.media_id, medienName: (r.filename || 'Video') + mb, upload: { p: 1, text: 'Übernommen' } });
+    if (r.size_bytes > 1024 * MB) setMsg('err', 'Achtung: Das Video ist größer als 1 GB. Instagram lehnt es wahrscheinlich ab.');
+  } catch (e) {
+    if (s !== meins) return;
+    s.upload = null;
+    setMsg('err', 'Link konnte nicht übernommen werden: ' + (e.message || e));
   } finally {
     if (s === meins) { s.busy = false; zeichneMedium(); zeichneKnoepfe(); }
   }
@@ -341,6 +377,7 @@ function onClick(e) {
   const act = b.dataset.act;
   if (act === 'abbrechen') { if (!s.busy) dlg.close(); }
   else if (act === 'datei') $('#gp-file', dlg)?.click();
+  else if (act === 'link') nimmLink();
   else if (act === 'entwurf') absenden('entwurf');
   else if (act === 'planen') absenden('planen');
   else if (act === 'retry') absenden('retry');
@@ -458,7 +495,7 @@ function zeichneMedium() {
     inhalt = s.art === 'reel'
       ? `<video class="gp-pv" src="${esc(s.preview)}" muted playsinline controls preload="metadata"></video>`
       : `<img class="gp-pv" src="${esc(s.preview)}" alt="Vorschau">`;
-  } else if (s.row) {
+  } else if (s.row || s.mediaId) {
     inhalt = `<div class="gp-vorhanden">${icon(s.art === 'reel' ? 'reel' : 'bild')}<span>${esc(s.medienName || (s.art === 'reel' ? 'Video' : 'Bild'))} ist bei scheduled.so hinterlegt</span></div>`;
   } else inhalt = '';
   box.innerHTML = `
@@ -469,6 +506,11 @@ function zeichneMedium() {
       <button type="button" class="btn" data-act="datei" ${s.busy || s.keinZugang ? 'disabled' : ''}>${icon('upload')}${s.preview || s.row ? 'Andere Datei wählen' : (s.art === 'reel' ? 'Video wählen' : 'Bild wählen')}</button>
       <span class="gp-hint">${s.preview || s.row ? '' : 'oder hierher ziehen. '}${t.hint}</span>
     </div>
+    ${s.art === 'reel' ? `<div class="gp-link">
+      <label class="sr" for="gp-link">Link zum Video</label>
+      <input class="input" id="gp-link" type="url" inputmode="url" placeholder="oder Dropbox- / Google-Drive-Link einfügen" autocomplete="off" ${s.busy || s.keinZugang ? 'disabled' : ''}>
+      <button type="button" class="btn" data-act="link" ${s.busy || s.keinZugang ? 'disabled' : ''}>Übernehmen</button>
+    </div>` : ''}
     <div id="gp-prog"></div>
     ${s.art === 'beitrag' ? '<small class="gp-hint">Karussells (mehrere Bilder in einem Beitrag) gehen hier noch nicht.</small>' : ''}`}`;
   zeichneFortschritt();

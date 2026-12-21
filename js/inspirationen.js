@@ -24,6 +24,7 @@ export function plattform(url) {
   if (/linkedin\.com$/.test(h)) return 'LinkedIn';
   if (/facebook\.com$|fb\.watch$/.test(h)) return 'Facebook';
   if (/x\.com$|twitter\.com$/.test(h)) return 'X';
+  if (/threads\.(net|com)$/.test(h)) return 'Threads';
   if (/pinterest\./.test(h)) return 'Pinterest';
   return h;
 }
@@ -103,7 +104,8 @@ function render() {
 function kiHtml(x, p, offen) {
   const reel = istReel(x.url);
   const video = VIDEO.includes(p);
-  if (!reel && !video) return '';
+  const textPost = p === 'X' || p === 'Threads';
+  if (!reel && !video && !x.transkript) return '';
   const auf = (k) => (offen.has(x.id + ':' + k) ? ' open' : '');
   const teile = [];
   const tLaeuft = x.transkript_status === 'laeuft';
@@ -116,7 +118,7 @@ function kiHtml(x, p, offen) {
   if (x.hook) teile.push(`<p class="ki-hook"><span class="ki-l">Hook</span>„${esc(x.hook)}“</p>`);
   if (x.biyon_text) teile.push(`<div class="ki-biyon"><div class="ki-kopf"><span class="ki-l">In Biyons Worten</span><button class="btn ghost sm" type="button" data-copy="biyon_text">${icon('copy')}Kopieren</button></div><p>${esc(x.biyon_text)}</p></div>`);
   if (x.uebersetzung) teile.push(`<details data-k="ue"${auf('ue')}><summary>Übersetzung</summary><div class="ki-text">${esc(x.uebersetzung)}</div></details>`);
-  if (x.transkript) teile.push(`<details data-k="tr"${auf('tr')}><summary>${x.transkript_status === 'keine_sprache' ? 'Liedtext' : 'Transkript'}${x.sprache ? ` <span class="ki-sp">${esc(x.sprache)}</span>` : ''}</summary><div class="ki-text">${esc(x.transkript)}</div><button class="btn ghost sm" type="button" data-copy="transkript">${icon('copy')}Kopieren</button></details>`);
+  if (x.transkript) teile.push(`<details data-k="tr"${auf('tr')}><summary>${x.transkript_status === 'keine_sprache' ? 'Liedtext' : textPost ? 'Originaltext' : 'Transkript'}${x.sprache ? ` <span class="ki-sp">${esc(x.sprache)}</span>` : ''}</summary><div class="ki-text">${esc(x.transkript)}</div><button class="btn ghost sm" type="button" data-copy="transkript">${icon('copy')}Kopieren</button></details>`);
   if (x.analyse_daten) teile.push(analyseHtml(x.analyse_daten, auf));
   const knoepfe = [];
   if (reel && !tLaeuft && !x.transkript) knoepfe.push(`<button class="btn ghost sm" type="button" data-ki="start">${icon('mic')}Transkribieren</button>`);
