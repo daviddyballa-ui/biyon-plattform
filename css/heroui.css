@@ -633,3 +633,8 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .side .tabs a { height: 28px; }
   .side .side-h { margin-top: 7px; }
 }
+
+/* Ausgeklapptes Menü liegt über dem dunklen Schleier: fast deckend, sonst wirkt es grau */
+@media (max-width: 1179px) {
+  .side { background: linear-gradient(180deg, rgba(255, 252, 247, .97), rgba(250, 242, 233, .97)); }
+}
