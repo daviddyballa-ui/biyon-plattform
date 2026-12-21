@@ -11,6 +11,7 @@ import { initTrends, loadTrends } from './trends.js';
 import { initPosten, loadPosten } from './posten.js';
 import { initNotizen, loadNotizen } from './notizen.js';
 import { initPlanen } from './planen.js';
+import { initMail } from './mail.js';
 
 const SUPABASE_URL = 'https://mlbkyecjrsmefubnkbxt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_LId99Qusyutj-BOS3-cHfg_LWpthen0'; // öffentlicher Schlüssel; Zugriff regeln RLS-Policies
@@ -92,7 +93,7 @@ async function doEnter(session) {
   if (/access_token|error_description/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#dashboard');
   $('#login').hidden = true; $('#app').hidden = false;
   $('#who').textContent = NAMEN[email] || email;
-  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb);
+  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initMail(sb);
   route();
   syncStatus();
 }

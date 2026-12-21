@@ -3,6 +3,7 @@ import {
   TAGE, berlinDay, berlinHour, berlinTime, today, addDays, weekday, monday, diffDays, dm, dmy, days, rangeLabel,
   nf, nf1, nf2, signed, esc, icon, debounce, $, $$, format, FORMAT_FARBE, FORMAT_CLASS, previewHtml, toast, tip,
 } from './util.js';
+import { mailAusListe } from './mail.js';
 
 let sb;
 let D = null;
@@ -12,6 +13,7 @@ const save = () => localStorage.setItem(LS, JSON.stringify(S));
 
 export function initDashboard(client) {
   sb = client;
+  $('#nl-list').addEventListener('click', (e) => { const b = e.target.closest('[data-nl]'); if (b) mailAusListe(D?.nl || [], b.dataset.nl); });
   const pres = $('#range-presets');
   pres.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -395,6 +397,6 @@ function renderNewsletter() {
   const planned = D.nl.filter((n) => !n.gesendet_am && n.geplant_fuer && Date.parse(n.geplant_fuer) > now).sort((a, b) => Date.parse(a.geplant_fuer) - Date.parse(b.geplant_fuer));
   const sent = D.nl.filter((n) => n.gesendet_am).sort((a, b) => Date.parse(b.gesendet_am) - Date.parse(a.gesendet_am)).slice(0, Math.max(2, 5 - planned.length));
   const li = (n, isPlanned) => { const ts = isPlanned ? n.geplant_fuer : n.gesendet_am; const d = berlinDay(ts); const rate = n.empfaenger ? (n.oeffnungen / n.empfaenger) * 100 : null;
-    return `<li><div class="d"><b>${TAGE[weekday(d)]}</b>${dmy(d)}, ${berlinTime(ts)}</div><div class="x"><div>${esc(nlName(n.name))}</div><div style="color:var(--muted);font-size:12.5px">${isPlanned ? 'geplant' : `${nf.format(n.empfaenger || 0)} Empfänger${rate != null ? ` · ${nf1.format(rate)} % Öffnungen` : ''}`}</div></div></li>`; };
+    return `<li><div class="d"><b>${TAGE[weekday(d)]}</b>${dmy(d)}, ${berlinTime(ts)}</div><div class="x"><button type="button" class="nl-open" data-nl="${n.id}" title="E-Mail ansehen">${esc(nlName(n.name))}</button><div style="color:var(--muted);font-size:12.5px">${isPlanned ? 'geplant' : `${nf.format(n.empfaenger || 0)} Empfänger${rate != null ? ` · ${nf1.format(rate)} % Öffnungen` : ''}`}</div></div></li>`; };
   $('#nl-list').innerHTML = (planned.length ? '' : '<li class="empty" style="display:block;padding:4px 0 10px">Aktuell ist kein Newsletter geplant.</li>') + planned.map((n) => li(n, true)).join('') + sent.map((n) => li(n, false)).join('');
 }

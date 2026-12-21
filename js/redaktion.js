@@ -4,6 +4,7 @@ import {
   popover, closePop,
 } from './util.js';
 import { ladeGeplante, geplanteChips } from './planen.js';
+import { mailAusListe } from './mail.js';
 
 let sb;
 const LS = 'biyon.rp';
@@ -34,6 +35,7 @@ export function initRedaktion(client) {
     e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
   });
   box.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-nl]'); if (m) { mailAusListe(nl, m.dataset.nl); return; }
     const b = e.target.closest('[data-vcolor]'); if (!b) return;
     const datum = b.dataset.vcolor; const cur = rows.get(datum)?.videos_farbe || null;
     popover(b, `<h4>Farbe für Videos</h4>${VFARBEN.map(([c, n]) => `<button class="opt" data-v="${c}" aria-pressed="${cur === c}"><i style="background:${c}"></i>${n}</button>`).join('')}<hr><button class="opt" data-v="none" aria-pressed="${!cur}">Keine Farbe</button>`,
@@ -95,7 +97,7 @@ function render() {
       <td class="d">${dmy(d)}</td><td class="w">${TAGE[wd]}</td>
       <td class="cell-wrap" style="${r?.videos_farbe ? `background:${r.videos_farbe}` : ''}">${cell(r, d, 'videos')}<button class="cbtn" type="button" data-vcolor="${d}" aria-haspopup="dialog" aria-expanded="false" title="Farbe" aria-label="Farbe für Videos am ${dmy(d)}">${icon('palette')}</button>${geplanteChips(gpBy.get(d))}</td>
       <td>${cell(r, d, 'podcast')}</td>
-      <td>${cell(r, d, 'newsletter')}${nls.length ? `<div class="ext">${nls.map((n) => { const sent = !!n.gesendet_am; return `<span class="x ${sent ? '' : 'geplant'}" title="${esc(n.name)}">${icon('mail')}<span>${esc((n.name || '').replace(/^Rundmail Hauptliste:\s*/i, ''))} <small>${sent ? 'gesendet' : 'geplant'} ${berlinTime(n.gesendet_am || n.geplant_fuer)}</small></span></span>`; }).join('')}</div>` : ''}</td>
+      <td>${cell(r, d, 'newsletter')}${nls.length ? `<div class="ext">${nls.map((n) => { const sent = !!n.gesendet_am; return `<button type="button" class="x ${sent ? '' : 'geplant'}" data-nl="${n.id}" title="E-Mail ansehen: ${esc(n.name)}">${icon('mail')}<span>${esc((n.name || '').replace(/^Rundmail Hauptliste:\s*/i, ''))} <small>${sent ? 'gesendet' : 'geplant'} ${berlinTime(n.gesendet_am || n.geplant_fuer)}</small></span></button>`; }).join('')}</div>` : ''}</td>
       <td>${cell(r, d, 'story')}${sos.length || sts.length ? `<div class="ext">${sos.map((s) => `<span class="x ${s.status === 'scheduled' ? 'geplant' : ''} ${s.status === 'failed' ? 'fehler' : ''}" title="Storrito">${icon('story')}<span>Storrito <small>${SO[s.status] || esc(s.status || '')} ${berlinTime(s.geplant_fuer)}</small></span></span>`).join('')}${sts.map((s) => `<a href="${esc(s.permalink || '#')}" target="_blank" rel="noopener">${icon('story')}<span>Story <small>${berlinTime(s.zeit)}</small></span></a>`).join('')}</div>` : ''}</td>
       <td>${tms.length ? `<div class="ext" style="padding-top:8px">${tms.map((x) => `<span class="x">${icon('cal')}<span><b class="num">${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}</span></span>`).join('')}</div>` : ''}</td>
       <td>${cell(r, d, 'notiz')}</td></tr>`;
