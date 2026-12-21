@@ -547,3 +547,10 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .op-t th:nth-child(2), .op-t td:nth-child(2) { min-width: 190px; }
 /* Seitenlisten: etwas Luft zwischen den Einträgen, damit Hover und Auswahl sich nicht berühren */
 .proj-side .proj-item { margin-block: 3px; padding-block: 9px; }
+
+/* ---------- Inspirationen: Formular mit gleichmäßigen Abständen ---------- */
+.insp-form .panel-b { padding: 20px; gap: 12px; }
+.insp-form #insp-url, .insp-form textarea { height: auto; min-height: 44px; padding: 11px 14px; font-size: 14px; line-height: 1.45; background: #fffdf9; }
+.insp-form textarea { min-height: 76px; resize: none; }
+.insp-form-f { margin-top: 4px; min-height: 36px; }
+.insp-form-f .btn.primary { height: 36px; padding: 0 18px; }
