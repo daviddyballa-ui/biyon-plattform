@@ -2,7 +2,7 @@
 // Jeder Teil lädt für sich: fällt eine Quelle aus, bleibt der Rest sichtbar. Umsätze und Verkäufe zählen wie auf den Seiten Shop, Kurse und Tour.
 import { darf, vorname } from './rechte.js';
 import { zeigeAbrechnungsErinnerung } from './erinnerung.js';
-import { dayLong, TAGE, berlinDay, berlinTime, today, addDays, weekday, monday, dm, dmy, days, rangeLabel, nf, nf1, signed, esc, icon, previewHtml, $ } from './util.js';
+import { dayLong, TAGE, berlinDay, berlinTime, today, addDays, weekday, monday, dm, dmy, days, rangeLabel, nf, nf1, signed, esc, icon, previewHtml, format, $ } from './util.js';
 import { mailAusListe } from './mail.js';
 import { appIcon, FEHLER } from './planen.js';
 import { zustand } from './posten.js';
@@ -160,12 +160,15 @@ function renderWeek() {
     const tm = D.termine.filter((x) => berlinDay(x.beginn) === d);
     const its = D.wp.filter((x) => x.tag === i && x.bereich === 'top').sort((a, b) => (a.prio ?? 9) - (b.prio ?? 9) || a.position - b.position);
     const show = its.slice(0, 5);
-    return `<div class="${d === t ? 'today' : ''}"><h3>${TAGE[i]}<span>${dm(d)}</span></h3><ul>
-      ${tm.map((x) => `<li>${icon('clock')}<span><b class="num">${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b> ${esc(x.titel)}</span></li>`).join('')}
-      ${show.map((x) => { const c = x.farbe || lg.get(x.legende_id)?.farbe; return `<li class="${x.erledigt ? 'done' : ''}"><span class="sw" style="background:${c || 'transparent'}"></span><span>${x.prio ? `<span class="prio p${x.prio}">P${x.prio}</span> ` : ''}${esc(x.text)}</span></li>`; }).join('')}
-      ${its.length > 5 ? `<li class="more">+ ${its.length - 5} weitere</li>` : ''}
-      ${!tm.length && !its.length ? '<li class="more">Nichts geplant</li>' : ''}
-    </ul></div>`;
+    const erledigt = its.filter((x) => x.erledigt).length;
+    // Untereinander (schmal) reicht für heute und vergangene Tage die Zahl, die Aufgaben von heute stehen schon in der Karte „Heute“
+    const summe = d <= t && its.length ? `<p class="wm-summe">${its.length === 1 ? '1 Aufgabe' : `${its.length} Aufgaben`}${erledigt ? `, ${erledigt === its.length ? 'alles' : erledigt} erledigt` : ''}</p>` : '';
+    return `<div class="wm-tag${d === t ? ' today' : ''}${summe ? ' kurz' : ''}"><h3>${TAGE[i]}<span>${dm(d)}</span></h3><div class="wm-in">
+      ${tm.length ? `<ul class="wm-termine">${tm.map((x) => `<li>${icon('clock')}<b class="num">${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b><span>${esc(x.titel)}</span></li>`).join('')}</ul>` : ''}
+      ${its.length ? `<ul class="wm-auf">${show.map((x) => { const c = x.farbe || lg.get(x.legende_id)?.farbe; return `<li class="${x.erledigt ? 'done' : ''}"><span class="sw${c ? '' : ' leer'}"${c ? ` style="background:${esc(c)}"` : ''}></span><span>${x.prio ? `<span class="prio p${x.prio}">P${x.prio}</span> ` : ''}<span class="tx">${esc(x.text)}</span></span></li>`; }).join('')}
+        ${its.length > 5 ? `<li class="more"><a href="#wochenplan">${its.length - 5} weitere</a></li>` : ''}</ul>${summe}` : ''}
+      ${!tm.length && !its.length ? '<p class="wm-nix">Nichts geplant</p>' : ''}
+    </div></div>`;
   }).join('');
 }
 
@@ -173,14 +176,15 @@ function renderWeek() {
 /* ---------- Was als Nächstes online geht, Redaktionsplan, Newsletter ---------- */
 async function online(box, gilt) {
   const t = today(), jetzt = new Date().toISOString();
-  const [gp, st, nl, rp] = await Promise.all([
+  const [gp, st, nl, rp, ig] = await Promise.all([
     q(sb.from('geplante_posts').select('id,art,caption,geplant_fuer,status,vorschau_url,storrito_id,plattformen:daten->connections').eq('status', 'scheduled').gte('geplant_fuer', jetzt).order('geplant_fuer').limit(30)),
     q(sb.from('storrito_stories').select('id,geplant_fuer,vorschau_url').eq('status', 'scheduled').gte('geplant_fuer', jetzt).limit(20)),
     q(sb.from('ac_newsletter').select('*').order('id', { ascending: false }).limit(60)),
     q(sb.from('rp_eintraege').select('*').gte('datum', t).lte('datum', addDays(t, 20)).order('datum')),
+    q(sb.from('ig_posts').select('id,permalink,zeit,media_type,product_type,caption,media_url,thumbnail_url,views').order('zeit', { ascending: false }).limit(4)).catch(() => []),
   ]);
   if (!gilt()) return;
-  Object.assign(D, { nl, rp });
+  Object.assign(D, { nl, rp, gp, ig });
   const eigene = new Set(gp.map((r) => r.storrito_id).filter(Boolean));
   const l = [
     ...gp.map((r) => ({ z: r.geplant_fuer, bild: r.vorschau_url, art: r.art === 'story' ? 'Story' : r.art === 'reel' ? 'Reel' : 'Beitrag', text: (r.caption || '').split('\n')[0], pf: r.art === 'story' ? ['instagram'] : [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))], attr: `data-gp="${esc(r.id)}"` })),
@@ -194,15 +198,24 @@ async function online(box, gilt) {
     return `<li>${x.href ? `<a href="${x.href}">${innen}</a>` : `<button type="button" ${x.attr}>${innen}</button>`}</li>`;
   }).join('')}${l.length > 6 ? `<li class="d-mehr"><a href="#redaktionsplan">${l.length - 6} weitere im Redaktionsplan</a></li>` : ''}</ul>`
     : `<div class="empty">Gerade ist nichts geplant.<br><button type="button" class="btn primary" data-gp-neu="">${icon('plus')}Beitrag planen</button></div>`;
-  renderUpNext(); renderNewsletter();
+  renderVideos(); renderNewsletter();
 }
-function renderUpNext() {
-  const fields = [['videos', 'Video'], ['podcast', 'Podcast'], ['newsletter', 'Newsletter'], ['story', 'Story']];
-  const rows = D.rp.filter((r) => fields.some(([k]) => r[k])).slice(0, 6);
-  $('#up-next').innerHTML = rows.length ? rows.map((r) => `<li><div class="d"><b>${TAGE[weekday(r.datum)]}</b>${dmy(r.datum)}</div><div class="x">${fields.filter(([k]) => r[k]).map(([k, l]) => `<div><span class="tag">${l}</span>${esc(r[k])}</div>`).join('')}</div></li>`).join('')
-    : '<li class="empty" style="display:block">In den nächsten drei Wochen ist noch nichts eingetragen.</li>';
+// Zuletzt veröffentlicht mit Vorschaubild, darunter die nächsten Einträge aus dem Redaktionsplan.
+// Ist für den Tag schon ein Beitrag geplant, erscheint sein Bild, sonst der Titel auf der Farbe aus dem Plan.
+function renderVideos() {
+  const t = today(), tag = (d) => (d === t ? 'Heute' : d === addDays(t, 1) ? 'Morgen' : d === addDays(t, -1) ? 'Gestern' : `${TAGE[weekday(d)].slice(0, 2)}, ${dm(d)}`);
+  const kachel = (x) => `<li><a href="${esc(x.href)}"${x.extern ? ' target="_blank" rel="noopener"' : ''}>
+    <span class="v-bild"${x.farbe ? ` style="background:${esc(x.farbe)}"` : ''}>${x.innen}${x.art ? `<span class="v-art">${x.art}</span>` : ''}</span>
+    <span class="v-info"><b>${tag(x.tag)}</b>${x.info ? `<span>${x.info}</span>` : ''}</span></a></li>`;
+  const fertig = D.ig.map((p) => ({ href: p.permalink, extern: true, tag: berlinDay(p.zeit), art: format(p), innen: previewHtml(p, (p.caption || '').split('\n')[0].slice(0, 120)), info: p.views ? `${kurz.format(p.views)} Aufrufe` : '' }));
+  const plan = D.rp.flatMap((r) => [['videos', ''], ['podcast', 'Podcast'], ['story', 'Story']].filter(([k]) => r[k]).map(([k, art]) => {
+    const g = D.gp.find((x) => x.vorschau_url && berlinDay(x.geplant_fuer) === r.datum && (x.art === 'story') === (k === 'story'));
+    const text = `<span class="v-titel">${esc(r[k])}</span>`;
+    return { href: '#redaktionsplan', tag: r.datum, art, farbe: g ? '' : (k === 'videos' ? r.videos_farbe : r.farben?.[k]) || '', innen: g ? previewHtml({ media_url: g.vorschau_url, media_type: 'IMAGE' }, r[k]) : text, info: g ? esc(r[k]) : '' };
+  })).slice(0, 4);
+  const reihe = (titel, l, leer, klasse = '') => `<h3>${titel}</h3>${l.length ? `<ul class="v-reihe${klasse}">${l.map(kachel).join('')}</ul>` : `<p class="wm-nix">${leer}</p>`}`;
+  $('#dash-videos').innerHTML = reihe('Zuletzt auf Instagram', fertig, 'Noch keine Beiträge geladen.') + reihe('Als Nächstes im Redaktionsplan', plan, 'In den nächsten drei Wochen ist noch nichts eingetragen.', ' v-plan');
 }
-
 
 const nlName = (s) => (s || '').replace(/^Rundmail Hauptliste:\s*/i, '');
 function renderNewsletter() {
