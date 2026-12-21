@@ -62,7 +62,12 @@ export async function loadDashboard() {
       q(sb.from('termine').select('*').gte('beginn', addDays(wk, -1)).lte('beginn', addDays(wk, 8)).order('beginn')),
     ]);
     posts.forEach((p) => { p._day = berlinDay(p.zeit); p._fmt = format(p); p._eng = eng(p); });
-    D = { posts, follower, tage, nl, rp, wp, legende, termine, wk };
+    // Werbung ist optional: fehlt sie, bleibt der Rest des Dashboards sichtbar
+    const [kampagnen, adsTage] = await Promise.all([
+      q(sb.from('meta_kampagnen').select('*').order('ausgaben', { ascending: false })).catch(() => []),
+      q(sb.from('meta_ads_tage').select('*').order('datum')).catch(() => []),
+    ]);
+    D = { posts, follower, tage, nl, rp, wp, legende, termine, wk, kampagnen, adsTage };
     render();
   } catch (err) {
     console.error(err);
@@ -92,7 +97,11 @@ function periodStats(a, b) {
   const end = followerAt(b);
   let growth = null;
   if (start && end && start.datum !== end.datum) growth = end.follower - start.follower;
-  else { const t = D.tage.filter((r) => r.datum >= a && r.datum <= b && r.follower_neu != null); if (t.length) growth = t.reduce((s, r) => s + r.follower_neu, 0); }
+  else {
+    // Netto aus Folgen minus Entfolgen; ältere Tage ohne diese Werte zählen mit den neuen Followern
+    const t = D.tage.filter((r) => r.datum >= a && r.datum <= b && (r.folgen != null || r.follower_neu != null));
+    if (t.length) growth = t.reduce((s, r) => s + (r.folgen != null ? r.folgen - (r.entfolgen || 0) : r.follower_neu), 0);
+  }
   const ins = posts.filter((p) => p.reichweite != null);
   return {
     posts, count: posts.length, likes: sum('likes'), kommentare: sum('kommentare'), eng: posts.reduce((s, p) => s + p._eng, 0),
@@ -120,6 +129,8 @@ function render() {
   const prev = periodStats(pa, pb);
   D.cur = cur; D.prev = prev; D.prevRange = [pa, pb];
   renderKpis(cur, prev);
+  renderNetto();
+  renderAds();
   renderCharts();
   renderTop();
   renderBreakdowns(cur);
@@ -127,6 +138,70 @@ function render() {
   renderWeek();
   renderUpNext();
   renderNewsletter();
+}
+
+/** Netto-Follower für feste Zeiträume, unabhängig vom gewählten Zeitraum oben. */
+function renderNetto() {
+  const box = $('#netto'); if (!box) return;
+  const gestern = addDays(today(), -1);
+  const fenster = [[7, '7 Tage'], [30, '30 Tage'], [90, '90 Tage'], [365, '12 Monate']];
+  const tiles = fenster.map(([n, l]) => {
+    const von = addDays(today(), -n);
+    // Instagram meldet die letzten ein, zwei Tage oft erst später: leere Tage am Ende nicht mitzählen
+    const rows = D.tage.filter((r) => r.datum >= von && r.datum <= gestern && r.folgen != null && !(r.datum >= addDays(today(), -2) && !r.folgen && !r.entfolgen));
+    // Wenn es Follower-Stände über den ganzen Zeitraum gibt, sind die genauer
+    const a = followerAt(addDays(von, -1)), e = latestFollower();
+    let netto = null, gef = null, ent = null, hinweis = '';
+    // Erste Wahl: Instagrams Tageswerte (gefolgt minus entfolgt), wenn der Zeitraum fast vollständig ist.
+    // Sonst die gespeicherten Follower-Stände, zuletzt die bisher geladenen Tage mit Hinweis.
+    const sumGef = rows.reduce((s, r) => s + r.folgen, 0), sumEnt = rows.reduce((s, r) => s + (r.entfolgen || 0), 0);
+    if (rows.length >= n - 2) { gef = sumGef; ent = sumEnt; netto = gef - ent; }
+    else if (a && e && a.datum < von) { netto = e.follower - a.follower; hinweis = `aus den Follower-Ständen ${dmy(a.datum)} bis ${dmy(e.datum)}`; }
+    else if (rows.length) { gef = sumGef; ent = sumEnt; netto = gef - ent; hinweis = `bisher ${rows.length} von ${n} Tagen geladen`; }
+    const cls = netto == null ? '' : netto >= 0 ? 'up' : 'down';
+    return `<div class="netto-t"><div class="kpi-l"><span>${l}</span></div>
+      <div class="kpi-v ${cls}">${netto == null ? '–' : signed(netto)}</div>
+      <div class="kpi-d">${gef != null ? `${nf.format(gef)} gefolgt · ${nf.format(ent)} entfolgt` : netto == null ? 'noch keine Daten' : '&nbsp;'}</div>
+      ${hinweis ? `<div class="kpi-x">${hinweis}</div>` : ''}</div>`;
+  });
+  box.innerHTML = tiles.join('');
+}
+
+/** Meta-Werbung der letzten 30 Tage: Summen, Tagesausgaben und Kampagnen. */
+function renderAds() {
+  const box = $('#ads'); if (!box) return;
+  const k = D.kampagnen || [], t = D.adsTage || [];
+  if (!k.length && !t.length) { $('#ads-panel').hidden = true; return; }
+  $('#ads-panel').hidden = false;
+  const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const eur2 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sum = (a, f) => a.reduce((s, r) => s + (Number(r[f]) || 0), 0);
+  const ausgaben = t.length ? sum(t, 'ausgaben') : sum(k, 'ausgaben');
+  const klicks = t.length ? sum(t, 'klicks') : sum(k, 'klicks');
+  const impr = t.length ? sum(t, 'impressionen') : sum(k, 'impressionen');
+  const arten = {}; k.forEach((c) => { if (c.ergebnis_art && c.ergebnisse) arten[c.ergebnis_art] = (arten[c.ergebnis_art] || 0) + c.ergebnisse; });
+  const ergText = Object.entries(arten).map(([a, n]) => `${nf.format(n)} ${a}`).join(' · ') || '–';
+  const stand = k[0]?.aktualisiert ? `Stand ${berlinTime(k[0].aktualisiert)} Uhr` : '';
+  $('#ads-sub').textContent = `letzte 30 Tage${stand ? ' · ' + stand : ''}`;
+  const STATUS = { ACTIVE: ['läuft', 'on'], PAUSED: ['pausiert', ''], CAMPAIGN_PAUSED: ['pausiert', ''], ARCHIVED: ['archiviert', ''], WITH_ISSUES: ['Problem', 'warn'], IN_PROCESS: ['in Prüfung', ''] };
+  const rows = k.map((c) => {
+    const [st, cls] = STATUS[c.status] || [c.status.toLowerCase(), ''];
+    const ctr = c.impressionen ? (c.klicks / c.impressionen) * 100 : null;
+    const kpe = c.ergebnisse ? c.ausgaben / c.ergebnisse : null;
+    const tot = c.status === 'ACTIVE' && !c.ausgaben;
+    return `<tr${tot ? ' class="muted"' : ''}><td class="ads-name" title="${esc(c.name)}">${esc(c.name)}</td><td><span class="ads-st ${cls}">${st}</span></td>
+      <td class="num">${eur.format(c.ausgaben || 0)}</td><td class="num">${c.reichweite != null ? nf.format(c.reichweite) : '–'}</td>
+      <td class="num">${c.klicks != null ? nf.format(c.klicks) : '–'}</td><td class="num">${ctr != null ? nf2.format(ctr) + ' %' : '–'}</td>
+      <td class="num">${c.ergebnis_art ? `${nf.format(c.ergebnisse || 0)} <span class="unit">${esc(c.ergebnis_art)}</span>` : '–'}</td>
+      <td class="num">${kpe != null ? eur2.format(kpe) : '–'}</td><td class="num">${c.tagesbudget ? eur.format(c.tagesbudget) : '–'}</td></tr>`;
+  }).join('');
+  box.innerHTML = `<div class="ads-kpis">
+      <div><div class="kpi-l"><span>Ausgaben</span></div><div class="kpi-v">${eur.format(ausgaben)}</div><div style="margin-top:6px">${spark(t.map((r) => Number(r.ausgaben)))}</div></div>
+      <div><div class="kpi-l"><span>Ergebnisse</span></div><div class="kpi-v ads-erg">${ergText}</div></div>
+      <div><div class="kpi-l"><span>Link-Klicks</span></div><div class="kpi-v">${nf.format(klicks)}</div><div class="kpi-d">${impr ? `CTR ${nf2.format((klicks / impr) * 100)} %` : ''}</div></div>
+      <div><div class="kpi-l"><span>Kampagnen</span></div><div class="kpi-v">${k.filter((c) => c.status === 'ACTIVE').length} aktiv</div><div class="kpi-d">${k.length} mit Ausgaben oder aktiv</div></div>
+    </div>
+    <div class="tbl-wrap"><table class="t ads-tbl"><thead><tr><th>Kampagne</th><th>Status</th><th class="num">Ausgaben</th><th class="num">Reichweite</th><th class="num">Klicks</th><th class="num">CTR</th><th class="num">Ergebnisse</th><th class="num">Kosten je Ergebnis</th><th class="num">Tagesbudget</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function delta(c, p, opts = {}) {

@@ -659,3 +659,19 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .ck-list li:hover button, .ck-list button:focus { opacity: 1; }
 .ck-add { font-size: 13px; }
 .opt .kbd { float: right; color: var(--ink-2); font-size: 11px; font-weight: 500; margin-left: 12px; }
+
+/* Dashboard: Netto-Follower und Meta-Werbung */
+.netto { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.netto-t { padding: 4px 0; }
+.netto .kpi-v.up, .ads-kpis .up { color: #1f6b3a; }
+.netto .kpi-v.down { color: #b3261e; }
+.ads-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.ads-kpis .ads-erg { font-size: 18px; line-height: 1.3; }
+.ads-tbl td.ads-name { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ads-tbl tr.muted td { color: var(--ink-2); }
+.ads-tbl .unit { color: var(--ink-2); font-size: 12px; }
+.ads-st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); white-space: nowrap; }
+.ads-st.on { background: #e3f3e7; color: #1f6b3a; }
+.ads-st.warn { background: #fdecea; color: #b3261e; }
+@media (max-width: 720px) { .netto, .ads-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ads-kpis .spark { display: block; width: 100%; height: 34px; }
