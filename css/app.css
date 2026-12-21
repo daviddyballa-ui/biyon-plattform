@@ -743,7 +743,6 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .tafel-opts { display: grid; gap: 8px; }
 .tafel-opts label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .tafel-opts .input { flex: 1; height: 32px; }
-#tafel-cv { width: 100%; height: auto; border-radius: 8px; display: block; }
 .tafel-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
 
 .flagge { display: inline-block; vertical-align: -1px; margin-left: 6px; line-height: 0; }
@@ -760,3 +759,6 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .merch-t .merch-del { height: 26px; font-size: 12px; }
 .merch-t .merch-del.sicher { color: #b3261e; }
 .merch-t td:first-child { white-space: nowrap; }
+
+.tafel-bild { aspect-ratio: 4 / 5; background: var(--bg-2); border-radius: 8px; overflow: hidden; }
+.tafel-bild img { width: 100%; height: 100%; object-fit: contain; display: block; }

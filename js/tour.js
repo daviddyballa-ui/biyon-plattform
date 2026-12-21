@@ -1,6 +1,7 @@
 // Tour: Vorverkaufszahlen aus der Montags-Mail, Prognose der Auslastung je Termin, Maßnahmen und Aufgaben.
 import { TAGE, today, addDays, weekday, diffDays, dmy, nf, esc, icon, $, toast } from './util.js';
 import { mountBoard } from './projekte.js';
+import { tafelBild, TAFEL } from './tafel.js';
 
 let sb;
 let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [];
@@ -25,17 +26,6 @@ const FLAGGE_SVG = {
   ch: '<svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" fill="#d52b1e"/><rect x="4.1" y="2" width="1.8" height="6" fill="#fff"/><rect x="2" y="4.1" width="6" height="1.8" fill="#fff"/></svg>',
 };
 const flagge = (stadt) => { const l = landVon(stadt); return l ? `<span class="flagge flagge-${l}" title="${l === 'at' ? 'Österreich' : 'Schweiz'}">${FLAGGE_SVG[l]}</span>` : ''; };
-/** Flagge auf die Leinwand zeichnen; x links, y Grundlinie, h Höhe. Gibt die Breite zurück. */
-function flaggeMalen(c, land, x, y, h) {
-  const w = land === 'ch' ? h : h * 1.5, top = y - h;
-  c.save(); c.globalAlpha = 1;
-  if (land === 'at') { c.fillStyle = '#c8102e'; c.fillRect(x, top, w, h); c.fillStyle = '#fff'; c.fillRect(x, top + h / 3, w, h / 3); }
-  else { c.fillStyle = '#d52b1e'; c.fillRect(x, top, w, h); c.fillStyle = '#fff'; c.fillRect(x + w * 0.41, top + h * 0.2, w * 0.18, h * 0.6); c.fillRect(x + w * 0.2, top + h * 0.41, w * 0.6, h * 0.18); }
-  c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = Math.max(1, h / 20); c.strokeRect(x, top, w, h);
-  c.restore();
-  return w;
-}
-
 const tourVon = (t) => t.tour || (t.datum <= '2027-06-12' ? 'Eine Reise zum Glück' : 'Lass uns leben');
 
 export function initTour(client) {
@@ -61,7 +51,7 @@ export function initTour(client) {
 }
 
 // Tafelbild: alle kommenden Termine einer Tour als Bild (1080 × 1350). Vergangene Termine fallen automatisch weg.
-let tafelTour = null;
+let tafelTour = null, tafelLauf = 0;
 function initTafel() {
   const dlg = $('#tafel-dlg');
   $('#tafel-btn').addEventListener('click', () => { tafelTour = S.tour !== 'alle' ? S.tour : tafelTour; dlg.showModal(); zeichneTafel(); });
@@ -69,69 +59,38 @@ function initTafel() {
     if (e.target === dlg || e.target.closest('[data-tafel=zu]')) dlg.close();
     const b = e.target.closest('[data-tafeltour]'); if (b) { tafelTour = b.dataset.tafeltour; zeichneTafel(); }
   });
-  $('#tafel-fuss').addEventListener('input', () => zeichneTafel());
 }
 
-function zeichneTafel() {
+// Namen wie auf dem Poster: Zusätze weg, zwei lange Namen gekürzt
+const TAFEL_NAMEN = { 'Schwäbisch Gmünd': 'Schwäb. Gmünd', 'Mönchengladbach': "M'gladbach", 'Freiburg im Breisgau': 'Freiburg' };
+const tafelName = (st) => TAFEL_NAMEN[st] || st.replace(/\s+(am|an der|in der|im)\s.+$/, '');
+
+async function zeichneTafel() {
   const heute = today();
-  const touren = [...new Set(termine.map(tourVon))];
+  const touren = [...new Set(termine.map(tourVon))].filter((n) => TAFEL[n]);
   const mitKommenden = touren.filter((n) => termine.some((t) => tourVon(t) === n && t.datum >= heute));
   if (!tafelTour || !mitKommenden.includes(tafelTour)) tafelTour = mitKommenden[0] || touren[0];
   $('#tafel-tour').innerHTML = touren.map((n) => `<button type="button" data-tafeltour="${esc(n)}" aria-pressed="${n === tafelTour}">${esc(n)}</button>`).join('');
   const stand = importe[0]?.stand || vvk.at(-1)?.stand;
-  const liste = termine.filter((t) => tourVon(t) === tafelTour && t.datum >= heute).map((t) => {
-    const a = analyse(t, stand);
-    return { t, aus: a.plaetze > 0 && a.verkauft >= a.plaetze, rest: a.plaetze > 0 && a.verkauft / a.plaetze >= 0.9 && a.verkauft < a.plaetze };
+  // Nur Termine ab heute, die schon im Verkauf sind. Wenig Karten ab 70 % der verfügbaren Plätze.
+  const liste = termine.filter((t) => tourVon(t) === tafelTour && t.datum >= heute && (t.verfuegbar || 0) > 0).map((t) => {
+    const a = analyse(t, stand), q = a.plaetze ? a.verkauft / a.plaetze : 0;
+    return { datum: t.datum, stadt: tafelName(t.stadt), land: landVon(t.stadt), status: q >= 1 ? 'aus' : Math.round(q * 100) >= 70 ? 'wenig' : '' };
   });
-  const cv = $('#tafel-cv'), c = cv.getContext('2d'), W = cv.width, H = cv.height;
-  // Tafel: dunkelgrüner Grund mit leichter Kreidestruktur und Holzrahmen
-  c.fillStyle = '#5b3b22'; c.fillRect(0, 0, W, H);
-  const g = c.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, H * 0.75);
-  g.addColorStop(0, '#2d3b33'); g.addColorStop(1, '#1c2621');
-  c.fillStyle = g; c.fillRect(28, 28, W - 56, H - 56);
-  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(255,255,255,${rnd() * 0.035})`; c.fillRect(28 + rnd() * (W - 56), 28 + rnd() * (H - 56), 1 + rnd() * 3, 1 + rnd() * 2); }
-  const kreide = '#f3efe4';
-  c.textAlign = 'center'; c.fillStyle = kreide;
-  c.font = '600 34px "Inter", system-ui, sans-serif'; c.globalAlpha = 0.75;
-  c.fillText('BIYON KATTILATHU LIVE', W / 2, 120);
-  c.globalAlpha = 1;
-  c.font = 'italic 700 72px Georgia, "Times New Roman", serif';
-  c.fillText(tafelTour || 'Tour', W / 2, 205);
-  c.strokeStyle = 'rgba(243,239,228,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 160, 240); c.lineTo(W / 2 + 160, 240); c.stroke();
-  // Termine in einer oder zwei Spalten, Schrift wird kleiner, je mehr Termine es sind
-  const top = 300, unten = H - 150, n = liste.length;
-  const spalten = n > 14 ? 2 : 1, proSpalte = Math.ceil(n / spalten) || 1;
-  const zh = Math.min(62, (unten - top) / proSpalte), fs = Math.max(19, Math.min(38, zh * 0.6));
-  const sw = (W - 140) / spalten;
-  liste.forEach(({ t, aus, rest }, i) => {
-    const sp = Math.floor(i / proSpalte), z = i % proSpalte;
-    const x = 70 + sp * sw, y = top + z * zh + zh * 0.7;
-    const [jj, mm, tt] = t.datum.split('-');
-    c.textAlign = 'left'; c.globalAlpha = aus ? 0.45 : 1; c.fillStyle = kreide;
-    c.font = `600 ${fs}px "Inter", system-ui, sans-serif`;
-    c.fillText(`${tt}.${mm}.${jj.slice(2)}`, x, y);
-    c.font = `400 ${fs}px "Inter", system-ui, sans-serif`;
-    c.font = `600 ${fs}px "Inter", system-ui, sans-serif`;
-    const dw = c.measureText('00.00.00').width + fs * 0.7;
-    c.font = `400 ${fs}px "Inter", system-ui, sans-serif`;
-    const land = landVon(t.stadt), fh = fs * 0.62, fw = land ? (land === 'ch' ? fh : fh * 1.5) + fs * 0.35 : 0;
-    const dx = x + dw, maxB = sw - dw - fw - (aus || rest ? fs * 4.6 : 20);
-    let name = t.stadt.replace(/\s+(am|an der|in der|im)\s.+$/, ''); while (c.measureText(name).width > maxB && name.length > 4) name = name.slice(0, -2) + '…';
-    c.fillText(name, dx, y);
-    if (land) flaggeMalen(c, land, dx + c.measureText(name).width + fs * 0.3, y - fs * 0.04, fh);
-    if (aus) { const w = c.measureText(name).width; c.globalAlpha = 0.9; c.strokeStyle = kreide; c.lineWidth = 2; c.beginPath(); c.moveTo(dx - 4, y - fs * 0.32); c.lineTo(dx + w + 4, y - fs * 0.32); c.stroke(); }
-    if (aus || rest) {
-      c.globalAlpha = 1; c.font = `700 ${fs * 0.55}px "Inter", system-ui, sans-serif`; c.fillStyle = aus ? '#f2b8a2' : '#f5d77a';
-      c.textAlign = 'right'; c.fillText(aus ? 'AUSVERKAUFT' : 'RESTKARTEN', x + sw - 24, y - fs * 0.08);
-    }
-    c.globalAlpha = 1;
-  });
-  if (!n) { c.textAlign = 'center'; c.font = '400 34px system-ui'; c.fillText('Keine kommenden Termine', W / 2, H / 2); }
-  c.textAlign = 'center'; c.fillStyle = kreide; c.font = '600 36px "Inter", system-ui, sans-serif';
-  c.fillText($('#tafel-fuss').value.trim(), W / 2, H - 80);
-  $('#tafel-info').textContent = `${n} kommende Termine ab ${dmy(heute)}${liste.some((x) => x.aus) ? ' · ausverkaufte sind durchgestrichen' : ''}`;
-  cv.toBlob((b) => { const a = $('#tafel-dl'); if (a.href) URL.revokeObjectURL(a.href); a.href = URL.createObjectURL(b); a.download = `Tafelbild ${tafelTour} ${heute}.png`; });
+  const nr = ++tafelLauf;
+  $('#tafel-info').textContent = 'Wird erstellt …';
+  try {
+    const cv = await tafelBild(tafelTour, liste);
+    if (nr !== tafelLauf) return;
+    const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+    const url = URL.createObjectURL(blob);
+    const img = $('#tafel-img'), dl = $('#tafel-dl');
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    img.src = url; img.dataset.url = url; dl.href = url;
+    dl.download = `Tafelbild ${tafelTour} ab ${dmy(heute)}.png`;
+    const w = liste.filter((x) => x.status === 'wenig').length, au = liste.filter((x) => x.status === 'aus').length;
+    $('#tafel-info').textContent = `${liste.length} Termine ab ${dmy(heute)}${w ? ` · ${w} × wenig Karten` : ''}${au ? ` · ${au} × ausverkauft` : ''}`;
+  } catch (e) { $('#tafel-info').textContent = 'Fehler: ' + e.message; }
 }
 
 export async function loadTour(quiet) {
