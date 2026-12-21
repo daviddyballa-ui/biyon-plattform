@@ -173,7 +173,7 @@ function zeichne() {
 }
 function kontoHtml() {
   const admin = zugang().admin;
-  if (konto?.verbunden) return `<p class="th-konto">${icon('check')}<span>Antwortet als <b>@${esc(konto.name || 'instagram')}</b></span>${admin ? '<button type="button" class="btn ghost sm" data-ia="einrichtung">Einrichtung</button><button type="button" class="btn ghost sm" data-ia="trennen">Trennen</button>' : ''}</p>`;
+  if (konto?.verbunden) return `<p class="th-konto">${icon('check')}<span>Antwortet als <b>@${esc(konto.name || 'instagram')}</b></span>${admin ? `<button type="button" class="btn ghost icon sm" data-ia="konto-menue" aria-label="Einstellungen für Instagram" aria-haspopup="menu">${icon('dots')}</button>` : ''}</p>`;
   const text = !konto?.eingerichtet
     ? 'Die Meta-App für Instagram ist noch nicht eingetragen. Solange laufen keine Automationen, ManyChat kann weiterlaufen.'
     : 'Instagram ist noch nicht verbunden. Solange laufen keine Automationen.';
@@ -318,7 +318,7 @@ function balken(label, zahl, anteil, notiz = '', leise = false) {
   return `<div class="ia-bar${leise ? ' leise' : ''}"><div class="kopf"><span>${esc(label)}${notiz ? ` <small>${esc(notiz)}</small>` : ''}</span><span><b>${nf.format(zahl)}</b><small>${anteil === null ? '' : pz(anteil * 100)}</small></span></div><div class="spur"><i style="width:${breite}%"></i></div></div>`;
 }
 function startHtml() {
-  const kopf = `<div class="ia-h"><h2>Übersicht</h2><div class="rechts"><div class="seg" role="group" aria-label="Zeitraum">${BEREICHE.map(([k, l]) => `<button type="button" data-bereich="${k}" aria-pressed="${String(ui.bereich) === String(k)}">${l}</button>`).join('')}</div></div></div>`;
+  const kopf = `<div class="ia-h ia-h-start"><h2>Übersicht</h2><div class="rechts"><div class="seg" role="group" aria-label="Zeitraum">${BEREICHE.map(([k, l]) => `<button type="button" data-bereich="${k}" aria-pressed="${String(ui.bereich) === String(k)}">${l}</button>`).join('')}</div></div></div>`;
   if (!start) return `${kopf}<div class="ia-stats">${'<div class="ia-stat"><span class="sk" style="height:56px;display:block">.</span></div>'.repeat(6)}</div>`;
   if (start.fehler) return `${kopf}<div class="ia-empty">Die Zahlen ließen sich nicht laden. Bitte die Seite neu laden.</div>`;
   const J = start.jetzt, V = start.vorher || undefined;
@@ -484,14 +484,27 @@ async function klick(e) {
   else if (was === 'korb-zu') { ui.papierkorb = false; zeichne(); }
   else if (was === 'ordner-neu') { const n = (prompt('Name des Ordners') || '').trim(); if (n) { await ordnerAnlegen(n); zeichne(); } }
   else if (was === 'bulk-verschieben' || was === 'bulk-loeschen') sammelAktion(was);
-  else if (was === 'einrichtung') { b.disabled = true; const r = await rufe('einrichtung'); b.disabled = false; if (!r.ok) { toast(r.reason); return; } einrichtung = r; zeichne(); }
+  else if (was === 'konto-menue') kontoMenue(b);
+  else if (was === 'einrichtung') einrichtungZeigen(b);
   else if (was === 'einrichtung-zu') { einrichtung = null; zeichne(); }
   else if (was === 'verbinden') { b.disabled = true; const r = await rufe('verbinden'); if (r.ok) location.href = r.url; else { b.disabled = false; toast(r.reason); } }
-  else if (was === 'trennen') {
+}
+async function einrichtungZeigen(b) {
+  if (b) b.disabled = true;
+  const r = await rufe('einrichtung');
+  if (b) b.disabled = false;
+  if (!r.ok) { toast(r.reason); return; }
+  einrichtung = r; zeichne();
+}
+function kontoMenue(anker) {
+  popover(anker, menueHtml([punkt('einrichtung', 'Einrichtung in der Meta-App'), punkt('trennen', 'Instagram trennen', true)]), async (v) => {
+    if (!v) return;
+    closePop();
+    if (v === 'einrichtung') { einrichtungZeigen(); return; }
     if (!confirm('Instagram trennen? Alle Automationen werden ausgeschaltet.')) return;
     const r = await rufe('trennen');
     toast(r.ok ? 'Getrennt. Alle Automationen sind aus.' : r.reason); loadAutomationen();
-  }
+  });
 }
 function aenderung(e) {
   const t = e.target;
