@@ -24,13 +24,13 @@ async function zeige(sb, fertig) {
   const box = $('#login-zwei'); box.hidden = false;
   box.innerHTML = '<p>Einen Moment …</p>';
   const { data: f, error } = await sb.auth.mfa.listFactors();
-  if (error) return fehlschlag(sb, box, fertig);
+  if (error) return fehlschlag(sb, box, fertig, error);
   const da = f.totp?.[0];
   if (da) return abfrage(sb, box, da.id, fertig);
   // Reste einer abgebrochenen Einrichtung entfernen, sonst lehnt Supabase eine neue ab
   for (const x of f.all || []) if (x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
   const { data: neu, error: e } = await sb.auth.mfa.enroll({ factorType: 'totp', issuer: 'Biyon Plattform', friendlyName: 'Handy' });
-  if (e || !neu?.totp) return fehlschlag(sb, box, fertig);
+  if (e || !neu?.totp) return fehlschlag(sb, box, fertig, e);
   einrichtung(sb, box, neu, fertig);
 }
 
@@ -75,7 +75,12 @@ function einrichtung(sb, box, neu, fertig) {
   });
 }
 
-function fehlschlag(sb, box, fertig) {
+async function fehlschlag(sb, box, fertig, error) {
+  // Anmeldung wurde beendet, z. B. weil der Code auf einem anderen Gerät eingerichtet oder zurückgesetzt wurde
+  if (error?.name === 'AuthSessionMissingError' || [401, 403].includes(error?.status)) {
+    sessionStorage.setItem('biyon.abgemeldet', 'abgelaufen');
+    return abmelden(sb);
+  }
   box.innerHTML = `<h1>Das hat nicht geklappt</h1><p>Der Handy-Code konnte nicht geladen werden. Prüfe deine Internetverbindung und versuche es noch einmal.</p>
     <button class="btn primary" type="button" data-zw-neu>Noch einmal versuchen</button>${ABMELDEN}`;
   $('[data-zw-neu]', box).addEventListener('click', () => zeige(sb, fertig));

@@ -211,4 +211,4 @@ if (session) enter(session);
 else if (hashErr.get('error_code') === 'otp_expired' || hashErr.get('error')) {
   history.replaceState(null, '', location.pathname + location.search);
   showLogin('Der Anmelde-Link ist abgelaufen oder wurde schon benutzt. Bitte einen neuen anfordern.', true);
-} else { showLogin(sessionStorage.getItem('biyon.abgemeldet') ? 'Du bist abgemeldet.' : ''); sessionStorage.removeItem('biyon.abgemeldet'); }
+} else { showLogin({ 1: 'Du bist abgemeldet.', abgelaufen: 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.' }[sessionStorage.getItem('biyon.abgemeldet')] || ''); sessionStorage.removeItem('biyon.abgemeldet'); }
