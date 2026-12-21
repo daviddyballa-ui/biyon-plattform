@@ -1,4 +1,4 @@
-// Reels, Beiträge und Videos planen: Instagram, TikTok, Facebook und YouTube über scheduled.so (Edge Function "scheduled-api"),
+// Reels, Beiträge und Videos planen: Instagram, TikTok und Facebook über scheduled.so (Edge Function "scheduled-api"),
 // Threads über Storrito (Edge Function "storrito-api"). Storys plant js/stories.js. Die API-Schlüssel liegen nur in den Functions.
 // Exporte: initPlanen(sb), openPlanen(datumISO?), ladeGeplante(sb, lo, hi), geplanteChips(liste)
 import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.js';
@@ -109,7 +109,7 @@ function neuerZustand(x) {
   }, x);
 }
 function gemerkt() {
-  try { const a = JSON.parse(localStorage.getItem(LS_PF) || 'null'); if (Array.isArray(a) && a.length) return a.filter((x) => PF[x]); } catch { /* egal */ }
+  try { const a = JSON.parse(localStorage.getItem(LS_PF) || 'null'); if (Array.isArray(a) && a.length) return a.filter((x) => PF[x] && x !== 'youtube'); } catch { /* egal */ }
   return ['instagram'];
 }
 const mitIG = () => s?.plattformen.includes('instagram');
@@ -576,7 +576,7 @@ function zeichnePlattformen() {
   const box = $('#gp-pf', dlg); if (!box || !s) return;
   const fix = !!s.row;
   const geladen = !!konten || !!s.keinZugang;
-  box.innerHTML = `<div class="gp-pf" role="group" aria-labelledby="gp-pf-l">${Object.keys(PF).map((p) => {
+  box.innerHTML = `<div class="gp-pf" role="group" aria-labelledby="gp-pf-l">${Object.keys(PF).filter((p) => p !== 'youtube' || s.plattformen.includes(p)).map((p) => {
     const k = kontoFuer(p);
     const an = s.plattformen.includes(p);
     const fehlt = geladen && !k;

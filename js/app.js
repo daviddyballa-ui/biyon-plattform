@@ -1,6 +1,6 @@
 // Start, Anmeldung per Magic Link, Navigation.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { $, $$, esc, berlinDay, berlinTime, dm, today, toast } from './util.js';
+import { $, $$, esc, berlinDay, berlinTime, dm, today, toast, closePop } from './util.js';
 import { subnav, subWaehlen } from './subnav.js';
 import { setzeZugang, zugang, darf } from './rechte.js';
 import { initTeam, loadTeam } from './team.js';
@@ -184,7 +184,7 @@ function route() {
   subnav(document.querySelector(`[data-view="${v}"]`));
   window.scrollTo(0, 0);
 }
-window.addEventListener('hashchange', () => { if (!/access_token|error/.test(location.hash)) route(); });
+window.addEventListener('hashchange', () => { closePop(); if (!/access_token|error/.test(location.hash)) route(); });
 
 async function syncStatus() {
   const { data } = await sb.from('plattform_sync').select('*');

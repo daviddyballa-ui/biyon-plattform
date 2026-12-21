@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=41">
-  <link rel="stylesheet" href="css/notizen.css?v=41">
-  <link rel="stylesheet" href="css/planen.css?v=41">
-  <link rel="stylesheet" href="css/shell.css?v=41">
-  <link rel="stylesheet" href="css/heroui.css?v=41">
-  <link rel="stylesheet" href="css/kanaele.css?v=41">
-  <link rel="stylesheet" href="css/redaktion.css?v=41">
+  <link rel="stylesheet" href="css/app.css?v=42">
+  <link rel="stylesheet" href="css/notizen.css?v=42">
+  <link rel="stylesheet" href="css/planen.css?v=42">
+  <link rel="stylesheet" href="css/shell.css?v=42">
+  <link rel="stylesheet" href="css/heroui.css?v=42">
+  <link rel="stylesheet" href="css/kanaele.css?v=42">
+  <link rel="stylesheet" href="css/redaktion.css?v=42">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -259,13 +259,11 @@
           <button type="button" data-rp="month">Dieser Monat</button>
           <button type="button" data-rp="next">Nächster Monat</button>
         </div>
-        <span class="saved" id="rp-saved" role="status"></span>
-        <button type="button" class="btn primary" data-gp-neu="">Beitrag planen</button>
-        <button type="button" class="btn" data-story-neu>Story planen</button>
         <span class="spacer"></span>
-        <span class="sub" style="color:var(--muted);font-size:12.5px">Newsletter aus ActiveCampaign, Termine aus Biyons Kalender erscheinen automatisch.</span>
+        <span class="saved" id="rp-saved" role="status"></span>
+        <button type="button" class="btn primary" id="rp-planen" aria-haspopup="dialog" aria-expanded="false"><svg class="i"><use href="#i-plus"/></svg>Planen</button>
       </div>
-      <div class="rp-leiste"><div class="legend" id="rp-legend"></div><button type="button" class="btn" id="rp-legend-edit" aria-expanded="false" aria-controls="rp-legend-panel"><svg class="i"><use href="#i-palette"/></svg>Legende bearbeiten</button><span class="sub">Texte und geplante Beiträge könnt ihr auf einen anderen Tag ziehen.</span></div>
+      <div class="rp-leiste"><div class="legend" id="rp-legend"></div><button type="button" class="btn ghost" id="rp-legend-edit" aria-expanded="false" aria-controls="rp-legend-panel"><svg class="i"><use href="#i-palette"/></svg>Legende bearbeiten</button><span class="spacer"></span><span class="sub">Einträge zum Verschieben auf einen anderen Tag ziehen. Newsletter und Termine kommen automatisch.</span></div>
       <section class="panel legend-edit" id="rp-legend-panel" hidden aria-label="Legende bearbeiten"><div class="panel-b" id="rp-legend-rows"></div></section>
       <div class="rp" id="rp-table"></div>
     </main>

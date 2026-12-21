@@ -11,7 +11,7 @@ export const KANAELE = {
   instagram: { name: 'Instagram', knopf: 'Beitrag planen' },
   tiktok: { name: 'TikTok', knopf: 'Beitrag planen' },
   facebook: { name: 'Facebook', knopf: 'Beitrag planen' },
-  youtube: { name: 'YouTube', knopf: 'Video planen' },
+  youtube: { name: 'YouTube' }, // nur Zahlen, geplant wird hier nicht
   threads: { name: 'Threads', knopf: 'Beitrag planen' },
   stories: { name: 'Storys', knopf: 'Story planen' },
 };
@@ -23,7 +23,7 @@ export function initKanaele(client) {
   for (const [k, v] of Object.entries(KANAELE)) {
     const el = $(`#view-${k}`);
     el.innerHTML = `<div class="page-head">${k === 'stories' ? '' : appIcon(k)}<h1>${v.name}</h1><span class="sub" id="kn-${k}"></span><span class="spacer"></span>
-      <button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button></div>
+      ${v.knopf ? `<button type="button" class="btn primary" ${k === 'stories' ? 'data-story-neu' : `data-gp-neu="" data-gp-pf="${k}"`}>${icon('plus')}${v.knopf}</button>` : ''}</div>
       <div id="kb-${k}"></div>`;
     el.addEventListener('click', onClick);
   }
@@ -65,13 +65,16 @@ async function youtube(action) {
 export async function loadKanal(k, quiet) {
   const box = $(`#kb-${k}`);
   if (!quiet && !(k === 'threads' && $('#th-woche'))) box.innerHTML = `<section class="panel"><div class="panel-b">${'<div class="sk kn-sk">.</div>'.repeat(4)}</div></section>`;
+  if (k === 'youtube') {
+    await ladeYoutube();
+    box.innerHTML = '<div id="yt-zahlen"></div>'; zeichneYoutube();
+    return;
+  }
   const [posts, extra, fremd] = await Promise.all([
-   
     sb.from('geplante_posts').select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,vorschau_url,storrito_id,plattformen:daten->connections')
       .or(`geplant_fuer.gte.${addDays(today(), -60)},geplant_fuer.is.null`).order('geplant_fuer', { ascending: true }).limit(500),
     k === 'instagram' ? sb.from('ig_posts').select('*').order('zeit', { ascending: false }).limit(10)
-      : k === 'stories' ? sb.from('ig_stories').select('*').order('zeit', { ascending: false }).limit(10)
-        : k === 'youtube' ? ladeYoutube() : null,
+      : k === 'stories' ? sb.from('ig_stories').select('*').order('zeit', { ascending: false }).limit(10) : null,
     k === 'stories' ? sb.from('storrito_stories').select('*').eq('status', 'scheduled').limit(40) : null,
   ]);
   if (posts.error) { box.innerHTML = `<div class="note">${icon('info')}<span>Konnte nicht geladen werden: ${esc(posts.error.message)}</span></div>`; return; }
@@ -92,8 +95,7 @@ export async function loadKanal(k, quiet) {
     if (!$('#th-woche')) box.innerHTML = '<section class="panel" id="th-woche" aria-label="Threads-Woche"></section><section class="panel" id="th-ideen" aria-label="Ideen"></section><div id="th-rest"></div>';
     $('#th-rest').innerHTML = planung;
     if (!document.activeElement?.closest('.th-tag')) ladeThreads();
-  } else box.innerHTML = k === 'youtube' ? `<div data-sub="Zahlen" id="yt-zahlen"></div><div data-sub="Planen">${planung}</div>` : planung;
-  if (k === 'youtube') zeichneYoutube();
+  } else box.innerHTML = planung;
   verbindung(k);
 }
 
@@ -106,7 +108,7 @@ const direktBeiStorrito = (l) => `<section class="panel"><div class="panel-h"><h
 function liste(rows, k) {
   return `<ul class="kn-liste">${rows.map((r) => {
     const tag = r.geplant_fuer ? berlinDay(r.geplant_fuer) : null;
-    const art = r.art === 'story' ? 'Story' : r.art === 'reel' ? (k === 'youtube' || k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    const art = r.art === 'story' ? 'Story' : r.art === 'reel' ? (k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
     const andere = (r.plattformen || []).map((c) => c?.plattform).filter((p) => p && (k === 'stories' || p !== k));
     return `<li><button type="button" class="kn-zeile" data-gp="${esc(r.id)}">
       <span class="kn-bild">${r.vorschau_url ? `<img src="${esc(r.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(r.art === 'story' ? 'story' : r.art === 'reel' ? 'reel' : 'bild')}</span>
@@ -158,6 +160,7 @@ const minSek = (s) => (s == null ? '–' : `${Math.floor(s / 60)}:${String(s % 6
 function zeichneYoutube() {
   const box = $('#yt-zahlen'); if (!box || !Y.daten) return;
   const { kanal, tage, videos, sync } = Y.daten;
+  $('#kn-youtube').textContent = kanal?.handle || kanal?.name || '';
   const admin = zugang().admin;
   const knopf = (l, cls = '') => (admin ? `<button type="button" class="btn ${cls}" data-yt-verbinden>${l}</button>` : '');
   if (!kanal) {

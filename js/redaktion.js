@@ -4,7 +4,8 @@ import {
   TAGE, berlinDay, berlinTime, today, addDays, addMonths, lastOfMonth, weekday, monday, dmy, days, esc, icon, debounce, $, $$,
   popover, closePop, toast, FARBEN,
 } from './util.js';
-import { ladeGeplante, geplanteChips, umplanen, berlinISO } from './planen.js';
+import { ladeGeplante, geplanteChips, umplanen, berlinISO, openPlanen } from './planen.js';
+import { openStory } from './stories.js';
 import { mailAusListe } from './mail.js';
 
 let sb;
@@ -53,6 +54,10 @@ export function initRedaktion(client) {
     const sel = getSelection(); sel.selectAllChildren(c); sel.collapseToEnd();
   });
   ziehen(box);
+  $('#rp-planen').addEventListener('click', (e) => popover(e.currentTarget, `<div class="planwahl">
+      <button type="button" data-v="beitrag"><span>${icon('reel')}</span><span><b>Beitrag oder Reel</b><small>Instagram, TikTok, Facebook, Threads</small></span></button>
+      <button type="button" data-v="story"><span>${icon('story')}</span><span><b>Story</b><small>Instagram, mit Stickern</small></span></button></div>`,
+    (v) => { if (!v) return; closePop(); if (v === 'story') openStory(''); else openPlanen(''); }));
   $('#rp-legend-edit').addEventListener('click', (e) => {
     const p = $('#rp-legend-panel'); p.hidden = !p.hidden; e.currentTarget.setAttribute('aria-expanded', String(!p.hidden)); if (!p.hidden) legendeZeichnen();
   });
