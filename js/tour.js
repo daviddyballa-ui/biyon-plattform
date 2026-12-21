@@ -86,7 +86,9 @@ async function zeichneTafel() {
     if (nr !== tafelLauf) return;
     const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
     const url = URL.createObjectURL(blob);
-    const img = $('#tafel-img'), dl = $('#tafel-dl');
+    let img = $('#tafel-img');
+    if (!img) { img = document.createElement('img'); img.id = 'tafel-img'; img.alt = 'Vorschau des Tafelbilds'; $('#tafel-bild').append(img); }
+    const dl = $('#tafel-dl');
     if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
     img.src = url; img.dataset.url = url; dl.href = url;
     dl.download = `Tafelbild ${tafelTour} ab ${dmy(heute)}.png`;
