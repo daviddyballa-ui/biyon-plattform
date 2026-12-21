@@ -7,6 +7,7 @@ import { initRedaktion, loadRedaktion } from './redaktion.js';
 import { initProjekte, loadProjekte } from './projekte.js';
 import { initRetreats, loadRetreats } from './retreats.js';
 import { initTour, loadTour } from './tour.js';
+import { initKurse, loadKurse } from './kurse.js';
 import { initInspirationen, loadInspirationen } from './inspirationen.js';
 import { initTrends, loadTrends } from './trends.js';
 import { initPosten, loadPosten } from './posten.js';
@@ -30,13 +31,14 @@ const VIEWS = {
   redaktionsplan: { load: loadRedaktion },
   projekte: { load: loadProjekte },
   tour: { load: loadTour },
+  kurse: { load: loadKurse },
   retreats: { load: loadRetreats },
   inspirationen: { load: loadInspirationen },
   trends: { load: loadTrends },
   posten: { load: loadPosten },
   notizen: { load: loadNotizen },
 };
-const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen' };
+const TITEL = { dashboard: 'Dashboard', wochenplan: 'Wochenplan', redaktionsplan: 'Redaktionsplan', projekte: 'Projekte', tour: 'Tour', kurse: 'Online-Kurse', retreats: 'Retreats', inspirationen: 'Inspirationen', trends: 'Trends', posten: 'Offene Posten', notizen: 'Notizen' };
 let entered = false;
 let lastEmail = localStorage.getItem('biyon.email') || '';
 
@@ -95,7 +97,7 @@ async function doEnter(session) {
   if (/access_token|error_description/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search + '#dashboard');
   $('#login').hidden = true; $('#app').hidden = false;
   $('#who').textContent = NAMEN[email] || email;
-  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initMail(sb);
+  initDashboard(sb); initWochenplan(sb); initRedaktion(sb); initProjekte(sb); initRetreats(sb); initTour(sb); initKurse(sb); initInspirationen(sb); initTrends(sb); initPosten(sb); initNotizen(sb); initPlanen(sb); initMail(sb);
   route();
   syncStatus();
 }
