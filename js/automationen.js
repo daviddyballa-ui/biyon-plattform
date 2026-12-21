@@ -35,7 +35,7 @@ export function initAutomationen(client) {
   // Rückkehr vom Instagram-Login
   const q = new URLSearchParams(location.search), r = q.get('ig');
   if (r) {
-    toast({ ok: 'Instagram ist verbunden. Automationen können jetzt antworten.', abgebrochen: 'Verbinden abgebrochen.', abgelaufen: 'Der Login hat zu lange gedauert. Bitte noch einmal verbinden.' }[r] || 'Verbinden hat nicht geklappt. Bitte noch einmal versuchen.');
+    toast({ ok: 'Instagram ist verbunden. Automationen können jetzt antworten.', abgebrochen: 'Verbinden abgebrochen.', abgelaufen: 'Der Login hat zu lange gedauert. Bitte noch einmal verbinden.', keinkonto: 'Beim Login wurde kein Instagram-Konto freigegeben. Bitte noch einmal verbinden und Biyons Konto auswählen.' }[r] || 'Verbinden hat nicht geklappt. Bitte noch einmal versuchen.');
     q.delete('ig'); history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
   }
 }
@@ -62,10 +62,9 @@ function einrichtungHtml() {
   const zeile = (l, v, id) => `<div class="ia-kopie"><span class="gp-l">${l}</span><code id="${id}">${esc(v)}</code><button type="button" class="btn ghost" data-kopie="${id}">Kopieren</button></div>`;
   return `<section class="panel ia-einr" aria-labelledby="ia-einr-h"><div class="panel-h"><h2 id="ia-einr-h">Einrichtung in der Meta-App</h2><span class="spacer"></span><button type="button" class="btn ghost icon" data-ia="einrichtung-zu" aria-label="Schließen">${icon('close')}</button></div>
     <div class="panel-b"><ol class="ia-schritte">
-      <li>In der Meta-App unter <b>Instagram → API-Einrichtung mit Instagram-Login</b> Biyons Konto hinzufügen.</li>
+      <li>In der Meta-App unter <b>Anwendungsfälle → Instagram API → API setup with Unified login</b> eine Konfiguration erstellen und diese Adresse als Weiterleitungs-URL eintragen.</li>
       <li>Bei <b>Webhooks</b> diese Adresse und das Prüfwort eintragen, dann <b>comments</b>, <b>messages</b> und <b>messaging_postbacks</b> abonnieren.</li>
-      <li>Bei <b>Instagram-Unternehmenslogin</b> dieselbe Adresse als Weiterleitungs-URI eintragen.</li>
-      <li>Instagram-App-ID und -Geheimschlüssel in Supabase als <b>IG_APP_ID</b> und <b>IG_APP_SECRET</b> speichern. Danach hier „Mit Instagram verbinden“.</li>
+      <li>In Supabase speichern: <b>IG_APP_ID</b> (App-ID aus App-Einstellungen → Allgemein), <b>IG_APP_SECRET</b> (App-Geheimcode) und <b>IG_CONFIG_ID</b> (Konfigurations-ID). Danach hier „Mit Instagram verbinden“.</li>
     </ol>
     ${zeile('Adresse', einrichtung.adresse, 'ia-adr')}${zeile('Prüfwort', einrichtung.pruefwort, 'ia-wort')}</div></section>`;
 }
