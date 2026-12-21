@@ -940,3 +940,6 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .k7-spur i { display: block; height: 100%; border-radius: 4px; background: var(--wine, #7a2e3a); }
 .k7-trichter .t-sub { margin-top: 4px; }
 [data-sub="7-Tage-Kurs"] > .panel, [data-sub="7-Tage-Kurs"] > .tour-hinweis { margin-top: 16px; }
+.kpis.fuenf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .kpis.fuenf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .kpis.fuenf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

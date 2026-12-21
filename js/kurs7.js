@@ -8,7 +8,7 @@ const START = '2026-11-24';
 const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pz = (a, b) => (b ? (a / b) * 100 : 0);
-const pzText = (x) => (x > 0 && x < 1 ? x.toLocaleString('de-DE', { maximumFractionDigits: 1 }) : Math.round(x)) + ' %';
+const pzText = (x) => (x > 0 && x < 10 ? x.toLocaleString('de-DE', { maximumSignificantDigits: 2 }) : Math.round(x)) + ' %';
 
 export async function ladeKurs7(sb) {
   const [t, k, w, s] = await Promise.all([
@@ -50,12 +50,13 @@ export function kurs7Html(d) {
   for (const x of d.kaeufe) { const o = w(wochenStart(berlinTag(x.gekauft_am))); o.kauf++; o.netto += Number(x.gesamt || 0); }
   const zeilen = [...wochen].sort((a, b) => b[0].localeCompare(a[0])).map(([iso, o]) => `<tr><td>${dmy(iso)} – ${dmy(addDays(iso, 6))}</td><td class="num">${nf.format(o.leads)}</td><td class="num">${o.kosten ? eur.format(o.kosten) : '–'}</td><td class="num">${o.kauf ? nf.format(o.kauf) : '–'}</td><td class="num">${o.netto ? eur.format(o.netto) : '–'}</td></tr>`).join('');
 
-  const satz = `${nf.format(leads)} Anmeldungen, ${nf.format(kauf)} davon haben den Lebensfreude-Kurs mit ${CODE} gekauft (${pzText(pz(kauf, leads))}).${kosten ? ` ${eur.format(kosten)} Werbung, ${eur.format(brutto)} Umsatz.` : ''}`;
+  const satz = `${nf.format(leads)} Anmeldungen, ${nf.format(kauf)} davon ${kauf === 1 ? 'hat' : 'haben'} den Lebensfreude-Kurs mit ${CODE} gekauft (${pzText(pz(kauf, leads))}).${kosten ? ` ${eur.format(kosten)} Werbung, ${eur.format(brutto)} Umsatz.` : ''}`;
 
   return `<div data-sub="7-Tage-Kurs">
     <p class="k7-satz">${satz}</p>
-    <div class="kpis vier">
-      ${kpi('Anmeldungen', nf.format(leads), kosten ? `${eur2.format(kosten / Math.max(leads, 1))} Werbung je Anmeldung` : 'ohne bezahlte Werbung')}
+    <div class="kpis fuenf">
+      ${kpi('Werbekosten', kosten ? eur.format(kosten) : '–', kosten ? `${eur2.format(kosten / Math.max(leads, 1))} je Anmeldung${kauf ? `, ${eur2.format(kosten / kauf)} je Kauf` : ''}` : 'keine Meta-Ausgaben erfasst')}
+      ${kpi('Anmeldungen', nf.format(leads), `${pzText(pz(durch, leads))} schaffen alle 7 Tage`)}
       ${kpi(`Käufe mit ${CODE}`, nf.format(kauf), leads ? `${pzText(pz(kauf, leads))} der Anmeldungen` : '&nbsp;')}
       ${kpi('Umsatz', eur.format(brutto), `Digistore zahlt davon ${eur.format(netto)} aus`)}
       ${kpi('ROI', roi == null ? '–' : pzVz(roi), roi == null ? 'keine Werbekosten erfasst' : `auf den Umsatz. Auf die Auszahlung: ${pzVz(roiNetto)}`)}
