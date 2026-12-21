@@ -588,7 +588,14 @@ function flugHtml(t) {
   const kopf = `<span class="fl-tag">${t.rueck ? 'Rückflug' : 'Flug'}</span>`;
   if (!r) return `${kopf}<span class="fl-info">Über 5 Stunden Fahrt: ${t.rueck ? 'Rückflüge nach Köln/Bonn oder Düsseldorf' : 'Flüge ab Köln/Bonn oder Düsseldorf'} werden gesucht …</span>`;
   const neu = `<button type="button" class="btn ghost fl-neu" data-flug-neu="${esc(flugKey(t))}">Neu suchen</button>`;
-  if (r.fehler) return `${kopf}<span class="fl-info">Flugsuche fehlgeschlagen: ${esc(r.fehler)}</span>${neu}`;
+  if (r.fehler) {
+    const limit = /monthly usage|usage.limit|platform-feature-disabled/i.test(r.fehler);
+    const codes = (r.flughaefen || []).map((f) => f.code).join(','), koeln = 'CGN,DUS';
+    const tag = t.rueck ? addDays(t.datum, 1) : t.vortag ? addDays(t.datum, -1) : t.datum;
+    const frage = `Flights from ${t.rueck ? codes : koeln} to ${t.rueck ? koeln : codes} on ${tag} one way`;
+    return `${kopf}<div class="fl-box"><span class="fl-info">${limit ? 'Automatische Flugsuche pausiert: Das Monatsguthaben bei Apify ist aufgebraucht.' : 'Die Flugsuche hat gerade nicht geklappt.'}</span>
+      <div class="fl-fuss">${codes ? `<a href="https://www.google.com/travel/flights?hl=de&curr=EUR&q=${encodeURIComponent(frage)}" target="_blank" rel="noopener">Bei Google Flights suchen</a>` : ''}${neu}</div></div>`;
+  }
   const namen = { CGN: 'Köln-Bonn', DUS: 'Düsseldorf', ...Object.fromEntries((r.flughaefen || []).map((f) => [f.code, f.name])), ...(r.namen || {}) };
   const fh = (code) => code ? `${esc(namen[code] || code)} (${esc(code)})` : '';
   const zuShow = new Map((r.flughaefen || []).map((f) => [f.code, f]));
