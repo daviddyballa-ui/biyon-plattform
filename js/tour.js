@@ -12,6 +12,29 @@ const ROT = 80, GELB = 95;
 const MASSNAHMEN = [['', 'Keine'], ['beobachten', 'Beobachten'], ['werbung', 'Mehr Werbung'], ['verlosung', 'Verlosung'], ['verkleinern', 'Kapazität verkleinern'], ['erledigt', 'Erledigt']];
 const pct = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 // Ohne gespeicherten Tour-Namen: bis Wien am 12.06.2027 „Eine Reise zum Glück“, danach „Lass uns leben“
+// Städte in Österreich und der Schweiz bekommen eine Flagge (Tabelle und Tafelbild)
+const AT = new Set(['wien', 'graz', 'linz', 'salzburg', 'innsbruck', 'klagenfurt', 'villach', 'leonding', 'ried', 'gmunden', 'st. georgen', 'wels', 'steyr', 'bregenz', 'dornbirn', 'feldkirch', 'st. pölten', 'wiener neustadt', 'leoben', 'kufstein']);
+const CH = new Set(['luzern', 'zürich', 'bern', 'basel', 'thun', 'amriswil', 'mels', 'suhr', 'st. gallen', 'winterthur', 'chur', 'lausanne', 'genf', 'aarau', 'schaffhausen', 'zug', 'olten', 'solothurn', 'frauenfeld', 'rapperswil', 'biel', 'baar', 'wil']);
+export function landVon(stadt) {
+  const k = String(stadt || '').toLowerCase().replace(/\s+(am|an der|in der|im|i\.\s?d\.)\s.*$/, '').trim();
+  return AT.has(k) ? 'at' : CH.has(k) ? 'ch' : null;
+}
+const FLAGGE_SVG = {
+  at: '<svg viewBox="0 0 15 10" aria-hidden="true"><rect width="15" height="10" fill="#c8102e"/><rect y="3.33" width="15" height="3.34" fill="#fff"/></svg>',
+  ch: '<svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" fill="#d52b1e"/><rect x="4.1" y="2" width="1.8" height="6" fill="#fff"/><rect x="2" y="4.1" width="6" height="1.8" fill="#fff"/></svg>',
+};
+const flagge = (stadt) => { const l = landVon(stadt); return l ? `<span class="flagge flagge-${l}" title="${l === 'at' ? 'Österreich' : 'Schweiz'}">${FLAGGE_SVG[l]}</span>` : ''; };
+/** Flagge auf die Leinwand zeichnen; x links, y Grundlinie, h Höhe. Gibt die Breite zurück. */
+function flaggeMalen(c, land, x, y, h) {
+  const w = land === 'ch' ? h : h * 1.5, top = y - h;
+  c.save(); c.globalAlpha = 1;
+  if (land === 'at') { c.fillStyle = '#c8102e'; c.fillRect(x, top, w, h); c.fillStyle = '#fff'; c.fillRect(x, top + h / 3, w, h / 3); }
+  else { c.fillStyle = '#d52b1e'; c.fillRect(x, top, w, h); c.fillStyle = '#fff'; c.fillRect(x + w * 0.41, top + h * 0.2, w * 0.18, h * 0.6); c.fillRect(x + w * 0.2, top + h * 0.41, w * 0.6, h * 0.18); }
+  c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = Math.max(1, h / 20); c.strokeRect(x, top, w, h);
+  c.restore();
+  return w;
+}
+
 const tourVon = (t) => t.tour || (t.datum <= '2027-06-12' ? 'Eine Reise zum Glück' : 'Lass uns leben');
 
 export function initTour(client) {
@@ -90,9 +113,11 @@ function zeichneTafel() {
     c.font = `600 ${fs}px "Inter", system-ui, sans-serif`;
     const dw = c.measureText('00.00.00').width + fs * 0.7;
     c.font = `400 ${fs}px "Inter", system-ui, sans-serif`;
-    const dx = x + dw, maxB = sw - dw - (aus || rest ? fs * 4.6 : 20);
+    const land = landVon(t.stadt), fh = fs * 0.62, fw = land ? (land === 'ch' ? fh : fh * 1.5) + fs * 0.35 : 0;
+    const dx = x + dw, maxB = sw - dw - fw - (aus || rest ? fs * 4.6 : 20);
     let name = t.stadt.replace(/\s+(am|an der|in der|im)\s.+$/, ''); while (c.measureText(name).width > maxB && name.length > 4) name = name.slice(0, -2) + '…';
     c.fillText(name, dx, y);
+    if (land) flaggeMalen(c, land, dx + c.measureText(name).width + fs * 0.3, y - fs * 0.04, fh);
     if (aus) { const w = c.measureText(name).width; c.globalAlpha = 0.9; c.strokeStyle = kreide; c.lineWidth = 2; c.beginPath(); c.moveTo(dx - 4, y - fs * 0.32); c.lineTo(dx + w + 4, y - fs * 0.32); c.stroke(); }
     if (aus || rest) {
       c.globalAlpha = 1; c.font = `700 ${fs * 0.55}px "Inter", system-ui, sans-serif`; c.fillStyle = aus ? '#f2b8a2' : '#f5d77a';
@@ -199,7 +224,7 @@ function zeile({ t, a }) {
   const mass = a.imVerkauf && !a.vorbei ? `<select class="select t-mass ${t.massnahme ? 'set' : ''}" data-f="massnahme" aria-label="Maßnahme für ${esc(t.stadt)}">${MASSNAHMEN.map(([k, l]) => `<option value="${k}" ${(t.massnahme || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>` : '';
   const verlauf = a.wochen.length ? spalten(a) : '<span class="muted">Noch kein Verlauf.</span>';
   return `<tr data-id="${t.id}" class="ampel-${a.ampel}${a.vorbei ? ' vorbei' : ''}">
-      <td><div class="t-stadt">${esc(t.stadt)}</div><div class="t-sub">${tag} · ${wochenBis}</div></td>
+      <td><div class="t-stadt">${esc(t.stadt)}${flagge(t.stadt)}</div><div class="t-sub">${tag} · ${wochenBis}</div></td>
       <td class="num">${a.plaetze ? nf.format(a.plaetze) : '–'}${t.kapazitaet && t.kapazitaet !== a.plaetze ? `<div class="t-sub">von ${nf.format(t.kapazitaet)}</div>` : ''}</td>
       <td class="num">${a.imVerkauf || a.verkauft ? nf.format(a.verkauft) : '–'}${a.reihe.length && !a.aktuell ? '<div class="t-sub warn">keine aktuelle Zahl</div>' : ''}</td>
       <td>${a.imVerkauf ? bar(jetzt) : '–'}</td>

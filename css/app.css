@@ -745,3 +745,6 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .tafel-opts .input { flex: 1; height: 32px; }
 #tafel-cv { width: 100%; height: auto; border-radius: 8px; display: block; }
 .tafel-fuss { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+
+.flagge { display: inline-block; vertical-align: -1px; margin-left: 6px; line-height: 0; }
+.flagge svg { height: 10px; width: auto; border-radius: 1.5px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.2); }
