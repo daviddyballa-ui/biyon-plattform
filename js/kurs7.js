@@ -47,10 +47,10 @@ export function kurs7Html(d) {
   const w = (iso) => wochen.get(iso) || (wochen.set(iso, { leads: 0, kosten: 0, kauf: 0, netto: 0 }).get(iso));
   for (const t of d.tage) w(wochenStart(t.datum)).leads += t.leads;
   for (const x of d.werbung) w(wochenStart(x.datum)).kosten += Number(x.ausgaben || 0);
-  for (const x of d.kaeufe) { const o = w(wochenStart(berlinTag(x.gekauft_am))); o.kauf++; o.netto += Number(x.gesamt || 0); }
+  for (const x of d.kaeufe) { const o = w(wochenStart(berlinTag(x.gekauft_am))); o.kauf++; o.netto += Number(x.netto_anteil ?? 0); }
   const zeilen = [...wochen].sort((a, b) => b[0].localeCompare(a[0])).map(([iso, o]) => `<tr><td>${dmy(iso)} – ${dmy(addDays(iso, 6))}</td><td class="num">${nf.format(o.leads)}</td><td class="num">${o.kosten ? eur.format(o.kosten) : '–'}</td><td class="num">${o.kauf ? nf.format(o.kauf) : '–'}</td><td class="num">${o.netto ? eur.format(o.netto) : '–'}</td></tr>`).join('');
 
-  const satz = `${nf.format(leads)} Anmeldungen, ${nf.format(kauf)} davon ${kauf === 1 ? 'hat' : 'haben'} den Lebensfreude-Kurs mit ${CODE} gekauft (${pzText(pz(kauf, leads))}).${kosten ? ` ${eur.format(kosten)} Werbung, ${eur.format(brutto)} Umsatz.` : ''}`;
+  const satz = `${nf.format(leads)} Anmeldungen, ${nf.format(kauf)} davon ${kauf === 1 ? 'hat' : 'haben'} den Lebensfreude-Kurs mit ${CODE} gekauft (${pzText(pz(kauf, leads))}).${kosten ? ` ${eur.format(kosten)} Werbung, ${eur.format(netto)} bei Biyon angekommen.` : ''}`;
 
   return `<div data-sub="7-Tage-Kurs">
     <p class="k7-satz">${satz}</p>
@@ -58,8 +58,8 @@ export function kurs7Html(d) {
       ${kpi('Werbekosten', kosten ? eur.format(kosten) : '–', kosten ? `${eur2.format(kosten / Math.max(leads, 1))} je Anmeldung${kauf ? `, ${eur2.format(kosten / kauf)} je Kauf` : ''}` : 'keine Meta-Ausgaben erfasst')}
       ${kpi('Anmeldungen', nf.format(leads), `${pzText(pz(durch, leads))} schaffen alle 7 Tage`)}
       ${kpi(`Käufe mit ${CODE}`, nf.format(kauf), leads ? `${pzText(pz(kauf, leads))} der Anmeldungen` : '&nbsp;')}
-      ${kpi('Umsatz', eur.format(brutto), `Digistore zahlt davon ${eur.format(netto)} aus`)}
-      ${kpi('ROI', roi == null ? '–' : pzVz(roi), roi == null ? 'keine Werbekosten erfasst' : `auf den Umsatz. Auf die Auszahlung: ${pzVz(roiNetto)}`)}
+      ${kpi('Bei Biyon', eur.format(netto), `Auszahlung nach Partneranteil, von ${eur.format(brutto)} Umsatz`)}
+      ${kpi('ROI', roiNetto == null ? '–' : pzVz(roiNetto), roiNetto == null ? 'keine Werbekosten erfasst' : `${eur.format(netto - kosten)} nach Werbekosten. Auf den ganzen Umsatz: ${pzVz(roi)}`)}
     </div>
     <section class="panel"><div class="panel-h"><h2>Vom Gratis-Kurs zum Kauf</h2></div>
       <ol class="k7-trichter">
@@ -68,7 +68,7 @@ export function kurs7Html(d) {
         ${stufe(`Lebensfreude-Kurs mit ${CODE} gekauft`, kauf, leads, `${pzText(pz(kauf, leads))} der Anmeldungen, ${pzText(pz(kauf, durch))} derer, die durchlaufen haben`)}
       </ol></section>
     <section class="panel"><div class="panel-h"><h2>Pro Woche</h2></div>
-      <div class="tbl-wrap"><table class="t"><thead><tr><th>Woche</th><th class="num">Anmeldungen</th><th class="num">Werbekosten</th><th class="num">Käufe</th><th class="num">Umsatz</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>
-    <p class="tour-hinweis">Gezählt werden Käufe des Lebensfreude-Kurses mit dem Gutschein ${CODE} in Digistore24, ohne Erstattungen. Umsatz ist der Kaufpreis inklusive Steuer; die Auszahlung ist der Betrag, den Digistore nach Steuer, Gebühren und Anteilen meldet. ROI = (Umsatz − Werbekosten) ÷ Werbekosten. Werbekosten sind die Meta-Ausgaben der Kampagne „7 Tage ohne negative Gedanken“. Wer ohne Code kauft, ist nicht enthalten.${d.sync ? ` Anmeldungen Stand ${new Date(d.sync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p>
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>Woche</th><th class="num">Anmeldungen</th><th class="num">Werbekosten</th><th class="num">Käufe</th><th class="num">Bei Biyon</th></tr></thead><tbody>${zeilen}</tbody></table></div></section>
+    <p class="tour-hinweis">Gezählt werden Käufe des Lebensfreude-Kurses mit dem Gutschein ${CODE} in Digistore24, ohne Erstattungen. „Bei Biyon“ ist die Auszahlung, die Digistore nach Steuer, Gebühren und dem Partneranteil meldet. ROI = (Auszahlung − Werbekosten) ÷ Werbekosten. Werbekosten sind die Meta-Ausgaben der Kampagne „7 Tage ohne negative Gedanken“. Wer ohne Code kauft, ist nicht enthalten.${d.sync ? ` Anmeldungen Stand ${new Date(d.sync.letzter_lauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}</p>
   </div>`;
 }
