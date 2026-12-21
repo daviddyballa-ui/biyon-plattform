@@ -1,5 +1,5 @@
 // Retreats: Leads, Quellen, Kontakt durch Kahled, Buchungen, Kosten pro Lead, To-dos.
-import { TAGE, berlinDay, berlinTime, today, addDays, weekday, dm, dmy, nf, nf2, esc, icon, $, $$, toast } from './util.js';
+import { TAGE, berlinDay, berlinTime, today, addDays, weekday, dm, dmy, nf, nf2, esc, icon, $, $$, toast, popover, closePop } from './util.js';
 import { mountBoard } from './projekte.js';
 
 let sb;
@@ -13,6 +13,13 @@ const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' 
 export function initRetreats(client) {
   sb = client;
   $('#ret-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ret]'); if (!b) return; aktiv = b.dataset.ret; localStorage.setItem('biyon.retreat', aktiv); render(); });
+  const neu = document.createElement('button');
+  neu.type = 'button'; neu.className = 'btn'; neu.id = 'ret-neu';
+  neu.setAttribute('aria-haspopup', 'dialog'); neu.setAttribute('aria-expanded', 'false');
+  neu.innerHTML = `${icon('plus')}Retreat hinzufügen`;
+  $('#ret-tabs').after(neu);
+  neu.addEventListener('click', () => neuesRetreat(neu));
+  $('#ret-body').addEventListener('click', (e) => { const b = e.target.closest('#ret-del'); if (b) retreatLoeschen(b); });
   sb.channel('ret').on('postgres_changes', { event: '*', schema: 'public', table: 'retreats' }, () => { if (!$('#view-retreats').hidden && !$('#view-retreats').contains(document.activeElement)) loadRetreats(true); }).subscribe();
 }
 
@@ -29,6 +36,44 @@ export async function loadRetreats(quiet) {
   retreats = a.data; kampagnen = b.data; leads = c.data || []; projekte = d.data;
   if (!retreats.some((r) => r.id === aktiv)) aktiv = retreats[0]?.id;
   render();
+}
+
+function neuesRetreat(btn) {
+  const pop = popover(btn, `<h4>Neues Retreat</h4><div class="ret-form">
+      <label><span>Name</span><input class="input" id="rn-name" placeholder="z. B. Retreat Mallorca Mai" autocomplete="off" maxlength="80"></label>
+      <label><span>Ort</span><input class="input" id="rn-ort" placeholder="optional" autocomplete="off"></label>
+      <div class="ret-form-2"><label><span>Beginn</span><input class="input" id="rn-von" type="date"></label><label><span>Ende</span><input class="input" id="rn-bis" type="date"></label></div>
+      <p class="pop-hint" id="rn-msg" role="status"></p>
+      <button class="btn primary" type="button" data-v="anlegen" style="justify-content:center">Anlegen</button></div>`,
+  async (v, el, p) => {
+    if (v !== 'anlegen') return;
+    const name = p.querySelector('#rn-name').value.trim();
+    if (!name) { p.querySelector('#rn-msg').textContent = 'Bitte einen Namen eingeben.'; p.querySelector('#rn-name').focus(); return; }
+    const row = { name, ort: p.querySelector('#rn-ort').value.trim() || null, datum_von: p.querySelector('#rn-von').value || null, datum_bis: p.querySelector('#rn-bis').value || null,
+      status: 'planung', position: Math.max(0, ...retreats.map((x) => x.position || 0)) + 1 };
+    el.disabled = true;
+    const { data, error } = await sb.from('retreats').insert(row).select().single();
+    if (error) { el.disabled = false; p.querySelector('#rn-msg').textContent = 'Anlegen fehlgeschlagen: ' + error.message; return; }
+    closePop(); retreats.push(data); aktiv = data.id; localStorage.setItem('biyon.retreat', aktiv); render(); toast(`„${name}“ angelegt`);
+  });
+  pop?.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); pop.querySelector('[data-v="anlegen"]').click(); } });
+}
+
+function retreatLoeschen(btn) {
+  const r = retreats.find((x) => x.id === aktiv); if (!r) return;
+  popover(btn, `<h4>„${esc(r.name)}“ löschen?</h4>
+    <p class="pop-hint">Das Retreat und seine To-do-Liste werden endgültig gelöscht. Zugeordnete Werbekampagnen bleiben erhalten, sind dann aber keinem Retreat mehr zugeordnet. Leads in der Lead-App bleiben unverändert.</p>
+    <div class="row" style="gap:6px;padding:4px 6px 2px"><button class="btn" type="button" data-v="nein">Abbrechen</button><button class="btn danger" type="button" data-v="ja">Endgültig löschen</button></div>`,
+  async (v) => {
+    if (v === 'nein') { closePop(); return; }
+    if (v !== 'ja') return;
+    closePop();
+    const { error } = await sb.from('retreats').delete().eq('id', r.id);
+    if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
+    retreats = retreats.filter((x) => x.id !== r.id); aktiv = retreats[0]?.id || null;
+    if (aktiv) localStorage.setItem('biyon.retreat', aktiv); else localStorage.removeItem('biyon.retreat');
+    render(); toast(`„${r.name}“ gelöscht`);
+  });
 }
 
 function leadsOf(r) {
@@ -68,7 +113,9 @@ function render() {
         ${fact('Ort', 'ort', r.ort, 'text')}${fact('Beginn', 'datum_von', r.datum_von, 'date')}${fact('Ende', 'datum_bis', r.datum_bis, 'date')}
         ${fact('Plätze', 'plaetze', r.plaetze, 'number')}${fact('Preis (€)', 'preis', r.preis, 'number')}
         <label class="fact"><span>Status</span><select class="select" data-rf="status">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${r.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="fact wide"><span>Name</span><input class="input" data-rf="name" value="${esc(r.name)}" maxlength="80"></label>
         <label class="fact wide"><span>Notiz</span><input class="input" data-rf="notiz" value="${esc(r.notiz || '')}" placeholder="Hinweise zum Retreat"></label>
+        <div class="fact ret-del-wrap"><button class="btn ghost-danger" type="button" id="ret-del" aria-haspopup="dialog" aria-expanded="false">Retreat löschen</button></div>
       </div>
     </section>
 
@@ -89,7 +136,7 @@ function render() {
       <div style="display:flex;flex-direction:column;gap:12px">
         <section class="panel"><div class="panel-h"><h2>Woher die Leads kommen</h2></div><div class="panel-b">${Object.entries(quellen).sort((a, b) => b[1] - a[1]).map(([q, n]) => `<div class="hbar"><div class="lab">${esc(QUELLE[q] || q)}</div><div class="track"><div class="fill" style="width:${(n / ls.length) * 100}%"></div></div><div class="v">${nf.format(n)}</div></div>`).join('') || '<div class="empty">Noch keine Leads.</div>'}</div></section>
         <section class="panel"><div class="panel-h"><h2>Fix dabei</h2><span class="sub">gekauft</span></div><div class="panel-b"><ul class="upnext">${buyers.map((l) => `<li><div class="d"><b>${TAGE[weekday(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))]}</b>${dmy(berlinDay(l.gebucht_at || l.abgeschlossen_at || l.created_at))}</div><div class="x"><div>${esc(l.name || 'Ohne Namen')}</div><div style="color:var(--muted);font-size:12.5px">${l.betrag ? eur.format(l.betrag) : ''}${l.zahlart ? ' · ' + esc(l.zahlart) : ''}</div></div></li>`).join('') || '<li class="empty" style="display:block">Noch keine Buchung.</li>'}</ul></div></section>
-      </div></div>` : `<div class="note" style="margin-bottom:12px">${icon('info')}<span>Für dieses Retreat liefen die Leads nur über das Meta-Formular. Eine Lead-Liste mit Kontaktstatus gibt es dafür nicht in der Lead-App.</span></div>`}
+      </div></div>` : `<div class="note" style="margin-bottom:12px">${icon('info')}<span>${ks.length ? 'Für dieses Retreat liefen die Leads nur über das Meta-Formular. Eine Lead-Liste mit Kontaktstatus gibt es dafür nicht in der Lead-App.' : `Noch keine Werbekampagne zugeordnet. Meta-Lead-Kampagnen mit „${esc(r.name)}“ im Namen werden beim nächsten Abgleich automatisch hier angezeigt.`}</span></div>`}
 
     <section class="panel" style="margin-top:12px"><div class="panel-h"><h2>To-dos für dieses Retreat</h2><span class="sub">Was noch gemacht werden muss</span></div><div class="panel-b" id="ret-board"></div></section>`;
 
@@ -97,6 +144,7 @@ function render() {
   const body = $('#ret-body');
   body.querySelectorAll('[data-rf]').forEach((el) => el.addEventListener('change', async () => {
     const f = el.dataset.rf; let v = el.value.trim() || null; if (v != null && (f === 'plaetze' || f === 'preis')) v = Number(v);
+    if (f === 'name' && !v) { el.value = r.name; toast('Der Name darf nicht leer sein'); return; }
     r[f] = v; const { error } = await sb.from('retreats').update({ [f]: v }).eq('id', r.id);
     if (error) toast('Speichern fehlgeschlagen: ' + error.message); else { toast('Gespeichert'); render(); }
   }));
