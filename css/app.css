@@ -943,3 +943,13 @@ tr.ueber .op-d small { color: var(--down); font-weight: 600; }
 .kpis.fuenf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1000px) { .kpis.fuenf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .kpis.fuenf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Shop */
+#shop-body [data-sub] > .panel, #shop-body [data-sub] > .tour-hinweis { margin-top: 16px; }
+.s-prod { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.s-prod li { display: grid; grid-template-columns: minmax(140px, 260px) 1fr 80px 80px; gap: 14px; align-items: center; }
+.s-p-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-p-spur { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.s-p-spur i { display: block; height: 100%; background: var(--wine); border-radius: 3px; }
+.s-p-zahl { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 620px) { .s-prod li { grid-template-columns: 1fr 70px 70px; } .s-p-spur { display: none; } }
