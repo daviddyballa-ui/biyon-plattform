@@ -102,10 +102,11 @@ function themenSeite() {
     const top = themen[0], letzt = themen.at(-1), pt = prozent(top.je), pl = prozent(letzt.je);
     return `<p class="p-fazit">Am besten laufen Folgen über <b>${esc(top.thema)}</b>${pt > 0 ? `: ${pt} % mehr Streams als eine durchschnittliche Folge` : ''}.${pl < 0 ? ` Am schwächsten: <b>${esc(letzt.thema)}</b> mit ${Math.abs(pl)} % weniger.` : ''}</p>`;
   })() : '';
-  const tabelle = themen.length ? `${satz}<ol class="p-rang">${themen.map((t) => { const p = schnitt ? prozent(t.je) : 0; return `<li>
-      <div class="p-r-kopf"><b>${esc(t.thema)}</b><span class="t-sub">${t.anzahl} ${t.anzahl === 1 ? 'Folge' : 'Folgen'}</span>${schnitt ? `<span class="p-r-p ${p >= 0 ? 'up' : 'down'}">${p > 0 ? '+' : p < 0 ? '–' : '±'}${Math.abs(p)} %</span>` : ''}</div>
-      <div class="p-balken gross"><i style="width:${(t.je / max) * 100}%"></i><span>${nf.format(Math.round(t.je))} Streams je Folge</span></div>
-      <div class="t-sub">Stärkste Folge: ${esc(t.beste.name)}</div></li>`; }).join('')}</ol>` : `<div class="empty">${folgen.length ? 'Die Folgen haben noch keine Themen. Die Auswertung am Montag ordnet sie zu, oder ihr tragt sie unter „Folgen“ selbst ein.' : 'Sobald Spotify verbunden ist, erscheinen hier die Themen.'}</div>`;
+  const tabelle = themen.length ? `${satz}<ol class="p-rang">${themen.map((t) => { const p = schnitt ? prozent(t.je) : 0; return `<li title="Stärkste Folge: ${esc(t.beste.name)}">
+      <div class="p-r-name"><b>${esc(t.thema)}</b><span class="t-sub">${t.anzahl} ${t.anzahl === 1 ? 'Folge' : 'Folgen'}</span></div>
+      <div class="p-r-spur"><i style="width:${(t.je / max) * 100}%"></i></div>
+      <div class="p-r-zahl">${nf.format(Math.round(t.je))}</div>
+      ${schnitt ? `<div class="p-r-p ${p >= 0 ? 'up' : 'down'}">${p > 0 ? '+' : p < 0 ? '–' : '±'}${Math.abs(p)} %</div>` : '<div></div>'}</li>`; }).join('')}</ol>` : `<div class="empty">${folgen.length ? 'Die Folgen haben noch keine Themen. Die Auswertung am Montag ordnet sie zu, oder ihr tragt sie unter „Folgen“ selbst ein.' : 'Sobald Spotify verbunden ist, erscheinen hier die Themen.'}</div>`;
 
   const sichtbar = vorschlaege.filter((v) => zeigeAlle || v.status === 'neu' || v.status === 'gemerkt');
   const STATUS = { neu: '', gemerkt: 'Gemerkt', verworfen: 'Verworfen', umgesetzt: 'Umgesetzt' };
@@ -117,7 +118,7 @@ function themenSeite() {
       <div class="p-vor-k">${v.status === 'gemerkt' ? knopf(v, 'neu', 'Nicht mehr merken') : knopf(v, 'gemerkt', 'Merken')}${knopf(v, 'umgesetzt', 'Umgesetzt')}${knopf(v, 'verworfen', 'Verwerfen')}</div></li>`).join('');
 
   return `<div data-sub="Themen">
-    <section class="panel"><div class="panel-h"><h2>Welche Themen ziehen</h2></div>
+    <section class="panel"><div class="panel-h"><h2>Welche Themen ziehen</h2><span class="sub">Streams je Folge</span></div>
       ${tabelle}
       <p class="tour-hinweis">Folgen der letzten 14 Tage zählen noch nicht mit, weil sie noch Streams sammeln.${ohne ? ` ${ohne} ${ohne === 1 ? 'Folge hat' : 'Folgen haben'} noch kein Thema.` : ''}</p></section>
     <section class="panel"><div class="panel-h"><h2>Themenvorschläge</h2><span class="sub">jeden Montag neu, aus den stärksten Themen und aktuellen Trends</span><span class="spacer"></span>
