@@ -1,5 +1,5 @@
 // Projekte: Boards mit Aufgaben (Offen, In Arbeit, Erledigt), Zuständigkeit, Fälligkeit, Priorität.
-import { TAGE, today, weekday, monday, addDays, dm, esc, icon, debounce, $, $$, toast, FARBEN } from './util.js';
+import { TAGE, today, weekday, monday, addDays, dm, esc, icon, debounce, $, $$, toast, FARBEN, merkeRueckgaengig } from './util.js';
 
 export const TEAM = ['Biyon', 'David', 'Kahled'];
 const SPALTEN = [['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['erledigt', 'Erledigt']];
@@ -159,9 +159,12 @@ export function mountBoard(host, projektId, opts = {}) {
   }
 
   async function patch(id, values) {
-    const a = tasks.find((x) => x.id === id); if (a) Object.assign(a, values);
+    const a = tasks.find((x) => x.id === id);
+    const vorher = a ? Object.fromEntries(Object.keys(values).map((k) => [k, structuredClone(a[k] ?? null)])) : null;
+    if (a) Object.assign(a, values);
     const { error } = await sb.from('projekt_aufgaben').update(values).eq('id', id);
     if (error) { toast('Speichern fehlgeschlagen: ' + error.message); reload(true); return; }
+    if (vorher) merkeRueckgaengig('Änderung im Projekt', async () => { await patch(id, vorher); render(); }, `pa:${id}:${Object.keys(values).sort().join(',')}`);
     opts.onChange?.();
   }
 
@@ -175,6 +178,7 @@ export function mountBoard(host, projektId, opts = {}) {
       const { data, error } = await sb.from('projekt_aufgaben').insert(row).select().single();
       if (error) { toast('Speichern fehlgeschlagen: ' + error.message); return; }
       tasks.push(data); render(); host.querySelector(`[data-add="${status}"]`)?.focus(); opts.onChange?.();
+      merkeRueckgaengig('Neue Aufgabe', async () => { tasks = tasks.filter((x) => x.id !== data.id); render(); await sb.from('projekt_aufgaben').delete().eq('id', data.id); opts.onChange?.(); });
     }
     if (t.matches('[data-ckadd]') && e.key === 'Enter') {
       e.preventDefault(); const v = t.value.trim(); if (!v) return;
@@ -233,10 +237,13 @@ export function mountBoard(host, projektId, opts = {}) {
       const { error } = await sb.from('projekt_aufgaben').delete().eq('id', id);
       if (error) { toast(error.message); reload(true); return; }
       opts.onChange?.();
-      toast(`„${a.titel.slice(0, 40)}“ gelöscht`, { label: 'Rückgängig', run: async () => {
+      const zurueck = async () => {
+        if (tasks.some((x) => x.id === a.id)) return;
         const { created_at, updated_at, ...rest } = a;
         const { data } = await sb.from('projekt_aufgaben').insert(rest).select().single(); if (data) { tasks.push(data); render(); opts.onChange?.(); }
-      } });
+      };
+      merkeRueckgaengig('Aufgabe gelöscht', zurueck);
+      toast(`„${a.titel.slice(0, 40)}“ gelöscht`, { label: 'Rückgängig', run: zurueck });
     }
   });
   // Drag & Drop zwischen Spalten

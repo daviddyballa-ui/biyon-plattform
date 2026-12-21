@@ -3,7 +3,7 @@
 // Jeder Kanal zeigt auch seine Zahlen: Instagram in js/instagram.js, YouTube hier (Google-Login über die Edge Function "youtube"),
 // Facebook, Threads und TikTok in js/kanalzahlen.js.
 import { addDays, today, berlinDay, berlinTime, dmy, dm, nf, esc, icon, toast, weekday, TAGE, previewHtml, $ } from './util.js';
-import { appIcon, holeKonten, kontoName, berlinISO, STATUS, FEHLER, WEG } from './planen.js';
+import { appIcon, holeKonten, kontoName, berlinISO, STATUS, FEHLER, WEG, vorschauHtml } from './planen.js';
 import { saeulenDiagramm, DIAGRAMM_FARBEN } from './diagramm.js';
 import { zugang } from './rechte.js';
 import { initThreads, ladeThreads } from './threads.js';
@@ -93,20 +93,25 @@ export async function loadKanal(k, quiet) {
     return;
   }
   const [posts, extra, fremd] = await Promise.all([
-    sb.from('geplante_posts').select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,vorschau_url,storrito_id,plattformen:daten->connections')
+    sb.from('geplante_posts').select('id,art,trial_reel,caption,geplant_fuer,status,permalink,fehler,vorschau_url,storrito_id,plattformen:daten->connections,assets:daten->post->assets')
       .or(`geplant_fuer.gte.${addDays(today(), -60)},geplant_fuer.is.null`).order('geplant_fuer', { ascending: true }).limit(500),
     k === 'stories' ? sb.from('ig_stories').select('*').order('zeit', { ascending: false }).limit(10) : null,
     k === 'stories' ? sb.from('storrito_stories').select('*').eq('status', 'scheduled').limit(40) : null,
   ]);
   if (posts.error) { box.innerHTML = `<div class="note">${icon('info')}<span>Konnte nicht geladen werden: ${esc(posts.error.message)}</span></div>`; return; }
   const meine = posts.data.filter((r) => !WEG.has(r.status) && (k === 'stories' ? r.art === 'story' : r.art !== 'story' && (r.plattformen || []).some((c) => c?.plattform === k)));
-  const plan = meine.filter((r) => r.status === 'scheduled'), entwurf = meine.filter((r) => r.status === 'draft');
+  // Was schon raus soll (Sofort posten oder Termin vorbei), ist nicht mehr „geplant“, sondern wird gerade gepostet
+  const jetzt = Date.now() + 60e3;
+  const plan = meine.filter((r) => r.status === 'scheduled' && (!r.geplant_fuer || Date.parse(r.geplant_fuer) > jetzt));
+  const unterwegs = meine.filter((r) => r.status === 'scheduled' && r.geplant_fuer && Date.parse(r.geplant_fuer) <= jetzt).map((r) => ({ ...r, unterwegs: true }));
+  const entwurf = meine.filter((r) => r.status === 'draft');
   const fehler = meine.filter((r) => FEHLER.has(r.status)).reverse(), fertig = meine.filter((r) => r.status === 'published').reverse();
   const eigene = new Set(posts.data.map((r) => r.storrito_id).filter(Boolean));
   const direkt = (fremd?.data || []).filter((x) => !eigene.has(x.id)).sort((x, y) => String(x.geplant_fuer || '9').localeCompare(String(y.geplant_fuer || '9')));
   const alle = k === 'stories' ? [...plan, ...direkt.map((x) => ({ ...x, fremd: true }))].sort((x, y) => String(x.geplant_fuer || '9').localeCompare(String(y.geplant_fuer || '9'))) : plan;
   const planung = `<div id="kn-hinweis-${k}"></div>
     ${fehler.length ? gruppe('Fehlgeschlagen', fehler, k) : ''}
+    ${unterwegs.length ? gruppe('Wird gerade gepostet', unterwegs, k) : ''}
     <section class="panel"><div class="panel-h"><h2>Geplant</h2><span class="sub">${alle.length ? `${alle.length} ${k === 'stories' ? (alle.length === 1 ? 'Story' : 'Storys') : alle.length === 1 ? 'Eintrag' : 'Einträge'}` : ''}</span>${direkt.length ? `<span class="spacer"></span><a class="btn ghost" href="${esc(storritoLink(direkt))}" target="_blank" rel="noopener">Storrito öffnen</a>` : ''}</div>
       ${alle.length ? (k === 'stories' ? storyKarten(alle) : liste(alle, k)) : `<div class="empty">${k === 'stories' ? 'Noch keine Story geplant.' : `Für ${KANAELE[k].name} ist noch nichts geplant.`}</div>`}</section>
     ${entwurf.length ? gruppe('Entwürfe', entwurf, k) : ''}
@@ -156,14 +161,15 @@ async function terminSpeichern(e) {
 function liste(rows, k) {
   return `<ul class="kn-liste">${rows.map((r) => {
     const tag = r.geplant_fuer ? berlinDay(r.geplant_fuer) : null;
-    const art = r.art === 'story' ? 'Story' : r.art === 'reel' ? (k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
-    const andere = (r.plattformen || []).map((c) => c?.plattform).filter((p) => p && (k === 'stories' || p !== k));
+    const art = r.art === 'story' ? 'Story' : r.art === 'karussell' ? 'Karussell' : r.art === 'reel' ? (k === 'threads' ? 'Video' : r.trial_reel && k === 'instagram' ? 'Trial-Reel' : 'Reel') : 'Beitrag';
+    // Alle Kanäle des Beitrags zeigen, nicht nur die anderen: sonst wirkt ein Instagram+Facebook-Reel wie ein reiner Facebook-Beitrag
+    const andere = [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))];
     return `<li><button type="button" class="kn-zeile" data-gp="${esc(r.id)}">
-      <span class="kn-bild">${r.vorschau_url ? `<img src="${esc(r.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon(r.art === 'story' ? 'story' : r.art === 'reel' ? 'reel' : 'bild')}</span>
+      <span class="kn-bild">${vorschauHtml(r) || (r.storrito_id && r.vorschau_url ? `<img src="${esc(r.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ersatz="${r.art === 'reel' ? 'reel' : 'bild'}">` : '') || icon(r.art === 'story' ? 'story' : r.art === 'reel' ? 'reel' : 'bild')}</span>
       <span class="kn-text"><b>${esc((r.caption || '').split('\n')[0] || `${art} ohne Text`)}</b>
         <span class="t-sub">${tag ? `${TAGE[weekday(tag)].slice(0, 2)}, ${dmy(tag)}, ${berlinTime(r.geplant_fuer)} Uhr` : 'ohne Termin'}${r.fehler ? ` · <span class="kn-fehler">${esc(r.fehler)}</span>` : ''}</span></span>
       ${andere.length ? `<span class="kn-apps">${andere.map((p) => appIcon(p, 'mini')).join('')}</span>` : ''}
-      <span class="chip">${art}</span>${r.status === 'scheduled' ? '' : `<span class="chip${FEHLER.has(r.status) ? ' kn-chip-f' : ''}">${esc(STATUS[r.status] || r.status)}</span>`}
+      <span class="chip">${art}</span>${r.unterwegs ? '<span class="chip kn-chip-u">wird gepostet</span>' : r.status === 'scheduled' ? '' : `<span class="chip${FEHLER.has(r.status) ? ' kn-chip-f' : ''}">${esc(STATUS[r.status] || r.status)}</span>`}
     </button></li>`;
   }).join('')}</ul>`;
 }

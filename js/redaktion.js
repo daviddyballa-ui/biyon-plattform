@@ -2,7 +2,7 @@
 // geplante werden dabei bei Storrito bzw. scheduled.so umgeplant. Farben kommen aus der Legende (rp_legende). Newsletter (ActiveCampaign), Stories und Termine erscheinen automatisch.
 import {
   TAGE, berlinDay, berlinTime, today, addDays, addMonths, lastOfMonth, weekday, monday, dmy, days, esc, icon, debounce, $, $$,
-  popover, closePop, toast, FARBEN,
+  popover, closePop, toast, FARBEN, merkeRueckgaengig,
 } from './util.js';
 import { ladeGeplante, geplanteChips, umplanen, berlinISO, openPlanen } from './planen.js';
 import { openStory } from './stories.js';
@@ -34,6 +34,9 @@ export function initRedaktion(client) {
   const box = $('#rp-table');
   box.addEventListener('focusin', (e) => { if (e.target.classList.contains('cell')) e.target.dataset.orig = e.target.innerText; });
   box.addEventListener('focusout', onBlur);
+  // Schon beim Tippen speichern (kurz verzögert), damit nichts verloren geht, wenn jemand neu lädt, ohne herauszuklicken
+  box.addEventListener('input', (e) => { const c = e.target; if (!c.classList?.contains('cell')) return; clearTimeout(c._t); c._t = setTimeout(() => zelleSpeichern(c), 700); });
+  addEventListener('pagehide', () => box.querySelectorAll('.cell').forEach((c) => { if (c._t) zelleSpeichern(c); }));
   box.addEventListener('keydown', (e) => {
     if (!e.target.classList.contains('cell')) return;
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.target.blur(); }
@@ -141,10 +144,18 @@ function farbWahl(b) {
   const d = b.dataset.farbe, k = b.dataset.k, cur = farbeVon(rows.get(d), k);
   popover(b, `${legende.length ? `<h4>Legende</h4>${legende.map((l) => `<button class="opt" data-v="${l.id}" aria-pressed="${cur?.lg?.id === l.id}"><i style="background:${l.farbe}"></i>${esc(l.name)}</button>`).join('')}<hr>` : ''}
     <h4>${legende.length ? 'Andere Farbe' : 'Farbe'}</h4><div class="row">${FARBEN.map((f) => `<button class="swatch" data-v="${f.farbe}" style="background:${f.farbe}" title="${f.name}" aria-label="${f.name}" aria-pressed="${!cur?.lg && cur?.farbe === f.farbe}"></button>`).join('')}</div>
-    <hr><button class="opt" data-v="none" aria-pressed="${!cur}">Keine Farbe</button><button class="opt" data-v="legende">Legende bearbeiten</button>`,
+    <hr><button class="opt" data-v="none" aria-pressed="${!cur}">Keine Farbe</button><button class="opt" data-v="legende">Legende bearbeiten</button>
+    ${rows.get(d)?.[k] || cur ? '<hr><button class="opt rp-weg" data-v="weg">Eintrag löschen</button>' : ''}`,
   (v) => {
     if (!v) return;
     closePop();
+    if (v === 'weg') {
+      const r = rows.get(d) || { datum: d };
+      const alt = { [k]: r[k] ?? null, farben: { ...(r.farben || {}) }, ...(k === 'videos' ? { videos_farbe: r.videos_farbe ?? null } : {}) };
+      save(d, { [k]: null, ...farbWerte(r, k, null) }); render();
+      toast('Eintrag gelöscht', { label: 'Rückgängig', run: () => { save(d, alt); render(); } });
+      return;
+    }
     if (v === 'legende') { if ($('#rp-legend-panel').hidden) $('#rp-legend-edit').click(); $('#rl-neu-name')?.focus(); return; }
     save(d, farbWerte(rows.get(d), k, v === 'none' ? null : v)); render();
   });
@@ -246,9 +257,11 @@ async function verschiebeText(k, von, nach) {
   toast(`Auf ${TAGE[weekday(nach)]}, ${dmy(nach)} verschoben`, { label: 'Rückgängig', run: () => speichereMehrere(alt) });
 }
 async function speichereMehrere(liste) {
+  const vorher = liste.map((x) => { const r = rows.get(x.datum) || {}; return Object.fromEntries(Object.keys(x).map((k) => [k, k === 'datum' ? x.datum : structuredClone(r[k] ?? (k === 'farben' ? {} : null))])); });
   const { error } = await sb.from('rp_eintraege').upsert(liste, { onConflict: 'datum' });
   if (error) { status(false, 'Fehler: ' + error.message); toast('Verschieben fehlgeschlagen: ' + error.message); return false; }
   liste.forEach((x) => rows.set(x.datum, { ...(rows.get(x.datum) || {}), ...x }));
+  merkeRueckgaengig('Verschieben im Redaktionsplan', () => speichereMehrere(vorher));
   render(); status(true); return true;
 }
 /** Sofort im Plan zeigen, im Hintergrund umplanen, bei einem Fehler zurückspringen. */
@@ -274,16 +287,25 @@ function status(ok, msg) {
 }
 async function save(datum, values) {
   const r = rows.get(datum) || { datum };
+  const vorher = Object.fromEntries(Object.keys(values).map((k) => [k, structuredClone(r[k] ?? (k === 'farben' ? {} : null))]));
   Object.assign(r, values); rows.set(datum, r);
   const { error } = await sb.from('rp_eintraege').upsert({ datum, ...values }, { onConflict: 'datum' });
   if (error) { status(false, 'Fehler: ' + error.message); return false; }
+  merkeRueckgaengig('Änderung im Redaktionsplan', async () => { await save(datum, vorher); render(); }, `rp:${datum}:${Object.keys(values).sort().join(',')}`);
   status(true); return true;
+}
+/** Text einer Zelle speichern. Ist sie leer, geht die Farbe mit weg. Liefert true, wenn die Farbe entfernt wurde. */
+function zelleSpeichern(c) {
+  clearTimeout(c._t); c._t = null;
+  const d = c.dataset.d, k = c.dataset.k, r = rows.get(d);
+  const v = c.innerText.replace(/\n+$/, '').trim();
+  if (v === (r?.[k] || '')) return false;
+  const ohneFarbe = !v && !!farbeVon(r, k);
+  save(d, { [k]: v || null, ...(ohneFarbe ? farbWerte(r, k, null) : {}) });
+  return ohneFarbe;
 }
 function onBlur(e) {
   const c = e.target;
-  if (c.classList?.contains('cell')) {
-    const v = c.innerText.replace(/\n+$/, '').trim();
-    if (v !== (rows.get(c.dataset.d)?.[c.dataset.k] || '')) save(c.dataset.d, { [c.dataset.k]: v || null });
-  }
+  if (c.classList?.contains('cell') && zelleSpeichern(c)) setTimeout(() => { if (!document.activeElement?.closest('#rp-table .cell')) render(); }, 0);
   setTimeout(() => { if (pending && !document.activeElement?.closest('#rp-table')) { pending = false; loadRedaktion(true); } }, 50);
 }

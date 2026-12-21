@@ -21,13 +21,24 @@
 @media (max-height: 820px) and (min-width: 761px) and (pointer: fine) { .side-ober { height: 30px; } }
 @media (max-height: 760px) and (min-width: 761px) and (pointer: fine) { .side-ober { height: 28px; } }
 
+/* ---------- Reiter unter der Überschrift: ruhige Unterstrich-Reiter, die nicht mitscrollen ---------- */
+.page > .subnav {
+  position: static; display: flex; gap: 4px; width: 100%; max-width: none; margin: 0 0 18px; padding: 0;
+  background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--separator, var(--line-2));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.page > .subnav a, .page > .subnav a[aria-current] {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; font-size: 13.5px; font-weight: 500;
+  color: var(--muted); text-decoration: none; border-radius: 0; background: none; box-shadow: none;
+}
+.page > .subnav a:hover { background: none; color: var(--ink); box-shadow: inset 0 -2px 0 var(--line-2); }
+.page > .subnav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--wine); }
+.page > .subnav a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
 /* ---------- Umschaltleiste am Handy: passt immer in die Breite, sonst Auswahlfeld ---------- */
 .subnav-wahl { display: none; }
 @media (max-width: 760px) {
-  /* Reiter mit Unterstrich, damit sie sich vom Zeitraum-Filter (Pille) darunter unterscheiden */
-  .page > .subnav { position: static; display: flex; gap: 0; width: 100%; max-width: none; margin: 0 0 16px; padding: 0; overflow: visible; background: none; border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--separator, var(--line-2)); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .page > .subnav a, .page > .subnav a[aria-current] { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 6px; font-size: 14px; text-align: center; border-radius: 0; background: none; box-shadow: none; }
-  .page > .subnav a[aria-current] { color: var(--wine); font-weight: 600; box-shadow: inset 0 -2px 0 var(--wine); }
+  .page > .subnav a, .page > .subnav a[aria-current] { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 6px; font-size: 14px; }
   .page > .subnav.eng { background: none; box-shadow: none; border: 0; padding: 0; }
   .page > .subnav.eng a { display: none; }
   .page > .subnav.eng .subnav-wahl { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 13px; color: var(--muted); }
@@ -90,7 +101,7 @@
 @media (hover: hover) and (pointer: fine) { .kn-zeile:hover { background: var(--fill); } }
 .kn-zeile:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .kn-bild { flex: none; display: grid; place-items: center; width: 36px; height: 44px; border-radius: 9px; background: var(--fill, var(--bg-2)); color: var(--muted); overflow: hidden; }
-.kn-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kn-bild img, .kn-bild video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .kn-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .kn-text b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kn-text .t-sub { font-size: 12.5px; color: var(--muted); }
@@ -98,6 +109,7 @@
 .kn-apps { display: inline-flex; gap: 4px; }
 .kn-apps .gp-app.mini { width: 18px; height: 18px; border-radius: 5px; }
 .kn-chip-f { background: #f7e2de; color: var(--down); }
+.kn-chip-u { background: #fbf0dc; color: #8a5a12; }
 .kn-start { display: grid; justify-items: center; gap: 10px; padding: 44px 24px; text-align: center; }
 .kn-start h2 { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
 .kn-start p { margin: 0 0 6px; max-width: 52ch; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; }

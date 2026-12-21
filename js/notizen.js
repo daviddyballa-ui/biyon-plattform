@@ -1,5 +1,5 @@
 // Notizen: einfache gemeinsame Notizen (wie Apple Notizen). Links Liste mit Suche, rechts Titel und Text mit automatischem Speichern.
-import { $, esc, debounce, berlinDay, berlinTime, dm, dmy, today, addDays, toast } from './util.js';
+import { $, esc, debounce, berlinDay, berlinTime, dm, dmy, today, addDays, toast, merkeRueckgaengig } from './util.js';
 
 import { zugang } from './rechte.js';
 const KEY = 'biyon.notiz';
@@ -333,6 +333,7 @@ async function schreiben(snap) {
   if (!n) return;
   if (n.titel === snap.titel && n.inhalt === snap.inhalt) return;
   if (aktiv === snap.id) status('Speichert …');
+  const vorher = { titel: n.titel || '', inhalt: n.inhalt || '' };
   const values = { titel: snap.titel, inhalt: snap.inhalt, geaendert_von: me || null };
   let { data, error } = await sb.from('notizen').update(values).eq('id', snap.id).select();
   if (!error && !data?.length) {
@@ -347,6 +348,16 @@ async function schreiben(snap) {
   }
   const ziel = notizen.find((x) => x.id === snap.id);
   if (ziel) Object.assign(ziel, data?.[0] || values);
+  // ⌘Z außerhalb des Textfelds holt den Stand von vor dem Bearbeiten zurück (ein Schritt je Notiz)
+  if (vorher.titel || vorher.inhalt) merkeRueckgaengig('Notiz geändert', async () => {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    dirty = false;
+    const { data: d2, error: e3 } = await sb.from('notizen').update({ ...vorher, geaendert_von: me || null }).eq('id', snap.id).select();
+    if (e3) throw e3;
+    const x = notizen.find((y) => y.id === snap.id); if (x) Object.assign(x, d2?.[0] || vorher);
+    sortieren(); renderList();
+    if (aktiv === snap.id) oeffnen(snap.id, { ohneSpeichern: true });
+  }, `notiz:${snap.id}`);
   sortieren();
   renderList();
   if (aktiv === snap.id) { renderMeta(); status('Gespeichert'); }
@@ -417,12 +428,15 @@ function loeschen() {
     if (error) { toast('Löschen fehlgeschlagen: ' + error.message); refresh(); return; }
     if (leer) { toast('Leere Notiz gelöscht'); return; }
     const name = row.titel || zeilen(row.inhalt)[0] || 'Notiz';
-    toast(`„${name.length > 40 ? name.slice(0, 40) + '…' : name}“ gelöscht`, { label: 'Rückgängig', run: async () => {
+    const zurueck = async () => {
+      if (notizen.some((x) => x.id === row.id)) return;
       const { data, error: e2 } = await sb.from('notizen').insert(row).select().single();
       if (e2) { toast('Wiederherstellen ging nicht: ' + e2.message); return; }
       if (!notizen.some((x) => x.id === data.id)) notizen.push(data);
       sortieren();
       oeffnen(data.id);
-    } });
+    };
+    merkeRueckgaengig('Notiz gelöscht', zurueck);
+    toast(`„${name.length > 40 ? name.slice(0, 40) + '…' : name}“ gelöscht`, { label: 'Rückgängig', run: zurueck });
   }).catch(() => {});
 }

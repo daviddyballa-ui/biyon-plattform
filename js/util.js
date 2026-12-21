@@ -80,7 +80,12 @@ export function previewHtml(p, alt = '') {
   return `<img class="pv" src="${esc(v.url)}" alt="${esc(alt)}" loading="lazy" referrerpolicy="no-referrer">`;
 }
 // Abgelaufene Instagram-CDN-Links durch Platzhalter ersetzen
-document.addEventListener('error', (e) => { const t = e.target; if (t?.classList?.contains('pv')) t.outerHTML = PH; }, true);
+document.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t?.classList?.contains('pv')) t.outerHTML = PH;
+  // Kaputte Vorschaubilder in Listen: stattdessen das passende Symbol
+  else if (t?.dataset?.ersatz) t.outerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${t.dataset.ersatz === 'reel' ? 'reel' : 'bild'}"/></svg>`;
+}, true);
 
 /* ---------- Toast ---------- */
 /* ---------- Meldungen (nach Sonner: gestapelt unten rechts, wischen zum Schließen) ---------- */
@@ -191,3 +196,36 @@ export const FARBEN = [
   { name: 'Grün', farbe: '#9FE0B2' }, { name: 'Salbei', farbe: '#CFE8D2' }, { name: 'Rot', farbe: '#F3C9C4' },
   { name: 'Orange', farbe: '#FCE1C2' }, { name: 'Grau', farbe: '#E7E1D8' },
 ];
+
+/* ---------- ⌘Z / Strg+Z: Rückgängig in allen Plänen ----------
+ * Jede Seite meldet eine Änderung mit merkeRueckgaengig(beschreibung, rueckgaengig).
+ * ⌘Z nimmt die letzte zurück. Wird gerade in einem Feld getippt, macht der Browser
+ * wie gewohnt das Tippen rückgängig; erst danach greifen die gespeicherten Schritte. */
+const rueckStapel = [];
+let rueckLaeuft = false;
+export function merkeRueckgaengig(beschreibung, rueckgaengig, schluessel) {
+  if (rueckLaeuft) return; // Änderungen beim Zurücknehmen selbst nicht wieder merken
+  const seite = location.hash.split('/')[0] || '#';
+  // Mehrere Speicherungen derselben Sache hintereinander (z. B. beim Tippen) sind ein Schritt: der älteste Stand bleibt
+  const letzter = rueckStapel.at(-1);
+  if (schluessel && letzter?.schluessel === schluessel && letzter.seite === seite) return;
+  rueckStapel.push({ beschreibung, rueckgaengig, seite, schluessel });
+  if (rueckStapel.length > 60) rueckStapel.shift();
+}
+const tippt = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName)) && el.dataset.getippt === '1';
+document.addEventListener('input', (e) => { if (e.target?.dataset) e.target.dataset.getippt = '1'; }, true);
+document.addEventListener('focusout', (e) => { if (e.target?.dataset?.getippt) delete e.target.dataset.getippt; }, true);
+document.addEventListener('keydown', async (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+  if (tippt(document.activeElement) || document.querySelector('dialog[open]')) return;
+  const seite = location.hash.split('/')[0] || '#';
+  let i = rueckStapel.length - 1;
+  while (i >= 0 && rueckStapel[i].seite !== seite) i--;
+  if (i < 0) return;
+  e.preventDefault();
+  const [schritt] = rueckStapel.splice(i, 1);
+  rueckLaeuft = true;
+  try { await schritt.rueckgaengig(); toast(`Rückgängig: ${schritt.beschreibung}`); }
+  catch (err) { toast(`Rückgängig ging nicht: ${err?.message || err}`); }
+  finally { rueckLaeuft = false; }
+});

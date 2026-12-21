@@ -4,7 +4,7 @@ import { darf, vorname } from './rechte.js';
 import { zeigeAbrechnungsErinnerung } from './erinnerung.js';
 import { dayLong, TAGE, berlinDay, berlinTime, today, addDays, weekday, monday, dm, dmy, days, rangeLabel, nf, nf1, signed, esc, icon, previewHtml, format, $ } from './util.js';
 import { mailAusListe } from './mail.js';
-import { appIcon, FEHLER } from './planen.js';
+import { appIcon, FEHLER, medienVon } from './planen.js';
 import { zustand } from './posten.js';
 import { spark } from './instagram.js';
 
@@ -135,11 +135,14 @@ async function kanaele(box, gilt) {
 /* ---------- Heute und diese Woche ---------- */
 async function heute(box, gilt) {
   const t = today(), wk = monday(t);
-  const [wp, legende, termine] = await Promise.all([
-    q(sb.from('wp_items').select('*').eq('woche', wk).order('position')), q(sb.from('wp_legende').select('*').order('position')),
+  const [wp, legende, alleTermine, aus] = await Promise.all([
+    q(sb.from('wp_items').select('*').eq('woche', wk).in('bereich', ['top', 'kopf']).order('position')), q(sb.from('wp_legende').select('*').order('position')),
     q(sb.from('termine').select('*').eq('kalender', 'Biyon David').gte('beginn', addDays(wk, -1)).lte('beginn', addDays(wk, 8)).order('beginn')),
+    q(sb.from('termine_ausgeblendet').select('titel')).catch(() => []),
   ]);
   if (!gilt()) return;
+  // Termine, die im Wochenplan ausgeblendet sind (z. B. „Wochenplan checken“), auch hier weglassen
+  const weg = new Set(aus.map((x) => x.titel)), termine = alleTermine.filter((x) => !weg.has(x.titel));
   Object.assign(D, { wp, legende, termine, wk });
   const lg = new Map(legende.map((l) => [l.id, l])), am = (d) => termine.filter((x) => berlinDay(x.beginn) === d);
   const aufgaben = wp.filter((x) => x.tag === weekday(t) && x.bereich === 'top').sort((a, b) => Number(!!a.erledigt) - Number(!!b.erledigt) || (a.prio ?? 9) - (b.prio ?? 9) || a.position - b.position);
@@ -154,21 +157,23 @@ async function heute(box, gilt) {
 function renderWeek() {
   const t = today();
   const lg = new Map(D.legende.map((l) => [l.id, l]));
-  $('#week-sub').textContent = rangeLabel(D.wk, addDays(D.wk, 6));
+  const alle = D.wp.filter((x) => x.bereich === 'top'), fertig = alle.filter((x) => x.erledigt).length;
+  $('#week-sub').textContent = `${rangeLabel(D.wk, addDays(D.wk, 6))}${alle.length ? ` · ${fertig} von ${alle.length} erledigt` : ''}`;
   $('#week-mini').innerHTML = [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const d = addDays(D.wk, i);
     const tm = D.termine.filter((x) => berlinDay(x.beginn) === d);
-    const its = D.wp.filter((x) => x.tag === i && x.bereich === 'top').sort((a, b) => (a.prio ?? 9) - (b.prio ?? 9) || a.position - b.position);
-    const show = its.slice(0, 5);
+    // Unteraufgaben bleiben unter ihrer Aufgabe, deshalb Reihenfolge wie im Wochenplan
+    const its = D.wp.filter((x) => x.tag === i && x.bereich === 'top').sort((a, b) => a.position - b.position);
+    const show = its.slice(0, 6);
     const erledigt = its.filter((x) => x.erledigt).length;
-    // Untereinander (schmal) reicht für heute und vergangene Tage die Zahl, die Aufgaben von heute stehen schon in der Karte „Heute“
-    const summe = d <= t && its.length ? `<p class="wm-summe">${its.length === 1 ? '1 Aufgabe' : `${its.length} Aufgaben`}${erledigt ? `, ${erledigt === its.length ? 'alles' : erledigt} erledigt` : ''}</p>` : '';
-    return `<div class="wm-tag${d === t ? ' today' : ''}${summe ? ' kurz' : ''}"><h3>${TAGE[i]}<span>${dm(d)}</span></h3><div class="wm-in">
-      ${tm.length ? `<ul class="wm-termine">${tm.map((x) => `<li>${icon('clock')}<b class="num">${x.ganztag ? 'ganztägig' : berlinTime(x.beginn)}</b><span>${esc(x.titel)}</span></li>`).join('')}</ul>` : ''}
-      ${its.length ? `<ul class="wm-auf">${show.map((x) => { const c = x.farbe || lg.get(x.legende_id)?.farbe; return `<li class="${x.erledigt ? 'done' : ''}"><span class="sw${c ? '' : ' leer'}"${c ? ` style="background:${esc(c)}"` : ''}></span><span>${x.prio ? `<span class="prio p${x.prio}">P${x.prio}</span> ` : ''}<span class="tx">${esc(x.text)}</span></span></li>`; }).join('')}
-        ${its.length > 5 ? `<li class="more"><a href="#wochenplan">${its.length - 5} weitere</a></li>` : ''}</ul>${summe}` : ''}
-      ${!tm.length && !its.length ? '<p class="wm-nix">Nichts geplant</p>' : ''}
-    </div></div>`;
+    const status = d < t ? 'vorbei' : d === t ? 'today' : '';
+    return `<a class="wm-tag ${status}" href="#wochenplan" aria-label="${TAGE[i]}, ${dm(d)}: ${its.length ? `${erledigt} von ${its.length} erledigt` : 'keine Aufgaben'}">
+      <span class="wm-kopf"><span class="wm-wt">${TAGE[i].slice(0, 2)}</span><span class="wm-dt num">${+d.slice(8)}</span>${its.length ? `<span class="wm-zahl num">${erledigt}/${its.length}</span>` : ''}</span>
+      ${tm.length ? `<ul class="wm-termine">${tm.map((x) => `<li>${x.ganztag ? '' : `<b class="num">${berlinTime(x.beginn)}</b>`}<span>${esc(x.titel)}</span></li>`).join('')}</ul>` : ''}
+      ${its.length ? `<ul class="wm-auf">${show.map((x) => { const c = x.farbe || lg.get(x.legende_id)?.farbe; return `<li class="${x.erledigt ? 'done' : ''}${x.ebene ? ' sub' : ''}"${c ? ` style="--c:${esc(c)}"` : ''}><span class="wm-cb" aria-hidden="true"></span><span class="tx">${esc(x.text)}</span></li>`; }).join('')}</ul>
+        ${its.length > show.length ? `<span class="wm-mehr">+ ${its.length - show.length} weitere</span>` : ''}` : ''}
+      ${!tm.length && !its.length ? '<span class="wm-nix">Frei</span>' : ''}
+    </a>`;
   }).join('');
 }
 
@@ -177,7 +182,7 @@ function renderWeek() {
 async function online(box, gilt) {
   const t = today(), jetzt = new Date().toISOString();
   const [gp, st, nl, rp, ig] = await Promise.all([
-    q(sb.from('geplante_posts').select('id,art,caption,geplant_fuer,status,vorschau_url,storrito_id,plattformen:daten->connections').eq('status', 'scheduled').gte('geplant_fuer', jetzt).order('geplant_fuer').limit(30)),
+    q(sb.from('geplante_posts').select('id,art,caption,geplant_fuer,status,vorschau_url,storrito_id,plattformen:daten->connections,assets:daten->post->assets').eq('status', 'scheduled').gte('geplant_fuer', jetzt).order('geplant_fuer').limit(30)),
     q(sb.from('storrito_stories').select('id,geplant_fuer,vorschau_url').eq('status', 'scheduled').gte('geplant_fuer', jetzt).limit(20)),
     q(sb.from('ac_newsletter').select('*').order('id', { ascending: false }).limit(60)),
     q(sb.from('rp_eintraege').select('*').gte('datum', t).lte('datum', addDays(t, 20)).order('datum')),
@@ -187,7 +192,7 @@ async function online(box, gilt) {
   Object.assign(D, { nl, rp, gp, ig });
   const eigene = new Set(gp.map((r) => r.storrito_id).filter(Boolean));
   const l = [
-    ...gp.map((r) => ({ z: r.geplant_fuer, bild: r.vorschau_url, art: r.art === 'story' ? 'Story' : r.art === 'reel' ? 'Reel' : 'Beitrag', text: (r.caption || '').split('\n')[0], pf: r.art === 'story' ? ['instagram'] : [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))], attr: `data-gp="${esc(r.id)}"` })),
+    ...gp.map((r) => ({ z: r.geplant_fuer, bild: r.storrito_id ? r.vorschau_url : medienVon(r).find((a) => a.type !== 'video')?.url || null, art: r.art === 'story' ? 'Story' : r.art === 'reel' ? 'Reel' : r.art === 'karussell' ? 'Karussell' : 'Beitrag', text: (r.caption || '').split('\n')[0], pf: r.art === 'story' ? ['instagram'] : [...new Set((r.plattformen || []).map((c) => c?.plattform).filter(Boolean))], attr: `data-gp="${esc(r.id)}"` })),
     ...st.filter((r) => !eigene.has(r.id)).map((r) => ({ z: r.geplant_fuer, bild: r.vorschau_url, art: 'Story', text: 'Direkt in Storrito geplant', pf: ['instagram'], href: '#stories' })),
     ...nl.filter((n) => !n.gesendet_am && n.geplant_fuer > jetzt).map((n) => ({ z: n.geplant_fuer, art: 'Newsletter', text: nlName(n.name), pf: [], attr: `data-nl="${esc(n.id)}"` })),
   ].sort((a, b) => Date.parse(a.z) - Date.parse(b.z));

@@ -2,6 +2,7 @@
 // Threads über Storrito (Edge Function "storrito-api"). Storys plant js/stories.js. Die API-Schlüssel liegen nur in den Functions.
 // Exporte: initPlanen(sb), openPlanen(datumISO?), ladeGeplante(sb, lo, hi), geplanteChips(liste)
 import { $, esc, icon, toast, today, berlinDay, berlinTime, dmy } from './util.js';
+import { captionVorschlag } from './caption.js';
 
 const FN = 'scheduled-api';
 const MAX = 2200, MAX_THREADS = 500;
@@ -16,15 +17,31 @@ const PF = {
   threads: { name: 'Threads', svg: '<path fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" d="M17.6 8.4C16.9 5.6 15 4.2 12.2 4.2c-4 0-6.2 2.9-6.2 7.8s2.2 7.8 6.2 7.8c3.3 0 5.6-1.8 5.6-4.4 0-2.7-2.3-4-5-4-2.3 0-3.7 1-3.7 2.6 0 1.4 1.1 2.3 2.6 2.3 2.1 0 3.2-1.4 3.2-3.8 0-2.3-1-3.5-2.9-3.5-1.2 0-2 .4-2.6 1.3"/>' },
 };
 export const appIcon = (k, cls = '') => PF[k] ? `<span class="gp-app gp-app-${k} ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24">${PF[k].svg}</svg></span>` : '';
+/** Dateien eines Eintrags, wie scheduled.so sie zurückmeldet: [{url, type: 'video'|'image'}]. */
+export const medienVon = (row) => (row?.daten?.post?.assets || row?.assets || []).filter((a) => /^https:\/\//.test(a?.url || ''));
+/** Kleines Vorschaubild für Listen: erstes Bild oder erstes Videobild. */
+export const vorschauHtml = (row, art = row?.art) => {
+  const a = medienVon(row)[0];
+  const ersatz = art === 'reel' ? 'reel' : 'bild';
+  if (!a) return '';
+  return a.type === 'video'
+    ? `<video src="${esc(a.url)}#t=0.5" muted playsinline preload="metadata" data-ersatz="${ersatz}" aria-hidden="true"></video>`
+    : `<img src="${esc(a.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ersatz="${ersatz}">`;
+};
+const PF_NAME = { instagram: 'Instagram', facebook_page: 'Facebook', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', threads: 'Threads' };
 const handle = (k) => (k?.label || '').replace(/^[A-Z]{2}@/, '@') || k?.name || '';
 const kontoFuer = (pf) => (pf === 'threads' ? storrito : konten || [])?.find((k) => k.plattform === pf && !k.getrennt);
 /** Kontoname für die Kanalseiten, null wenn nicht verbunden. Storys laufen über das Instagram-Konto bei Storrito. */
 export const kontoName = (pf, story) => { const k = story ? storrito.find((x) => x.plattform === 'instagram' && !x.getrennt) : kontoFuer(pf); return k ? handle(k) : null; };
 const MB = 1024 * 1024;
 const TYPEN = {
-  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 500 * MB, hint: 'Ein Video (MP4 oder MOV, bis 500 MB). Hochformat 9:16 passt am besten.' },
+  reel: { accept: 'video/mp4,video/quicktime', mimes: ['video/mp4', 'video/quicktime'], max: 500 * MB, hint: 'Ein Video (MP4 oder MOV, bis 500 MB, mehr nimmt scheduled.so nicht an). Hochformat 9:16 passt am besten.' },
   beitrag: { accept: 'image/jpeg,image/png', mimes: ['image/jpeg', 'image/png'], max: 30 * MB, hint: 'Ein Bild (JPG oder PNG, bis 30 MB). Am sichersten ist JPG.' },
+  karussell: { accept: 'image/jpeg,image/png,video/mp4,video/quicktime', mimes: ['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime'], max: 500 * MB, hint: '2 bis 10 Bilder oder Videos, in der Reihenfolge, in der sie erscheinen sollen. Bilder bis 30 MB, Videos bis 500 MB.' },
 };
+const KARUSSELL_MAX = 10;
+// Arten im Dialog: Trial-Reel ist ein Reel mit Schalter, nur mit Instagram
+const ARTEN = [['reel', 'Reel/Video', 'reel'], ['trial', 'Trial-Reel', 'reel'], ['beitrag', 'Bild', 'bild'], ['karussell', 'Karussell', 'bild']];
 export const STATUS = { draft: 'Entwurf', scheduled: 'geplant', published: 'gepostet', failed: 'fehlgeschlagen', validation_failed: 'fehlgeschlagen', linkedin_limit_exceeded: 'fehlgeschlagen' };
 export const WEG = new Set(['deleted', 'soft_deleted', 'cancelled', 'canceled']);
 export const FEHLER = new Set(['failed', 'validation_failed', 'linkedin_limit_exceeded']);
@@ -45,7 +62,7 @@ export function initPlanen(client) {
   dlg.setAttribute('aria-labelledby', 'gp-title');
   document.body.appendChild(dlg);
   dlg.addEventListener('cancel', (e) => { if (s?.busy) e.preventDefault(); });
-  dlg.addEventListener('close', () => { if (s?.preview) URL.revokeObjectURL(s.preview); s = null; dlg.innerHTML = ''; });
+  dlg.addEventListener('close', () => { if (s?.preview) URL.revokeObjectURL(s.preview); s?.dateien?.forEach((d) => URL.revokeObjectURL(d.preview)); s = null; dlg.innerHTML = ''; });
   dlg.addEventListener('click', onClick);
   dlg.addEventListener('input', onInput);
   dlg.addEventListener('change', onChange);
@@ -54,7 +71,8 @@ export function initPlanen(client) {
   dlg.addEventListener('drop', (e) => {
     const z = e.target.closest('.gp-drop'); if (!z) return;
     e.preventDefault(); z.classList.remove('over');
-    const f = e.dataTransfer?.files?.[0]; if (f) waehleDatei(f);
+    const fs = [...(e.dataTransfer?.files || [])]; if (!fs.length) return;
+    if (s?.art === 'karussell') dateienDazu(fs); else waehleDatei(fs[0]);
   });
   // Chips im Redaktionsplan und "Planen"-Knöpfe überall
   document.addEventListener('click', (e) => {
@@ -91,7 +109,7 @@ async function openGeplant(id) {
     datum: t ? berlinDay(t) : today(),
     zeit: t ? berlinTime(t) : '18:00',
     plattformen: (row.daten?.connections || (row.daten?.connection ? [{ ...row.daten.connection, plattform: row.daten.connection.plattform || 'instagram' }] : [])).map((c) => c.plattform).filter(Boolean),
-    medienName: row.daten?.media?.[0]?.name || '',
+    medienName: row.art === 'karussell' ? `${(row.daten?.media || []).length || 'Mehrere'} Dateien` : row.daten?.media?.[0]?.name || '',
     ytTitel: row.daten?.youtube?.titel || '', ytSichtbar: row.daten?.youtube?.sichtbar || 'public',
   });
   zeichne();
@@ -105,6 +123,7 @@ function neuerZustand(x) {
     plattformen: gemerkt(), medienName: '', vonKanal: false,
     ytTitel: '', ytSichtbar: 'public', threadsText: '', link: null, storritoUrl: null, threadsId: crypto.randomUUID(),
     mediaId: null, datei: null, preview: null, upload: null, busy: false, msg: null, loeschen: false,
+    dateien: [], vorschlag: null, capBusy: null,
     key: crypto.randomUUID(),
   }, x);
 }
@@ -118,7 +137,7 @@ const mitThreads = () => s?.plattformen.includes('threads');
 const mitScheduled = () => s?.plattformen.some((p) => p !== 'threads');
 const nurThreads = () => mitThreads() && !mitScheduled();
 const maxText = () => (nurThreads() ? MAX_THREADS : MAX);
-const artName = (art, trial, pfs = []) => (art === 'story' ? 'Story' : art === 'reel' ? (trial ? 'Trial-Reel' : pfs.length && pfs.every((p) => p === 'youtube' || p === 'threads') ? 'Video' : 'Reel') : 'Beitrag');
+const artName = (art, trial, pfs = []) => (art === 'story' ? 'Story' : art === 'karussell' ? 'Karussell' : art === 'reel' ? (trial ? 'Trial-Reel' : pfs.length && pfs.every((p) => p === 'youtube' || p === 'threads') ? 'Video' : 'Reel') : 'Beitrag');
 const istFertig = () => s?.row?.status === 'published';
 const istEntwurf = () => s?.row?.status === 'draft';
 
@@ -218,8 +237,46 @@ async function waehleDatei(file) {
   if (s.preview) URL.revokeObjectURL(s.preview);
   Object.assign(s, { datei: file, preview: URL.createObjectURL(file), mediaId: null, link: null, storritoUrl: null, medienName: file.name, msg: null });
   // Nur Threads gewählt: hochgeladen wird erst beim Planen, direkt zu Storrito
+  zeichneVorschlag();
   if (!mitScheduled()) { s.upload = null; zeichneMedium(); zeichneMsg(); zeichneKnoepfe(); return; }
   try { await zuScheduled(); } catch (e) { setMsg('err', 'Hochladen fehlgeschlagen: ' + (e.message || e)); }
+}
+
+/** Karussell: Dateien prüfen, anhängen und gleich zu scheduled.so laden. */
+async function dateienDazu(files) {
+  if (!s || istFertig() || s.row) return;
+  const t = TYPEN.karussell;
+  const frei = KARUSSELL_MAX - s.dateien.length;
+  if (frei <= 0) { setMsg('err', `Ein Karussell hat höchstens ${KARUSSELL_MAX} Bilder oder Videos.`); return; }
+  const neu = [];
+  for (const f of files) {
+    if (!t.mimes.includes(f.type)) { setMsg('err', `${f.name}: Bitte nur JPG, PNG, MP4 oder MOV.`); continue; }
+    const video = f.type.startsWith('video/');
+    if (f.size > (video ? 500 : 30) * MB) { setMsg('err', `${f.name} ist zu groß (${video ? 'Videos bis 500 MB' : 'Bilder bis 30 MB'}).`); continue; }
+    neu.push({ key: crypto.randomUUID(), datei: f, preview: URL.createObjectURL(f), video, mediaId: null, name: f.name });
+  }
+  if (neu.length > frei) { neu.splice(frei).forEach((d) => URL.revokeObjectURL(d.preview)); setMsg('err', `Es passen nur noch ${frei} Dateien hinein, höchstens ${KARUSSELL_MAX}.`); }
+  if (!neu.length) return;
+  s.dateien.push(...neu);
+  zeichneMedium(); zeichneKnoepfe();
+  if (mitScheduled()) { try { await karussellHochladen(); } catch (e) { setMsg('err', 'Hochladen fehlgeschlagen: ' + (e.message || e)); } }
+}
+/** Noch nicht hochgeladene Karussell-Dateien nacheinander zu scheduled.so laden. */
+async function karussellHochladen() {
+  const meins = s;
+  const offen = s.dateien.filter((d) => !d.mediaId);
+  if (!offen.length || s.busy) return;
+  s.busy = true; s.msg = null; zeichneKnoepfe(); zeichneMsg();
+  try {
+    for (const [i, d] of offen.entries()) {
+      const text = offen.length > 1 ? `Datei ${i + 1} von ${offen.length} wird hochgeladen …` : 'Wird hochgeladen …';
+      s.upload = { p: 0, text }; zeichneFortschritt();
+      d.mediaId = await hochladen(d.datei, (p, t2) => { if (s !== meins) return; s.upload = { p, text: t2 || text }; zeichneFortschritt(); });
+      if (s !== meins) return;
+    }
+    s.upload = { p: 1, text: 'Hochgeladen' };
+  } catch (e) { if (s === meins) s.upload = null; throw e; }
+  finally { if (s === meins) { s.busy = false; zeichneMedium(); zeichneKnoepfe(); } }
 }
 
 /** Gewählte Datei zu scheduled.so laden (setzt s.mediaId). */
@@ -347,8 +404,10 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   const neu = !s.row;
   const conns = s.plattformen.filter((p) => p !== 'threads').map((p) => { const k = kontoFuer(p); return k ? { id: k.id, label: k.label || k.name, plattform: p } : null; }).filter(Boolean);
   if (neu && !conns.length && !mitThreads()) return setMsg('err', 'Bitte oben mindestens eine Plattform wählen.');
-  if (neu && !s.mediaId && !s.datei && !s.link) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video wählen.' : 'Bitte zuerst ein Bild wählen.');
+  if (neu && !karussell && !s.mediaId && !s.datei && !s.link) return setMsg('err', s.art === 'reel' ? 'Bitte zuerst ein Video wählen.' : 'Bitte zuerst ein Bild wählen.');
   if (neu && modus === 'entwurf' && mitThreads()) return setMsg('err', 'Threads kennt keine Entwürfe. Bitte Threads abwählen oder gleich planen.');
+  const karussell = s.art === 'karussell';
+  if (neu && karussell && s.dateien.length < 2) return setMsg('err', 'Ein Karussell braucht mindestens 2 Bilder oder Videos.');
   if (mitYT() && modus === 'planen' && !s.ytTitel.trim()) { setMsg('err', 'Bitte einen Titel für YouTube eintragen.'); $('#gp-yt-titel', dlg)?.focus(); return; }
   const threadsText = (s.threadsText.trim() || caption).trim();
   if (neu && mitThreads() && threadsText.length > MAX_THREADS) { setMsg('err', `Threads erlaubt höchstens ${MAX_THREADS} Zeichen. Bitte unten einen kürzeren Text für Threads eintragen.`); return; }
@@ -360,8 +419,9 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
   }
   const wunsch = s.datum && s.zeit ? berlinISO(s.datum, s.zeit) : null;
   try {
-    if (neu && conns.length && !s.mediaId && s.datei) await zuScheduled();
-    if (neu && conns.length && !s.mediaId) throw new Error('Bitte den Link noch einmal mit „Übernehmen“ bestätigen.');
+    if (neu && karussell) { await karussellHochladen(); if (s.dateien.some((d) => !d.mediaId)) throw new Error('Nicht alle Dateien sind hochgeladen. Bitte noch einmal versuchen.'); }
+    else if (neu && conns.length && !s.mediaId && s.datei) await zuScheduled();
+    if (neu && !karussell && conns.length && !s.mediaId) throw new Error('Bitte den Link noch einmal mit „Übernehmen“ bestätigen.');
   } catch (e) { setMsg('err', e.message || String(e)); return; }
   s.busy = true; s.msg = null; zeichneKnoepfe(modus); zeichneMsg();
   const pfs = [...s.plattformen];
@@ -374,7 +434,9 @@ async function absenden(modus) { // 'entwurf' | 'planen' | 'retry'
       if (conns.length) {
       const base = {
         art: s.art, trial_reel: s.art === 'reel' && s.trial && mitIG(), caption, connections: conns,
-        media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }],
+        ...(karussell
+          ? { media_ids: s.dateien.map((d) => d.mediaId), media: s.dateien.map((d) => ({ id: d.mediaId, name: d.name, type: d.datei.type })) }
+          : { media_ids: [s.mediaId], media: [{ id: s.mediaId, name: s.medienName, type: s.datei?.type || '' }] }),
         ...(mitYT() ? { video_title: s.ytTitel.trim(), visibility: s.ytSichtbar } : {}),
       };
       if (modus === 'entwurf') Object.assign(base, { draft: true, scheduled_for: wunsch });
@@ -456,20 +518,23 @@ function onClick(e) {
   const b = e.target.closest('button, [data-act]');
   if (!b || !s) return;
   if (b.dataset.art && !s.row && !s.busy) {
-    if (s.art !== b.dataset.art) {
-      s.art = b.dataset.art;
-      if (s.art !== 'reel') { s.trial = false; s.plattformen = s.plattformen.filter((p) => p !== 'youtube'); }
-      if (s.preview) URL.revokeObjectURL(s.preview);
-      Object.assign(s, { mediaId: null, datei: null, preview: null, upload: null, medienName: '', link: null, storritoUrl: null });
-      zeichne();
-    }
+    const wahl = b.dataset.art, art = wahl === 'trial' ? 'reel' : wahl;
+    if (art === s.art) { s.trial = wahl === 'trial'; zeichneArt(); zeichneTrial(); return; }
+    s.art = art; s.trial = wahl === 'trial';
+    if (s.art !== 'reel') s.plattformen = s.plattformen.filter((p) => p !== 'youtube');
+    if (s.art === 'karussell') s.plattformen = s.plattformen.filter((p) => p !== 'threads');
+    if (s.preview) URL.revokeObjectURL(s.preview);
+    s.dateien.forEach((d) => URL.revokeObjectURL(d.preview));
+    Object.assign(s, { mediaId: null, datei: null, preview: null, upload: null, medienName: '', link: null, storritoUrl: null, dateien: [], vorschlag: null });
+    zeichne();
     return;
   }
   if (b.dataset.pf && !s.row && !s.busy) {
     const p = b.dataset.pf;
     s.plattformen = s.plattformen.includes(p) ? s.plattformen.filter((x) => x !== p) : Object.keys(PF).filter((x) => x === p || s.plattformen.includes(x));
     if (!s.vonKanal) localStorage.setItem(LS_PF, JSON.stringify(s.plattformen));
-    zeichnePlattformen(); zeichneTrial(); zeichneExtra(); zeichneZaehler(); zeichneKnoepfe();
+    if (!mitIG()) s.trial = false;
+    zeichnePlattformen(); zeichneArt(); zeichneTrial(); zeichneExtra(); zeichneZaehler(); zeichneKnoepfe();
     return;
   }
   if (b.dataset.wann) { s.sofort = b.dataset.wann === 'sofort'; zeichneWann(); zeichneKnoepfe(); return; }
@@ -482,6 +547,17 @@ function onClick(e) {
   else if (act === 'retry') absenden('retry');
   else if (act === 'loeschen') loeschen();
   else if (act === 'nicht-loeschen') { s.loeschen = false; zeichneKnoepfe(); }
+  else if (act === 'weg' && !s.busy) {
+    const d = s.dateien.find((x) => x.key === b.dataset.key);
+    if (d) { URL.revokeObjectURL(d.preview); s.dateien = s.dateien.filter((x) => x !== d); zeichneMedium(); zeichneKnoepfe(); }
+  }
+  else if (act === 'caption') vorschlagHolen();
+  else if (act === 'vorschlag-ok' && s.vorschlag) {
+    s.caption = s.vorschlag.slice(0, MAX); s.vorschlag = null;
+    const ta = $('#gp-caption', dlg); if (ta) ta.value = s.caption;
+    zeichneZaehler(); zeichneVorschlag();
+  }
+  else if (act === 'vorschlag-weg') { s.vorschlag = null; zeichneVorschlag(); }
 }
 function onInput(e) {
   if (!s) return;
@@ -496,7 +572,7 @@ function onChange(e) {
   else if (t.id === 'gp-yt-sicht') s.ytSichtbar = t.value;
   else if (t.id === 'gp-datum') s.datum = t.value;
   else if (t.id === 'gp-zeit') s.zeit = t.value;
-  else if (t.id === 'gp-file' && t.files?.[0]) { waehleDatei(t.files[0]); t.value = ''; }
+  else if (t.id === 'gp-file' && t.files?.length) { if (s.art === 'karussell') dateienDazu([...t.files]); else waehleDatei(t.files[0]); t.value = ''; }
 }
 function setMsg(art, text) { if (!s) return; s.msg = { art, text }; zeichneMsg(); }
 
@@ -517,32 +593,35 @@ function zeichne() {
     <div class="gp-body">
       <div id="gp-msg" aria-live="polite"></div>
       ${r?.fehler ? `<div class="note gp-fehler">${icon('info')}<span><b>Fehler bei scheduled.so:</b> ${esc(r.fehler)}</span></div>` : ''}
-      ${fertig ? `<p class="gp-fertig">${r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Beitrag ansehen ${icon('ext')}</a>` : 'Der Link zum Beitrag kommt, sobald scheduled.so ihn meldet.'}</p>` : ''}
+      ${fertig ? (() => {
+        const links = (r.daten?.post?.published_urls || []).filter((u) => u?.url && !u.removed_at);
+        return `<p class="gp-fertig">${links.length ? links.map((u) => `<a href="${esc(u.url)}" target="_blank" rel="noopener">Auf ${esc(PF_NAME[u.platform] || u.platform || 'der Plattform')} ansehen ${icon('ext')}</a>`).join('')
+          : r.permalink ? `<a href="${esc(r.permalink)}" target="_blank" rel="noopener">Beitrag ansehen ${icon('ext')}</a>` : 'Der Link zum Beitrag kommt, sobald scheduled.so ihn meldet.'}</p>`;
+      })() : ''}
 
-      <div class="gp-row">
+      <div class="gp-row gp-voll">
         <span class="gp-l" id="gp-pf-l">Posten auf</span>
         <div id="gp-pf"></div>
       </div>
 
       <div class="gp-row">
         <span class="gp-l" id="gp-art-l">Art</span>
-        <div class="seg" role="group" aria-labelledby="gp-art-l">
-          ${['reel', 'beitrag'].map((a) => `<button type="button" data-art="${a}" aria-pressed="${s.art === a}" ${r ? 'disabled' : ''}>${icon(a === 'reel' ? 'reel' : 'bild')}${a === 'reel' ? 'Reel/Video' : 'Bild'}</button>`).join('')}
-        </div>
+        <div id="gp-art"></div>
       </div>
 
       <div id="gp-trial-box"></div>
 
       <div class="gp-row gp-top">
-        <span class="gp-l">${s.art === 'reel' ? 'Video' : 'Bild'}</span>
+        <span class="gp-l">${s.art === 'reel' ? 'Video' : s.art === 'karussell' ? 'Dateien' : 'Bild'}</span>
         <div id="gp-medium"></div>
       </div>
 
       <div class="gp-row gp-top">
         <label class="gp-l" for="gp-caption">Text</label>
         <div class="gp-cap">
-          <textarea id="gp-caption" class="input" rows="6" maxlength="${MAX + 500}" aria-describedby="gp-count" placeholder="Caption mit Hashtags" ${fertig ? 'readonly' : ''}>${esc(s.caption)}</textarea>
-          <div class="gp-count num" id="gp-count" aria-live="polite"></div>
+          <textarea id="gp-caption" class="input" rows="5" maxlength="${MAX + 500}" aria-describedby="gp-count" placeholder="Caption mit Hashtags" ${fertig ? 'readonly' : ''}>${esc(s.caption)}</textarea>
+          <div class="gp-cap-fuss"><div id="gp-ki"></div><div class="gp-count num" id="gp-count" aria-live="polite"></div></div>
+          <div id="gp-vorschlag" aria-live="polite"></div>
         </div>
       </div>
       <div id="gp-extra"></div>
@@ -555,7 +634,42 @@ function zeichne() {
     </div>
     <footer class="gp-f" id="gp-f"></footer>
   </form>`;
-  zeichneMsg(); zeichnePlattformen(); zeichneTrial(); zeichneMedium(); zeichneExtra(); zeichneZaehler(); zeichneWann(); zeichneKnoepfe();
+  zeichneMsg(); zeichnePlattformen(); zeichneArt(); zeichneTrial(); zeichneMedium(); zeichneExtra(); zeichneZaehler(); zeichneVorschlag(); zeichneWann(); zeichneKnoepfe();
+}
+
+/** Art: Reel/Video, Trial-Reel (nur mit Instagram), Bild, Karussell. */
+function zeichneArt() {
+  const box = $('#gp-art', dlg); if (!box || !s) return;
+  const fix = !!s.row;
+  const an = (a) => (a === 'trial' ? s.art === 'reel' && s.trial : a === 'reel' ? s.art === 'reel' && !s.trial : s.art === a);
+  const arten = ARTEN.filter(([a]) => (a !== 'trial' || mitIG() || an(a)) && (!fix || an(a) || (a === 'reel' && s.art === 'reel')));
+  box.innerHTML = `<div class="seg gp-arten" role="group" aria-labelledby="gp-art-l">${arten.map(([a, l, i]) =>
+    `<button type="button" data-art="${a}" aria-pressed="${an(a)}" ${fix && a !== 'trial' ? 'disabled' : ''}>${icon(i)}${l}</button>`).join('')}</div>`;
+}
+
+/** Knopf „Caption vorschlagen“, sobald ein Video aus dem Rechner gewählt ist. */
+function zeichneVorschlag() {
+  const ki = $('#gp-ki', dlg), box = $('#gp-vorschlag', dlg); if (!ki || !box || !s) return;
+  const video = s.art === 'reel' && s.datei?.type?.startsWith('video/');
+  ki.innerHTML = video && !istFertig() ? `<button type="button" class="btn ghost gp-ki" data-act="caption" ${s.capBusy ? 'disabled aria-busy="true"' : ''}>${icon('spark')}${s.capBusy || 'Caption aus dem Video vorschlagen'}</button>` : '';
+  box.innerHTML = s.vorschlag ? `<div class="gp-vor"><div class="gp-vor-k"><b>Vorschlag</b><span>aus dem gesprochenen Text im Video</span></div>
+    <p>${esc(s.vorschlag)}</p>
+    <div class="gp-vor-f"><button type="button" class="btn primary" data-act="vorschlag-ok">${s.caption.trim() ? 'Text oben ersetzen' : 'Übernehmen'}</button><button type="button" class="btn ghost" data-act="vorschlag-weg">Verwerfen</button></div></div>` : '';
+}
+async function vorschlagHolen() {
+  if (!s?.datei || s.capBusy) return;
+  const meins = s;
+  s.capBusy = 'Hört zu …'; zeichneVorschlag();
+  const r = await captionVorschlag(sb, s.datei, s.plattformen, (t) => { if (s === meins) { s.capBusy = t; zeichneVorschlag(); } });
+  if (s !== meins) return;
+  s.capBusy = null;
+  if (!r.ok) { zeichneVorschlag(); setMsg('err', r.reason); return; }
+  if (!s.caption.trim()) {
+    s.caption = r.caption.slice(0, MAX);
+    const ta = $('#gp-caption', dlg); if (ta) ta.value = s.caption;
+    zeichneZaehler(); zeichneVorschlag();
+    toast('Caption vorgeschlagen. Bitte gegenlesen.');
+  } else { s.vorschlag = r.caption; zeichneVorschlag(); }
 }
 
 /** Zusatzfelder: Titel und Sichtbarkeit für YouTube, eigener kurzer Text für Threads. */
@@ -576,41 +690,62 @@ function zeichnePlattformen() {
   const box = $('#gp-pf', dlg); if (!box || !s) return;
   const fix = !!s.row;
   const geladen = !!konten || !!s.keinZugang;
-  box.innerHTML = `<div class="gp-pf" role="group" aria-labelledby="gp-pf-l">${Object.keys(PF).filter((p) => p !== 'youtube' || s.plattformen.includes(p)).map((p) => {
+  const liste = Object.keys(PF).filter((p) => p !== 'youtube' || s.plattformen.includes(p));
+  box.innerHTML = `<div class="gp-pf" role="group" aria-labelledby="gp-pf-l" style="--n:${liste.length}">${liste.map((p) => {
     const k = kontoFuer(p);
     const an = s.plattformen.includes(p);
     const fehlt = geladen && !k;
     const nurVideo = p === 'youtube' && s.art !== 'reel';
-    const aus = fix || !geladen || fehlt || nurVideo;
-    const unter = fehlt ? 'nicht verbunden' : nurVideo ? 'nur Videos' : k ? handle(k) : '';
+    const keinKarussell = p === 'threads' && s.art === 'karussell';
+    const aus = fix || !geladen || fehlt || nurVideo || keinKarussell;
+    const unter = fehlt ? 'nicht verbunden' : nurVideo ? 'nur Videos' : keinKarussell ? 'kein Karussell' : k ? handle(k) : '';
     return `<button type="button" class="gp-pfb ${an && !fehlt ? 'an' : ''}" data-pf="${p}" aria-pressed="${an && !fehlt}" ${aus ? 'disabled' : ''} title="${esc(fehlt ? `${PF[p].name} ist bei ${p === 'threads' ? 'Storrito' : 'scheduled.so'} nicht verbunden` : PF[p].name)}">
-      ${appIcon(p)}<span class="gp-pft"><b>${PF[p].name}</b>${unter ? `<small>${esc(unter)}</small>` : ''}</span></button>`;
+      <span class="gp-pfi">${appIcon(p)}<span class="gp-haken" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span></span><b>${PF[p].name}</b><small>${esc(unter || '\u00a0')}</small></button>`;
   }).join('')}</div>`;
 }
 
 function zeichneTrial() {
   const box = $('#gp-trial-box', dlg); if (!box || !s) return;
-  if (s.art !== 'reel' || !mitIG()) { box.innerHTML = ''; return; }
-  const nurIG = s.plattformen.length > 1;
-  box.innerHTML = `<div class="gp-row">
-    <span class="gp-l"></span>
-    <label class="gp-switch">
-      <input type="checkbox" role="switch" id="gp-trial" ${s.trial ? 'checked' : ''} ${istFertig() ? 'disabled' : ''} aria-describedby="gp-trial-h">
-      <span class="gp-track" aria-hidden="true"></span>
-      <span><b>Trial-Reel${nurIG ? ' auf Instagram' : ''}</b><small id="gp-trial-h">Wird zuerst nur Nicht-Followern gezeigt. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.${nurIG ? ` Auf ${s.plattformen.filter((p) => p !== 'instagram').map((p) => PF[p].name).join(', ')} erscheint es normal.` : ''}</small></span>
-    </label>
-  </div>`;
+  if (s.art !== 'reel' || !s.trial || !mitIG()) { box.innerHTML = ''; return; }
+  const andere = s.plattformen.filter((p) => p !== 'instagram');
+  box.innerHTML = `<div class="gp-row"><span class="gp-l"></span><p class="gp-hint gp-trial-h">Trial-Reel: Instagram zeigt es zuerst nur Nicht-Followern. Ob es danach alle sehen, entscheidet ihr in der Instagram-App.${andere.length ? ` Auf ${andere.map((p) => PF[p].name).join(', ')} erscheint es als normales Video.` : ''}</p></div>`;
 }
 
 function zeichneMedium() {
   const box = $('#gp-medium', dlg); if (!box || !s) return;
   const t = TYPEN[s.art];
   const fertig = istFertig();
+  if (s.art === 'karussell') {
+    if (s.row) {
+      const m = medienVon(s.row);
+      box.innerHTML = m.length ? `<ol class="gp-kar">${m.map((a, i) => `<li>${a.type === 'video' ? `<video src="${esc(a.url)}#t=0.5" muted playsinline preload="metadata" controls></video>` : `<img src="${esc(a.url)}" alt="Bild ${i + 1}">`}<span class="gp-kar-n num">${i + 1}</span></li>`).join('')}</ol>`
+        : `<div class="gp-vorhanden">${icon('bild')}<span>${esc(s.medienName)} sind bei scheduled.so hinterlegt</span></div>`;
+      return;
+    }
+    const voll = s.dateien.length >= KARUSSELL_MAX;
+    box.innerHTML = `${s.dateien.length ? `<ol class="gp-kar">${s.dateien.map((d, i) => `<li>
+        ${d.video ? `<video src="${esc(d.preview)}" muted playsinline preload="metadata"></video>` : `<img src="${esc(d.preview)}" alt="">`}
+        <span class="gp-kar-n num">${i + 1}</span>${d.mediaId ? '' : '<span class="gp-kar-w" aria-label="noch nicht hochgeladen"></span>'}
+        <button type="button" class="gp-kar-x" data-act="weg" data-key="${esc(d.key)}" aria-label="${esc(d.name)} entfernen" ${s.busy ? 'disabled' : ''}>${icon('x')}</button></li>`).join('')}</ol>` : ''}
+      <div class="gp-drop ${s.dateien.length ? 'klein' : ''}">
+        <input type="file" id="gp-file" accept="${t.accept}" class="sr" tabindex="-1" aria-hidden="true" multiple>
+        <button type="button" class="btn" data-act="datei" ${s.busy || s.keinZugang || voll ? 'disabled' : ''}>${icon('upload')}${s.dateien.length ? 'Weitere hinzufügen' : 'Bilder oder Videos wählen'}</button>
+        <span class="gp-hint">${s.dateien.length ? `${s.dateien.length} von höchstens ${KARUSSELL_MAX}. ` : 'oder hierher ziehen. '}${t.hint}</span>
+      </div>
+      <div id="gp-prog"></div>`;
+    zeichneFortschritt();
+    return;
+  }
   let inhalt;
   if (s.preview) {
     inhalt = s.art === 'reel'
       ? `<video class="gp-pv" src="${esc(s.preview)}" muted playsinline controls preload="metadata"></video>`
       : `<img class="gp-pv" src="${esc(s.preview)}" alt="Vorschau">`;
+  } else if (s.row && medienVon(s.row).length) {
+    // Gespeicherten Eintrag mit Video oder Bild direkt zeigen
+    inhalt = `<div class="gp-medien">${medienVon(s.row).map((a) => a.type === 'video'
+      ? `<video class="gp-pv" src="${esc(a.url)}" controls playsinline preload="metadata" data-ersatz="reel"></video>`
+      : `<img class="gp-pv" src="${esc(a.url)}" alt="Bild des Beitrags" data-ersatz="bild">`).join('')}</div>`;
   } else if (s.row || s.mediaId || s.link) {
     inhalt = `<div class="gp-vorhanden">${icon(s.art === 'reel' ? 'reel' : 'bild')}<span>${esc(s.medienName || (s.art === 'reel' ? 'Video' : 'Bild'))}${s.row || s.mediaId ? ' ist bei scheduled.so hinterlegt' : ''}</span></div>`;
   } else inhalt = '';
@@ -627,8 +762,7 @@ function zeichneMedium() {
       <input class="input" id="gp-link" type="url" inputmode="url" placeholder="oder Dropbox- / Google-Drive-Link einfügen" autocomplete="off" ${s.busy || s.keinZugang ? 'disabled' : ''}>
       <button type="button" class="btn" data-act="link" ${s.busy || s.keinZugang ? 'disabled' : ''}>Übernehmen</button>
     </div>` : ''}
-    <div id="gp-prog"></div>
-    ${s.art === 'beitrag' ? '<small class="gp-hint">Karussells (mehrere Bilder in einem Beitrag) gehen hier noch nicht.</small>' : ''}`}`;
+    <div id="gp-prog"></div>`}`;
   zeichneFortschritt();
 }
 

@@ -1,96 +1,196 @@
-// Einsprechen: Mikrofon auf jeder Seite. Der Browser macht aus der Stimme Text, Claude macht daraus Vorschläge
-// für Wochenplan und Redaktionsplan, gespeichert wird erst nach "Übernehmen" und mit den eigenen Rechten.
-import { TAGE, monday, weekday, dm, esc, icon, $, $$, toast } from './util.js';
+// Assistent: Chat unten rechts auf jeder Seite, getippt oder gesprochen. Claude beantwortet Fragen zu Wochenplan,
+// Redaktionsplan und Offenen Posten und schlägt Änderungen vor. Gespeichert wird erst nach "Übernehmen", mit den eigenen Rechten.
+import { TAGE, monday, weekday, dm, dmy, esc, icon, $, $$, toast, merkeRueckgaengig } from './util.js';
 import { darf } from './rechte.js';
 import { angezeigteWoche } from './wochenplan.js';
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const STILLE = 2200; // so lange darf eine Denkpause sein, danach wird ausgewertet
-const LISTE = { top: 'Wichtigste To-Dos', routine: 'Routine Aufgaben', lesen: 'Lesen / Lernen', notizen: 'Notizen', kopf: 'Oben unter dem Tag' };
+const STILLE = 2200; // so lange darf eine Denkpause sein, danach wird gesendet
+const LISTE = { top: 'Wichtigste To-Dos', kopf: 'Oben unter dem Tag' };
 const SPALTE = { videos: 'Videos', podcast: 'Podcast', newsletter: 'Newsletter', story: 'Instagram Story', notiz: 'Notiz' };
 const PRIO = { 1: 'hoch', 2: 'mittel', 3: 'niedrig' };
-const SCHON = 'biyon.sprache';
+const OP_FELD = { titel: 'Titel', kunde: 'Kunde', rechnungsnr: 'Rechnungsnummer', betrag: 'Betrag', gestellt_am: 'Gestellt am', faellig_am: 'Frist', status: 'Status', bezahlt_am: 'Bezahlt am', notiz: 'Notiz' };
+const STATUS = { offen: 'offen', bezahlt: 'bezahlt', storniert: 'storniert' };
+const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 
 let sb, neuLaden, seite;
-let d, feld;                 // Dialog und Textfeld
-let rec = null, lauf = 0;    // laufende Aufnahme; lauf macht verspätete Antworten ungültig
-let vorher = [], aktionen = [];
+let panel, verlaufEl, feld, fab;
+let rec = null, lauf = 0;     // laufende Aufnahme; lauf macht verspätete Antworten ungültig
+let nachrichten = [];         // { rolle: 'ich' | 'ki', text, aktionen?, zustand?, zurueck?, fehler? }
+let denkt = false;
 
 const tagName = (s) => `${TAGE[weekday(s)]}, ${dm(s)}`;
+const kurzDatum = (s) => (s ? `${TAGE[weekday(s)].slice(0, 2)}, ${dmy(s)}` : 'ohne Datum');
+const opName = (x) => [x.kunde, x.titel].filter(Boolean).map(esc).join(' · ') || 'Posten';
 
 export function initSprache(client, { laden, aktuell }) {
   const knoepfe = $$('[data-sprache]');
-  if (!darf('wochenplan') && !darf('redaktionsplan')) { knoepfe.forEach((b) => b.remove()); return; }
+  if (!darf('wochenplan') && !darf('redaktionsplan') && !darf('posten')) { knoepfe.forEach((b) => b.remove()); return; }
   sb = client; neuLaden = laden; seite = aktuell;
   bauen();
-  knoepfe.forEach((b) => b.addEventListener('click', oeffnen));
+  // Die Mikrofon-Knöpfe in der Leiste öffnen den Assistenten und hören gleich zu
+  knoepfe.forEach((b) => { b.setAttribute('aria-label', 'Assistent, per Sprache'); b.title = 'Assistent: Fragen stellen und Pläne ändern, per Sprache oder Text'; b.addEventListener('click', () => oeffnen(true)); });
 }
 
+/* ---------- Aufbau ---------- */
 function bauen() {
-  d = document.createElement('dialog');
-  d.id = 'sprache'; d.className = 'sp'; d.setAttribute('aria-labelledby', 'sp-h');
-  const bsp = [darf('wochenplan') && 'Schreib Montag Podcast aufnehmen rein.', darf('redaktionsplan') ? 'Schieb das Reel von Dienstag auf Donnerstag.' : 'Schieb das von heute auf Donnerstag.'].filter(Boolean);
-  d.innerHTML = `<div class="sp-kopf"><h2 id="sp-h">Was soll sich ändern?</h2><button type="button" class="btn ghost icon" data-zu aria-label="Schließen">${icon('close')}</button></div>
-    <div class="sp-verlauf" id="sp-verlauf" hidden></div>
-    <label class="sr" for="sp-text">Dein Satz</label>
-    <textarea class="input" id="sp-text" rows="2" maxlength="1000" placeholder="${SR ? 'Sprich oder tippe' : 'Tippe'}, was sich ändern soll" enterkeyhint="go"></textarea>
-    <div class="sp-steuer">
-      ${SR ? `<button type="button" class="sp-mic" id="sp-mic" aria-label="Sprechen">${icon('mic')}</button>` : ''}
-      <p class="sp-status" id="sp-status" role="status"></p>
-      <button type="button" class="btn" id="sp-los" hidden>Prüfen</button>
-    </div>
-    <div id="sp-bsp" class="sp-bsp">${bsp.map((b) => `<p>„${b}“</p>`).join('')}</div>
-    <div id="sp-erg" class="sp-erg" hidden></div>
-    <p class="sp-hinweis">${SR ? 'Dein Browser wandelt die Stimme über Apple oder Google in Text um. ' : ''}Den Text und die Planeinträge bekommt Claude, um die Änderung vorzuschlagen.</p>`;
-  document.body.append(d);
-  feld = $('#sp-text');
-  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-zu]')) d.close(); });
-  d.addEventListener('close', () => { lauf++; abbrechen(); });
-  $('#sp-mic')?.addEventListener('click', () => (rec ? fertigSprechen() : hoeren()));
-  $('#sp-los').addEventListener('click', pruefen);
-  feld.addEventListener('input', () => { lauf++; abbrechen(); aktionen = []; zustand('bereit'); });
-  feld.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); pruefen(); } });
-  $('#sp-erg').addEventListener('change', knopfText);
-  $('#sp-erg').addEventListener('click', (e) => { if (e.target.closest('#sp-ok')) uebernehmen(); });
+  fab = document.createElement('button');
+  fab.type = 'button'; fab.className = 'as-fab'; fab.id = 'as-fab';
+  fab.setAttribute('aria-label', 'Assistent öffnen'); fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-controls', 'as-panel');
+  fab.innerHTML = `${icon('spark')}<span>Assistent</span>`;
+  panel = document.createElement('section');
+  panel.className = 'as'; panel.id = 'as-panel'; panel.hidden = true;
+  panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', 'as-h');
+  const bereiche = [darf('wochenplan') && 'Wochenplan', darf('redaktionsplan') && 'Redaktionsplan', darf('posten') && 'Offene Posten'].filter(Boolean);
+  panel.innerHTML = `<header class="as-kopf">
+      <span class="as-logo" aria-hidden="true">${icon('spark')}</span>
+      <div class="as-titel"><h2 id="as-h">Assistent</h2><p>${esc(bereiche.join(', ').replace(/, ([^,]*)$/, ' und $1'))}</p></div>
+      <button type="button" class="btn ghost icon" data-neu title="Neues Gespräch" aria-label="Neues Gespräch">${icon('plus')}</button>
+      <button type="button" class="btn ghost icon" data-zu aria-label="Schließen">${icon('close')}</button>
+    </header>
+    <div class="as-verlauf" id="as-verlauf" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <form class="as-eingabe" id="as-form">
+      <label class="sr" for="as-text">Nachricht an den Assistenten</label>
+      <textarea id="as-text" rows="1" maxlength="1500" placeholder="${SR ? 'Schreib oder sprich …' : 'Schreib, was du brauchst …'}" enterkeyhint="send"></textarea>
+      ${SR ? `<button type="button" class="as-mic" id="as-mic" aria-label="Sprechen" aria-pressed="false">${icon('mic')}</button>` : ''}
+      <button type="submit" class="as-senden" id="as-senden" aria-label="Senden" disabled>${icon('send')}</button>
+    </form>
+    <p class="as-fuss">Claude bekommt deine Nachricht und die Einträge dieser Bereiche.${SR ? ' Sprache wandelt dein Browser über Apple oder Google in Text um.' : ''} Gespeichert wird erst nach „Übernehmen“.</p>`;
+  document.body.append(panel, fab);
+  verlaufEl = $('#as-verlauf'); feld = $('#as-text');
+
+  fab.addEventListener('click', () => (panel.hidden ? oeffnen(false) : schliessen()));
+  panel.addEventListener('click', (e) => {
+    if (e.target.closest('[data-zu]')) schliessen();
+    else if (e.target.closest('[data-neu]')) neuesGespraech();
+    else if (e.target.closest('[data-bsp]')) {
+      // Beispiele mit Lücke (…) nur ins Feld legen und die Lücke markieren, damit man den Namen eintippt
+      const t = e.target.closest('[data-bsp]').dataset.bsp, l = t.indexOf('…');
+      feld.value = t; hoehe(); $('#as-senden').disabled = false;
+      if (l < 0) senden(); else { feld.focus(); feld.setSelectionRange(l, l + 1); }
+    }
+    else if (e.target.closest('[data-ok]')) uebernehmen(+e.target.closest('[data-ok]').dataset.ok);
+    else if (e.target.closest('[data-zurueck]')) zuruecknehmen(+e.target.closest('[data-zurueck]').dataset.zurueck);
+  });
+  panel.addEventListener('change', (e) => { const k = e.target.closest('[data-m]'); if (k) knopfText(+k.dataset.m); });
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('.pop')) { e.preventDefault(); schliessen(); } });
+  $('#as-mic')?.addEventListener('click', () => (rec ? fertigSprechen() : hoeren()));
+  $('#as-form').addEventListener('submit', (e) => { e.preventDefault(); senden(); });
+  feld.addEventListener('input', () => { if (rec && !rec.text) abbrechen(); hoehe(); $('#as-senden').disabled = !feld.value.trim() || denkt; });
+  feld.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); senden(); } });
+  zeichne();
 }
 
-function oeffnen() {
-  vorher = []; aktionen = []; feld.value = '';
-  zustand('bereit');
-  d.showModal();
-  // Beim ersten Mal erst den Hinweis lesen lassen, danach hört das Mikrofon sofort zu
-  if (SR && localStorage.getItem(SCHON)) hoeren();
-  else ($('#sp-mic') || feld).focus();
+function oeffnen(sprechen) {
+  panel.hidden = false; fab.setAttribute('aria-expanded', 'true'); document.body.classList.add('as-offen');
+  zeichne();
+  if (sprechen && SR) hoeren(); else feld.focus();
+}
+function schliessen() {
+  abbrechen(); panel.hidden = true; fab.setAttribute('aria-expanded', 'false'); document.body.classList.remove('as-offen'); fab.focus();
+}
+function neuesGespraech() { lauf++; abbrechen(); nachrichten = []; denkt = false; feld.value = ''; hoehe(); zeichne(); feld.focus(); }
+function hoehe() { feld.style.height = 'auto'; feld.style.height = `${Math.min(feld.scrollHeight, 160)}px`; }
+
+/* ---------- Gespräch zeichnen ---------- */
+function beispiele() {
+  return [
+    darf('posten') && 'Teil die offene Rechnung von … in 4 Raten auf, jeweils zum 15. ab Januar',
+    darf('wochenplan') && 'Schreib Montag „Podcast aufnehmen“ rein',
+    darf('redaktionsplan') && 'Was ist diese Woche im Redaktionsplan geplant?',
+    darf('posten') && 'Welche Rechnungen sind über der Frist?',
+  ].filter(Boolean).slice(0, 3);
+}
+function zeichne() {
+  if (!nachrichten.length && !denkt) {
+    verlaufEl.innerHTML = `<div class="as-start"><p class="as-hallo">Hallo! Frag mich etwas oder sag, was sich ändern soll. Ich bereite es vor, du bestätigst.</p>
+      <div class="as-bsp">${beispiele().map((b) => `<button type="button" data-bsp="${esc(b)}">${esc(b)}</button>`).join('')}</div></div>`;
+    return;
+  }
+  verlaufEl.innerHTML = nachrichten.map((m, i) => m.rolle === 'ich'
+    ? `<div class="as-m as-ich"><p>${esc(m.text)}</p></div>`
+    : `<div class="as-m as-ki${m.fehler ? ' as-fehler' : ''}"><p>${esc(m.text)}</p>${m.aktionen?.length ? karte(m, i) : ''}</div>`).join('')
+    + (denkt ? '<div class="as-m as-ki as-denkt" role="status" aria-label="Denkt nach"><span></span><span></span><span></span></div>' : '');
+  verlaufEl.scrollTop = verlaufEl.scrollHeight;
+}
+function karte(m, i) {
+  const fertig = m.zustand === 'fertig', laeuft = m.zustand === 'speichert';
+  const zeilen = m.aktionen.map((x, j) => { const b = beschreiben(x); return `<li><label><input type="checkbox" class="cb" data-j="${j}" ${m.aus?.has(j) ? '' : 'checked'} ${fertig || laeuft ? 'disabled' : ''}><span><small>${b.art}</small><span class="as-was">${b.was}</span><span class="as-wo">${b.wo}</span></span></label></li>`; }).join('');
+  const fuss = fertig ? `<div class="as-k-fuss"><span class="as-ok">${icon('check')}${esc(m.ergebnis || 'Übernommen')}</span>${m.zurueck?.length ? `<button type="button" class="btn ghost" data-zurueck="${i}">Rückgängig</button>` : ''}</div>`
+    : `<div class="as-k-fuss"><button type="button" class="btn primary" data-ok="${i}" ${laeuft ? 'disabled' : ''}>${laeuft ? 'Wird gespeichert …' : knopfWort(m)}</button></div>`;
+  return `<div class="as-karte" data-m="${i}"><ul>${zeilen}</ul>${fuss}</div>`;
+}
+const gewaehlt = (m) => m.aktionen.filter((_, j) => !m.aus?.has(j));
+const knopfWort = (m) => { const n = gewaehlt(m).length; return n > 1 ? `${n} Änderungen übernehmen` : n ? 'Übernehmen' : 'Nichts ausgewählt'; };
+function knopfText(i) {
+  const m = nachrichten[i]; if (!m) return;
+  m.aus = new Set($$(`[data-m="${i}"] .cb`).filter((c) => !c.checked).map((c) => +c.dataset.j));
+  const b = $(`[data-ok="${i}"]`); if (b) { b.textContent = knopfWort(m); b.disabled = !gewaehlt(m).length; }
 }
 
-/** Ein Zustand für das ganze Fenster: bereit, hoert, denkt, vorschau, frage, fehler, speichert. */
-function zustand(z, text = '') {
-  d.dataset.zustand = z;
-  const leer = !feld.value.trim();
-  const st = { bereit: SR ? (leer ? 'Tippe auf das Mikrofon und sprich' : '') : '', hoert: 'Ich höre zu …', denkt: 'Ich schaue in den Plan …', speichert: 'Wird gespeichert …' }[z];
-  $('#sp-status').textContent = text || st || '';
-  $('#sp-los').hidden = leer || !['bereit', 'fehler', 'frage'].includes(z);
-  $('#sp-bsp').hidden = !(z === 'bereit' || z === 'hoert' || z === 'fehler') || !leer || vorher.length > 0;
-  $('#sp-erg').hidden = !(z === 'vorschau' || z === 'speichert');
-  $('#sp-verlauf').hidden = !vorher.length;
-  if (vorher.length) $('#sp-verlauf').innerHTML = vorher.map((v) => `<p class="sp-ich">${esc(v.text)}</p><p class="sp-frage">${esc(v.frage)}</p>`).join('');
-  const mic = $('#sp-mic');
-  if (mic) { mic.disabled = z === 'denkt' || z === 'speichert'; mic.setAttribute('aria-label', z === 'hoert' ? 'Fertig gesprochen' : 'Sprechen'); }
-  feld.readOnly = z === 'denkt' || z === 'speichert';
-  hoehe();
+/** Eine Zeile je Änderung: was, wohin, in welchem Bereich. */
+function beschreiben(x) {
+  if (x.typ.startsWith('op')) {
+    if (x.typ === 'op_neu') return { art: 'Neuer Posten', was: opName(x), wo: `<b>${eur.format(x.betrag)}</b>${x.faellig_am ? ` · fällig ${dmy(x.faellig_am)}` : ''}${x.rechnungsnr ? ` · ${esc(x.rechnungsnr)}` : ''} · Offene Posten` };
+    if (x.typ === 'op_raten') {
+      const passt = Math.abs(x.summe - x.betrag) < 0.01;
+      return { art: `In ${x.raten.length} Raten aufteilen`, was: opName(x),
+        wo: `<span class="as-raten">${x.raten.map((r, n) => `<span>${n + 1}. ${eur.format(r.betrag)} am ${kurzDatum(r.faellig_am)}</span>`).join('')}</span>${passt ? '' : `<span class="as-warn">Summe ${eur.format(x.summe)} statt ${eur.format(x.betrag)}</span>`}` };
+    }
+    const f = (v) => (v == null || v === '' ? 'leer' : x.feld === 'betrag' ? eur.format(v) : /_am$/.test(x.feld) ? dmy(v) : x.feld === 'status' ? STATUS[v] || v : esc(String(v)));
+    return { art: x.feld === 'status' && x.wert === 'bezahlt' ? 'Als bezahlt markieren' : 'Ändern', was: opName(x), wo: `<b>${OP_FELD[x.feld]}: ${f(x.wert)}</b> · bisher ${f(x.alt)}${x.rechnungsnr ? ` · ${esc(x.rechnungsnr)}` : ''}` };
+  }
+  const plan = x.typ.startsWith('wp') ? 'Wochenplan' : 'Redaktionsplan';
+  const weg = (von, nach) => `${tagName(von)} <span aria-label="nach">→</span> <b>${tagName(nach)}</b>`;
+  if (x.typ === 'wp_neu') return { art: 'Neu', was: esc(x.text), wo: `<b>${tagName(x.datum)}</b> · ${[plan, x.bereich !== 'top' && LISTE[x.bereich], x.prio && `Priorität ${PRIO[x.prio]}`, x.person && `für ${esc(x.person)}`].filter(Boolean).join(' · ')}` };
+  if (x.typ === 'rp_neu') return { art: 'Neu', was: esc(x.text), wo: `<b>${tagName(x.datum)}</b> · ${plan} · ${SPALTE[x.spalte]}` };
+  if (x.typ === 'wp_verschieben') return { art: 'Verschieben', was: esc(x.text), wo: `${weg(x.von, x.nach)} · ${plan}` };
+  if (x.typ === 'rp_verschieben') return { art: 'Verschieben', was: esc(x.text), wo: `${weg(x.von, x.nach)} · ${plan} · ${SPALTE[x.spalte]}` };
+  const wo = `${tagName(x.datum)} · ${plan}`;
+  if (x.typ === 'rp_aendern' || x.feld === 'text') return { art: 'Ändern', was: esc(x.wert), wo: `bisher „${esc(x.text)}“ · ${wo}` };
+  if (x.feld === 'erledigt') return { art: x.wert ? 'Abhaken' : 'Wieder offen', was: esc(x.text), wo };
+  if (x.feld === 'prio') return { art: 'Ändern', was: esc(x.text), wo: `<b>${x.wert ? `Priorität ${PRIO[x.wert]}` : 'ohne Priorität'}</b> · ${wo}` };
+  return { art: 'Ändern', was: esc(x.text), wo: `<b>${x.wert ? `zuständig: ${esc(x.wert)}` : 'niemand zuständig'}</b> · ${wo}` };
 }
-function hoehe() { feld.style.height = 'auto'; feld.style.height = `${Math.min(feld.scrollHeight + 2, 180)}px`; }
+
+/* ---------- Senden ---------- */
+const ohneHtml = (s) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+async function senden() {
+  const text = feld.value.trim();
+  if (!text || denkt) return;
+  abbrechen();
+  // Das Gespräch geht mit, Vorschläge als kurze Zeile, damit Rückfragen wie „mach das auch für Dienstag“ funktionieren
+  const verlauf = nachrichten.filter((m) => !m.fehler).slice(-10).map((m) => ({ rolle: m.rolle,
+    text: m.aktionen?.length ? `${m.text} [Vorschläge: ${m.aktionen.map((x) => { const b = beschreiben(x); return `${b.art} ${ohneHtml(b.was)} (${ohneHtml(b.wo)})`; }).join('; ')}${m.zustand === 'fertig' ? '; übernommen' : '; noch nicht übernommen'}]` : m.text }));
+  nachrichten.push({ rolle: 'ich', text });
+  feld.value = ''; hoehe(); $('#as-senden').disabled = true;
+  denkt = true; zeichne();
+  const ich = ++lauf;
+  let a;
+  try {
+    const { data, error } = await sb.functions.invoke('sprachbefehl', { body: { text, verlauf, seite: seite(), woche: angezeigteWoche() } });
+    a = data || { ok: false, reason: error?.context?.status === 403 ? 'Dafür fehlt dir der Zugang.' : 'Ich erreiche den Server gerade nicht. Versuch es gleich noch einmal.' };
+  } catch { a = { ok: false, reason: 'Ich erreiche den Server gerade nicht. Versuch es gleich noch einmal.' }; }
+  if (ich !== lauf) return;
+  denkt = false;
+  nachrichten.push(a.ok ? { rolle: 'ki', text: a.antwort, aktionen: a.aktionen || [] } : { rolle: 'ki', text: a.reason || 'Das hat nicht geklappt. Versuch es noch einmal.', fehler: true });
+  zeichne();
+  if (panel.hidden) return;
+  const ok = [...verlaufEl.querySelectorAll('[data-ok]')].at(-1);
+  if (ok && nachrichten.at(-1).aktionen?.length) ok.focus({ preventScroll: true }); else feld.focus({ preventScroll: true });
+}
 
 /* ---------- Zuhören ---------- */
 const FEHLER = {
-  'not-allowed': 'Das Mikrofon ist gesperrt. Erlaube es für diese Seite in den Browser-Einstellungen oder tippe den Satz.',
-  'service-not-allowed': 'Die Spracherkennung ist auf diesem Gerät aus. Auf dem iPhone brauchst du dafür Siri oder die Diktierfunktion. Du kannst den Satz auch tippen.',
-  'audio-capture': 'Ich finde kein Mikrofon. Du kannst den Satz auch tippen.',
-  network: 'Die Spracherkennung ist gerade nicht erreichbar. Du kannst den Satz auch tippen.',
-  'language-not-supported': 'Dein Browser versteht hier kein Deutsch. Du kannst den Satz auch tippen.',
+  'not-allowed': 'Das Mikrofon ist gesperrt. Erlaube es für diese Seite in den Browser-Einstellungen oder tippe.',
+  'service-not-allowed': 'Die Spracherkennung ist auf diesem Gerät aus. Auf dem iPhone brauchst du dafür Siri oder die Diktierfunktion. Du kannst auch tippen.',
+  'audio-capture': 'Ich finde kein Mikrofon. Du kannst auch tippen.',
+  network: 'Die Spracherkennung ist gerade nicht erreichbar. Du kannst auch tippen.',
+  'language-not-supported': 'Dein Browser versteht hier kein Deutsch. Du kannst auch tippen.',
 };
 function hoeren() {
-  abbrechen(); lauf++; aktionen = [];
+  if (denkt) return;
+  abbrechen();
   const r = new SR(), a = { r, text: '', fehler: '', stille: 0, ende: 0 };
   r.lang = 'de-DE'; r.interimResults = true;
   // Android meldet beim Dauerhören Wörter doppelt, dort endet die Aufnahme von selbst nach dem Satz
@@ -99,14 +199,14 @@ function hoeren() {
   r.onresult = (e) => {
     if (rec !== a) return;
     a.text = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
-    feld.value = a.text; hoehe(); $('#sp-bsp').hidden = true;
+    feld.value = a.text; hoehe(); $('#as-senden').disabled = !a.text;
     if (a.text) pause();
   };
-  r.onerror = (e) => { if (e.error !== 'aborted' && e.error !== 'no-speech') a.fehler = FEHLER[e.error] || 'Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe den Satz.'; };
+  r.onerror = (e) => { if (e.error !== 'aborted' && e.error !== 'no-speech') a.fehler = FEHLER[e.error] || 'Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe.'; };
   r.onend = () => ausgehoert(a);
-  rec = a; feld.value = '';
-  zustand('hoert');
-  try { r.start(); localStorage.setItem(SCHON, '1'); } catch { a.fehler = 'Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe den Satz.'; ausgehoert(a); }
+  rec = a; feld.value = ''; feld.placeholder = 'Ich höre zu …';
+  panel.dataset.hoert = '1'; $('#as-mic')?.setAttribute('aria-pressed', 'true'); $('#as-mic')?.setAttribute('aria-label', 'Fertig gesprochen');
+  try { r.start(); } catch { a.fehler = 'Das Zuhören hat nicht geklappt. Versuch es noch einmal oder tippe.'; ausgehoert(a); }
 }
 function fertigSprechen() {
   const a = rec; if (!a) return;
@@ -116,68 +216,19 @@ function fertigSprechen() {
 }
 function ausgehoert(a) {
   if (rec !== a) return;
+  zuhoerenAus(a);
+  if (a.fehler) { toast(a.fehler); return; }
+  if (a.text) senden();
+}
+function zuhoerenAus(a) {
   rec = null; clearTimeout(a.stille); clearTimeout(a.ende);
-  if (a.fehler) { zustand('fehler', a.fehler); return; }
-  if (!a.text) { zustand('fehler', 'Ich habe nichts gehört. Tippe noch einmal auf das Mikrofon.'); return; }
-  pruefen();
+  delete panel.dataset.hoert; $('#as-mic')?.setAttribute('aria-pressed', 'false'); $('#as-mic')?.setAttribute('aria-label', 'Sprechen');
+  feld.placeholder = SR ? 'Schreib oder sprich …' : 'Schreib, was du brauchst …';
 }
 function abbrechen() {
   const a = rec; if (!a) return;
-  rec = null; clearTimeout(a.stille); clearTimeout(a.ende);
+  zuhoerenAus(a);
   try { a.r.abort(); } catch { /* schon beendet */ }
-}
-
-/* ---------- Vorschlag holen ---------- */
-async function pruefen() {
-  const text = feld.value.trim();
-  if (!text || ['denkt', 'speichert'].includes(d.dataset.zustand)) return;
-  abbrechen(); aktionen = [];
-  const ich = ++lauf;
-  zustand('denkt');
-  let a;
-  try {
-    const { data, error } = await sb.functions.invoke('sprachbefehl', { body: { text, vorher, seite: seite(), woche: angezeigteWoche() } });
-    a = data || { ok: false, reason: error?.context?.status === 403 ? 'Dafür fehlt dir der Zugang.' : 'Ich erreiche den Server gerade nicht. Versuch es gleich noch einmal.' };
-  } catch { a = { ok: false, reason: 'Ich erreiche den Server gerade nicht. Versuch es gleich noch einmal.' }; }
-  if (ich !== lauf) return;
-  if (!a.ok) { zustand('fehler', a.reason || 'Das hat nicht geklappt. Versuch es noch einmal.'); return; }
-  if (a.frage) {
-    vorher = [...vorher, { text, frage: a.frage }].slice(-3); feld.value = '';
-    zustand('frage', SR ? 'Antworte per Mikrofon oder tippe' : 'Tippe deine Antwort');
-    ($('#sp-mic') || feld).focus();
-    return;
-  }
-  aktionen = a.aktionen || [];
-  if (!aktionen.length) { zustand('fehler', a.hinweis); return; }
-  vorschau(a.hinweis);
-}
-
-/** Eine Zeile je Änderung: was, wohin, in welchem Plan. */
-function beschreiben(x) {
-  const plan = x.typ.startsWith('wp') ? 'Wochenplan' : 'Redaktionsplan';
-  const weg = (von, nach) => `${tagName(von)} <span aria-label="nach">→</span> <b>${tagName(nach)}</b>`;
-  if (x.typ === 'wp_neu') return { art: 'Neu', was: x.text, wo: `<b>${tagName(x.datum)}</b> · ${[plan, x.bereich !== 'top' && LISTE[x.bereich], x.prio && `Priorität ${PRIO[x.prio]}`, x.person && `für ${esc(x.person)}`].filter(Boolean).join(' · ')}` };
-  if (x.typ === 'rp_neu') return { art: 'Neu', was: x.text, wo: `<b>${tagName(x.datum)}</b> · ${plan} · ${SPALTE[x.spalte]}` };
-  if (x.typ === 'wp_verschieben') return { art: 'Verschieben', was: x.text, wo: `${weg(x.von, x.nach)} · ${plan}` };
-  if (x.typ === 'rp_verschieben') return { art: 'Verschieben', was: x.text, wo: `${weg(x.von, x.nach)} · ${plan} · ${SPALTE[x.spalte]}` };
-  const wo = `${tagName(x.datum)} · ${plan}`;
-  if (x.typ === 'rp_aendern' || x.feld === 'text') return { art: 'Ändern', was: x.wert, wo: `bisher „${esc(x.text)}“ · ${wo}` };
-  if (x.feld === 'erledigt') return { art: x.wert ? 'Abhaken' : 'Wieder offen', was: x.text, wo };
-  if (x.feld === 'prio') return { art: 'Ändern', was: x.text, wo: `<b>${x.wert ? `Priorität ${PRIO[x.wert]}` : 'ohne Priorität'}</b> · ${wo}` };
-  return { art: 'Ändern', was: x.text, wo: `<b>${x.wert ? `zuständig: ${esc(x.wert)}` : 'niemand zuständig'}</b> · ${wo}` };
-}
-function vorschau(hinweis) {
-  $('#sp-erg').innerHTML = `${hinweis ? `<p class="sp-notiz">${icon('info')}<span>${esc(hinweis)}</span></p>` : ''}
-    <ul class="sp-liste">${aktionen.map((x, i) => { const b = beschreiben(x); return `<li><label><input type="checkbox" class="cb" data-i="${i}" checked><span><small>${b.art}</small><span class="sp-was">${esc(b.was)}</span><span class="sp-wo">${b.wo}</span></span></label></li>`; }).join('')}</ul>
-    <button type="button" class="btn primary" id="sp-ok"></button>`;
-  knopfText();
-  zustand('vorschau', 'Passt das so?');
-  $('#sp-ok').focus({ preventScroll: true });
-}
-const gewaehlt = () => $$('#sp-erg .cb:checked').map((c) => aktionen[+c.dataset.i]);
-function knopfText() {
-  const n = gewaehlt().length, b = $('#sp-ok'); if (!b) return;
-  b.disabled = !n; b.textContent = n > 1 ? `${n} Änderungen übernehmen` : 'Übernehmen';
 }
 
 /* ---------- Übernehmen ---------- */
@@ -231,24 +282,62 @@ async function redaktionsplan(liste) {
   await speichern(neu);
   return () => speichern(alt);
 }
+/** Offene Posten: ändern, neu anlegen oder in Raten aufteilen. */
+async function offenePosten(x) {
+  if (x.typ === 'op_neu') {
+    const { typ, ...werte } = x;
+    const neu = pruefe(await sb.from('offene_posten').insert({ ...werte, status: 'offen', position: Date.now() / 1e10 }).select().single());
+    return async () => pruefe(await sb.from('offene_posten').delete().eq('id', neu.id));
+  }
+  const alt = pruefe(await sb.from('offene_posten').select('*').eq('id', x.id).maybeSingle());
+  if (!alt) throw new Error(`Den Posten von ${x.kunde || 'diesem Kunden'} gibt es nicht mehr`);
+  if (x.typ === 'op_aendern') {
+    if (x.feld !== 'notiz' && String(alt[x.feld] ?? '') !== String(x.alt ?? '')) throw new Error(`${OP_FELD[x.feld]} bei ${x.kunde || 'dem Posten'} wurde inzwischen geändert`);
+    const werte = { [x.feld]: x.wert };
+    if (x.feld === 'status' && x.wert === 'bezahlt' && !alt.bezahlt_am) werte.bezahlt_am = new Date().toISOString().slice(0, 10);
+    if (x.feld === 'status' && x.wert === 'offen') werte.bezahlt_am = null;
+    pruefe(await sb.from('offene_posten').update(werte).eq('id', x.id));
+    const zurueck = Object.fromEntries(Object.keys(werte).map((k) => [k, alt[k] ?? null]));
+    return async () => pruefe(await sb.from('offene_posten').update(zurueck).eq('id', x.id));
+  }
+  // Raten: der bisherige Posten wird Rate 1, die weiteren kommen als eigene Posten dazu
+  if (alt.status !== 'offen') throw new Error('Nur offene Posten lassen sich in Raten aufteilen');
+  const n = x.raten.length, basis = /^rate\b/i.test(alt.titel || '') ? '' : `${alt.titel || 'Zahlung'}, `;
+  const notiz = [alt.notiz, x.notiz || `Ratenzahlung vereinbart: ${n} Raten`].filter(Boolean).join('\n');
+  const vorher = { titel: alt.titel, betrag: alt.betrag, faellig_am: alt.faellig_am, notiz: alt.notiz };
+  pruefe(await sb.from('offene_posten').update({ titel: `${basis}Rate 1 von ${n}`, betrag: x.raten[0].betrag, faellig_am: x.raten[0].faellig_am, notiz }).eq('id', alt.id));
+  const rest = x.raten.slice(1).map((r, i) => ({ bereich: alt.bereich, kunde: alt.kunde, rechnungsnr: alt.rechnungsnr, gestellt_am: alt.gestellt_am, status: 'offen',
+    titel: `${basis}Rate ${i + 2} von ${n}`, betrag: r.betrag, faellig_am: r.faellig_am, notiz, position: (alt.position ?? 0) + (i + 1) / 1000 }));
+  let neu;
+  try { neu = pruefe(await sb.from('offene_posten').insert(rest).select('id')); }
+  catch (e) { await sb.from('offene_posten').update(vorher).eq('id', alt.id); throw e; }
+  return async () => {
+    pruefe(await sb.from('offene_posten').delete().in('id', neu.map((r) => r.id)));
+    pruefe(await sb.from('offene_posten').update(vorher).eq('id', alt.id));
+  };
+}
 
-async function uebernehmen() {
-  const liste = gewaehlt(); if (!liste.length || d.dataset.zustand !== 'vorschau') return;
-  zustand('speichert'); $('#sp-ok').disabled = true;
+async function uebernehmen(i) {
+  const m = nachrichten[i]; if (!m || m.zustand) return;
+  const liste = gewaehlt(m); if (!liste.length) return;
+  m.zustand = 'speichert'; zeichne();
   const zurueck = [], fehler = []; let gut = 0;
-  for (const x of liste.filter((y) => y.typ.startsWith('wp'))) {
-    try { zurueck.unshift(await wochenplan(x)); gut++; } catch (e) { fehler.push(e.message); }
+  for (const x of liste.filter((y) => y.typ.startsWith('wp') || y.typ.startsWith('op'))) {
+    try { zurueck.unshift(await (x.typ.startsWith('wp') ? wochenplan(x) : offenePosten(x))); gut++; } catch (e) { fehler.push(e.message); }
   }
   const rp = liste.filter((y) => y.typ.startsWith('rp'));
   if (rp.length) { try { zurueck.unshift(await redaktionsplan(rp)); gut += rp.length; } catch (e) { fehler.push(e.message); } }
   if (gut) neuLaden();
-  const aufheben = { label: 'Rückgängig', run: async () => {
-    try { for (const z of zurueck) await z(); toast('Rückgängig gemacht'); } catch (e) { toast('Rückgängig hat nicht geklappt: ' + e.message); }
-    neuLaden();
-  } };
-  const x = liste[0], ziel = x.nach || x.datum;
-  const text = fehler.length ? `${gut} von ${liste.length} übernommen. Nicht geklappt: ${fehler[0]}`
-    : liste.length > 1 ? `${liste.length} Änderungen übernommen` : x.typ.endsWith('_neu') ? `Eingetragen für ${tagName(ziel)}` : x.nach ? `Verschoben auf ${tagName(ziel)}` : 'Geändert';
-  d.close();
-  toast(text, gut ? aufheben : undefined);
+  if (!gut) { m.zustand = null; zeichne(); toast(`Nicht übernommen: ${fehler[0] || 'unbekannter Fehler'}`); return; }
+  m.zustand = 'fertig'; m.zurueck = zurueck;
+  m.ergebnis = fehler.length ? `${gut} von ${liste.length} übernommen. Nicht geklappt: ${fehler[0]}` : gut > 1 ? `${gut} Änderungen übernommen` : 'Übernommen';
+  merkeRueckgaengig('Änderung durch den Assistenten', () => zuruecknehmen(i, true));
+  zeichne();
+}
+async function zuruecknehmen(i, still) {
+  const m = nachrichten[i]; if (!m?.zurueck?.length) return;
+  const liste = m.zurueck; m.zurueck = [];
+  try { for (const z of liste) await z(); m.ergebnis = 'Rückgängig gemacht'; if (!still) toast('Rückgängig gemacht'); }
+  catch (e) { m.ergebnis = 'Rückgängig ging nicht'; toast('Rückgängig hat nicht geklappt: ' + e.message); }
+  neuLaden(); zeichne();
 }

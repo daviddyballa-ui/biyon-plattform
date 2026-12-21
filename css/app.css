@@ -1213,3 +1213,60 @@ a.btn, a.btn:hover { text-decoration: none; }
   .s-kurz .lang { display: none; }
   .s-kurz .kurz { display: inline; }
 }
+
+/* Offene Posten: Bearbeiten-Knopf bleibt immer sichtbar, Notiz bricht um statt die Tabelle zu verbreitern */
+.op-t td.op-notiz { min-width: 160px; max-width: 280px; }
+.op-t th:last-child, .op-t td:last-child { position: sticky; right: 0; z-index: 1; width: 48px; padding-left: 4px; padding-right: 8px; background: var(--panel, #fffdf9); }
+.op-t tr.op-r.ueber td:last-child { background: #fdf3f1; }
+.op-t td:last-child { box-shadow: -8px 0 10px -10px rgba(60, 40, 20, .35); }
+
+/* ---------- Startseite „Diese Woche“: sieben ruhige Tageskarten, Link zum Wochenplan unten ---------- */
+.wm-b { padding: 4px 14px 6px; }
+.weekmini { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 0; border-top: 0; }
+.weekmini .wm-tag {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 12px 14px;
+  border: 0; border-radius: 14px; background: rgba(120, 90, 60, .035); color: inherit; text-decoration: none;
+  box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .07);
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+.weekmini .wm-tag:hover { background: rgba(120, 90, 60, .065); }
+.weekmini .wm-tag:focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
+.weekmini .wm-tag.today { background: #fff; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--wine) 55%, transparent), 0 4px 14px rgba(90, 30, 50, .08); }
+.weekmini .wm-tag.vorbei { opacity: .62; }
+.wm-kopf { display: flex; align-items: baseline; gap: 6px; }
+.wm-wt { font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.wm-dt { font-size: 20px; font-weight: 650; line-height: 1; color: var(--ink); letter-spacing: -.01em; }
+.wm-tag.today .wm-wt, .wm-tag.today .wm-dt { color: var(--wine); }
+.wm-zahl { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+.weekmini ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wm-termine li { display: flex; gap: 6px; align-items: baseline; padding: 4px 7px; border-radius: 8px; background: rgba(120, 90, 60, .07); font-size: 12px; line-height: 1.35; color: var(--ink-2); overflow-wrap: anywhere; }
+.wm-termine b { font-weight: 650; color: var(--ink); flex: none; }
+.wm-auf li { display: grid; grid-template-columns: 12px minmax(0, 1fr); column-gap: 7px; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
+.wm-auf li.sub { padding-left: 14px; }
+.wm-auf .tx { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.wm-cb { width: 11px; height: 11px; margin-top: 3px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--border-strong, #b4b4bb); background: var(--c, transparent); }
+.wm-auf li[style] .wm-cb { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); }
+.wm-auf li.done { color: var(--muted); }
+.wm-auf li.done .tx { text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .25); }
+.wm-auf li.done .wm-cb { background: var(--ink-2); box-shadow: none; position: relative; }
+.wm-auf li.done .wm-cb::after { content: ""; position: absolute; left: 3px; top: 2.5px; width: 5px; height: 2.5px; border: 1.5px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg); }
+.wm-mehr { font-size: 12px; color: var(--wine); font-weight: 550; }
+.wm-nix { font-size: 12.5px; color: var(--faint); }
+.wm-fuss { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 6px 14px 12px; padding: 9px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--wine); text-decoration: none; transition: background 140ms ease; }
+.wm-fuss:hover { background: var(--wine-soft); }
+.wm-fuss svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; }
+@media (max-width: 1180px) and (min-width: 761px) {
+  .weekmini { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .wm-b { padding: 4px 12px 4px; }
+  .weekmini { grid-template-columns: 1fr; gap: 6px; padding: 0; }
+  .weekmini .wm-tag { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 12px; row-gap: 0; padding: 11px 12px; border-bottom: 0; }
+  .weekmini .wm-tag > :not(.wm-kopf) { grid-column: 2; }
+  .weekmini .wm-tag > :not(.wm-kopf) + :not(.wm-kopf) { margin-top: 6px; }
+  .wm-kopf { grid-row: 1 / span 4; flex-direction: column; align-items: center; gap: 2px; }
+  .wm-zahl { margin: 4px 0 0; }
+  .weekmini .wm-tag.vorbei { display: none; }
+  .wm-auf li { font-size: 13.5px; }
+  .wm-termine li { font-size: 13px; }
+}

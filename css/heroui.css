@@ -243,7 +243,7 @@ dialog::backdrop { background: rgba(40, 24, 14, .28); -webkit-backdrop-filter: b
 @media (max-width: 760px) { .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } }
 
 /* sticky Unterleiste darf Sprungziele und Fokus nicht verdecken */
-html { scroll-padding-top: 88px; }
+html { scroll-padding-top: 24px; }
 @media (max-width: 760px) {
   .proj-layout { grid-template-columns: minmax(0, 1fr); }
   .proj-side { min-width: 0; }
@@ -751,3 +751,39 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .gruss .licht { inset: auto 0 -104px; height: 210px; }
   .gruss-text { max-width: none; font-size: 16px; }
 }
+
+/* ---------- Wochenplan wie Notion: Griff links, Einrückung in Stufen, ruhiges Hinzufügen-Feld ---------- */
+#wp-week .items { padding-left: 16px; }
+#wp-week .item { cursor: default; margin-left: calc(var(--e, 0) * 18px); }
+#wp-week .item.sub { margin-left: calc(var(--e, 1) * 18px); }
+#wp-week .wp-rand { position: absolute; left: -19px; top: 6px; display: flex; opacity: 0; transition: opacity 120ms ease-out; }
+#wp-week .item:hover .wp-rand, #wp-week .item:focus-within .wp-rand, #wp-week .wp-griff[aria-expanded="true"] { opacity: 1; }
+#wp-week .wp-plus { display: none; }
+#wp-week .wp-griff {
+  width: 18px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none;
+  display: grid; place-items: center; color: var(--faint); cursor: grab; touch-action: none;
+}
+#wp-week .wp-griff svg { width: 15px; height: 15px; }
+#wp-week .wp-griff:hover { background: rgba(120, 90, 60, .1); color: var(--ink-2); }
+#wp-week .wp-griff:active { cursor: grabbing; }
+#wp-week .wp-griff:focus-visible { opacity: 1; outline: 2px solid var(--wine); outline-offset: 1px; }
+#wp-week .item.drop-before::before, #wp-week .item.drop-after::after { left: calc(6px + var(--de, 0) * 18px); }
+@media (hover: none) { #wp-week .wp-rand { opacity: .55; } }
+
+/* Hinzufügen: nur ein leiser Text mit Plus, kein Rahmen, kein Fokusring */
+#wp-week .wp-add { margin: 4px 0 0 16px; margin-left: calc(16px + var(--e, 0) * 18px); padding: 5px 8px; gap: 8px; border-radius: 10px; color: var(--faint); transition: background 120ms ease; }
+#wp-week .wp-add:hover { background: rgba(120, 90, 60, .05); }
+#wp-week .wp-add:focus-within { background: rgba(120, 90, 60, .05); }
+#wp-week .wp-add svg { width: 14px; height: 14px; flex: none; }
+#wp-week .wp-add input { padding: 0; font-size: 13.5px; color: var(--ink); }
+#wp-week .wp-add input:focus { background: transparent; box-shadow: none; }
+#wp-week .wp-add input::placeholder { color: var(--faint); }
+
+/* Kalender-Termine: ruhig, mit Ausblenden-Knopf beim Überfahren */
+#wp-week .termin { position: relative; align-items: center; background: rgba(120, 90, 60, .06); padding-right: 26px; }
+#wp-week .termin svg { transform: none; }
+#wp-week .termin-weg { position: absolute; right: 3px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; border: 0; padding: 0; border-radius: 5px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; }
+#wp-week .termin-weg svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; fill: none; }
+#wp-week .termin:hover .termin-weg, #wp-week .termin-weg:focus-visible { opacity: 1; }
+#wp-week .termin-weg:hover { background: rgba(120, 90, 60, .12); color: var(--ink); }
+@media (hover: none) { #wp-week .termin-weg { opacity: .6; } }

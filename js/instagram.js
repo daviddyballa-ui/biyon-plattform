@@ -402,12 +402,33 @@ function renderEngChart(c) {
   s.addEventListener('mouseleave', () => tip(null));
 }
 
+/** Tagesstände vor dem ersten gespeicherten Stand, zurückgerechnet aus Instagrams gefolgt/entfolgt je Tag. */
+function zurueckgerechnet() {
+  const anker = D.follower[0];
+  if (!anker || !D.tage.length) return [];
+  const netto = new Map(D.tage.map((r) => [r.datum, r.folgen != null ? r.folgen - (r.entfolgen || 0) : r.follower_neu || 0]));
+  const erster = D.tage[0].datum;
+  const out = [];
+  let d = anker.datum, v = anker.follower;
+  while (d > erster) { v -= netto.get(d) || 0; d = addDays(d, -1); out.unshift({ datum: d, follower: v, _geschaetzt: true }); }
+  return out;
+}
+
 function renderFolChart() {
   const box = $('#chart-fol');
-  const pts = D.follower.filter((r) => r.datum >= S.from && r.datum <= S.to);
+  let pts = D.follower.filter((r) => r.datum >= S.from && r.datum <= S.to);
   const before = followerAt(addDays(S.from, -1));
   if (before && (!pts.length || pts[0].datum !== before.datum)) pts.unshift({ ...before, datum: S.from, _carried: true });
-  $('#fol-sub').textContent = D.follower.length ? `${nf.format(D.follower.length)} ${D.follower.length === 1 ? 'Stand' : 'Stände'} gespeichert` : '';
+  let sub = D.follower.length ? `${nf.format(D.follower.length)} ${D.follower.length === 1 ? 'Stand' : 'Stände'} gespeichert` : '';
+  // Zu wenig gespeicherte Stände: die Zeit davor aus gefolgt/entfolgt zurückrechnen
+  if (pts.filter((p) => !p._carried).length < 2) {
+    const alt = zurueckgerechnet().filter((r) => r.datum >= S.from && r.datum <= S.to);
+    if (alt.length) {
+      pts = [...alt, ...D.follower.filter((r) => r.datum >= S.from && r.datum <= S.to)];
+      sub = `bis ${dmy(D.follower[0].datum)} zurückgerechnet aus gefolgt und entfolgt, ungefähr`;
+    }
+  }
+  $('#fol-sub').textContent = sub;
   if (pts.length < 2) {
     box.innerHTML = `<div class="empty">${D.follower.length ? 'Der Verlauf erscheint, sobald es im Zeitraum mindestens zwei Follower-Stände gibt.' : 'Noch keine Follower-Stände.'}<br>Mit den Instagram-Statistiken wird der Stand jeden Tag automatisch gespeichert. Bis dahin oben im Feld „Follower“ eintragen.</div>`;
     return;
@@ -428,7 +449,7 @@ function renderFolChart() {
   svg += `<path d="${d}L${xy[xy.length - 1][0].toFixed(1)},${unten}L${xy[0][0].toFixed(1)},${unten}Z" fill="url(#${id})"/>`;
   svg += `<path d="${d}" fill="none" stroke="#a8436a" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>`;
   pts.forEach((p, i) => {
-    if (p._carried) return;
+    if (p._carried || (p._geschaetzt && pts.length > 40)) return;
     const letzter = i === pts.length - 1; const cx = x(p.datum), cy = y(p.follower);
     if (letzter) svg += `<circle cx="${cx}" cy="${cy}" r="9" fill="#a8436a" fill-opacity=".12"/>`;
     svg += `<circle cx="${cx}" cy="${cy}" r="${letzter ? 4.5 : 3}" fill="${letzter ? '#a8436a' : '#fffdf9'}" stroke="${letzter ? '#fffdf9' : '#a8436a'}" stroke-width="2"><title>${dmy(p.datum)}: ${nf.format(p.follower)}</title></circle>`;
