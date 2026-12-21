@@ -114,7 +114,7 @@ export async function loadTour(quiet) {
   if (!quiet) $('#tour-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
   const [a, b, c, d, m, w, , ab] = await Promise.all([
     sb.from('tour_termine').select('*').order('datum'),
-    sb.from('tour_vvk').select('*').order('stand'),
+    alleVvk().then((data) => ({ data }), (error) => ({ error })),
     sb.from('tour_import').select('*').order('stand', { ascending: false }).limit(1),
     sb.from('projekte').select('*').eq('bereich', 'tour').limit(1),
     sb.from('merch_abrechnungen').select('*').order('bis', { ascending: false, nullsFirst: false }),
@@ -130,6 +130,17 @@ export async function loadTour(quiet) {
   renderBlock();
   renderGaesteSeite();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
+}
+
+/** Alle VVK-Stände. Die Datenbank gibt höchstens 1.000 Zeilen auf einmal, jede Woche kommen rund 70 dazu. */
+async function alleVvk() {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from('tour_vvk').select('*').order('stand').order('termin_id').range(i, i + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
 }
 
 /** Meta-Werbeausgaben pro Tag für Tour-Kampagnen (Eventim, Städte, Gewinnspiele), über werbung-sync. */
