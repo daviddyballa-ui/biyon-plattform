@@ -67,7 +67,7 @@ $('#login-form').addEventListener('submit', async (e) => {
   const btn = $('#login-send'); btn.disabled = true; btn.textContent = 'Wird gesendet …'; setMsg('');
   const redirect = location.origin + location.pathname;
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirect } });
-  btn.disabled = false; btn.textContent = 'Login-Link erneut senden';
+  btn.disabled = false; btn.textContent = 'Login-Mail erneut senden';
   if (error) {
     const m = error.message || '';
     if (/signup|not allowed|not found/i.test(m)) setMsg('Diese E-Mail hat keinen Zugang zur Plattform.', true);
@@ -76,16 +76,18 @@ $('#login-form').addEventListener('submit', async (e) => {
     return;
   }
   lastEmail = email; localStorage.setItem('biyon.email', email);
-  setMsg(`Der Link ist unterwegs an ${email}. Öffne die Mail und tippe auf den Link.`);
-  $('#code-form').hidden = false;
+  setMsg(`Die Mail ist unterwegs an ${email}. Tippe auf den Link oder gib den Code hier ein.`);
+  $('#code-form').hidden = false; $('#login-code').value = ''; $('#login-code').focus();
 });
 
 $('#code-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const token = $('#login-code').value.replace(/\s/g, '');
   if (!token) { $('#login-code').focus(); return; }
+  const btn = $('#code-form button'); btn.disabled = true; setMsg('');
   const { error } = await sb.auth.verifyOtp({ email: lastEmail, token, type: 'email' });
-  if (error) setMsg('Der Code stimmt nicht oder ist abgelaufen. Bitte einen neuen Link anfordern.', true);
+  btn.disabled = false;
+  if (error) { setMsg('Der Code stimmt nicht oder ist abgelaufen. Prüfe die Ziffern oder fordere eine neue Mail an.', true); $('#login-code').select(); }
 });
 
 // Nach dem Abmelden neu laden, damit keine Daten der letzten Person im Speicher bleiben

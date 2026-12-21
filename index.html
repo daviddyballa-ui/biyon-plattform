@@ -10,11 +10,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=37">
-  <link rel="stylesheet" href="css/notizen.css?v=37">
-  <link rel="stylesheet" href="css/planen.css?v=37">
-  <link rel="stylesheet" href="css/shell.css?v=37">
-  <link rel="stylesheet" href="css/heroui.css?v=37">
+  <link rel="stylesheet" href="css/app.css?v=38">
+  <link rel="stylesheet" href="css/notizen.css?v=38">
+  <link rel="stylesheet" href="css/planen.css?v=38">
+  <link rel="stylesheet" href="css/shell.css?v=38">
+  <link rel="stylesheet" href="css/heroui.css?v=38">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -56,15 +56,15 @@
     <div class="login-box">
       <img src="assets/logo.png" alt="Biyon Kattilathu">
       <h1>Anmelden</h1>
-      <p>Wir schicken dir einen Login-Link per E-Mail.</p>
+      <p>Wir schicken dir eine E-Mail mit Login-Link und Code.</p>
       <form id="login-form" novalidate>
         <label for="login-email">E-Mail</label>
         <input class="input" id="login-email" type="email" autocomplete="email" required placeholder="name@biyon.de">
-        <button class="btn primary" id="login-send" type="submit">Login-Link senden</button>
+        <button class="btn primary" id="login-send" type="submit">Login-Mail senden</button>
       </form>
       <form id="code-form" class="code-row" hidden novalidate>
         <label for="login-code">Oder Code aus der Mail eingeben</label>
-        <input class="input" id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="10">
+        <input class="input" id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="12345678" maxlength="10">
         <button class="btn" type="submit">Mit Code anmelden</button>
       </form>
       <div class="login-msg" id="login-msg" role="status"></div>
