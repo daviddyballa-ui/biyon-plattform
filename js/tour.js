@@ -4,7 +4,7 @@ import { mountBoard } from './projekte.js';
 import { tafelBild, TAFEL } from './tafel.js';
 
 let sb;
-let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [], werbung = [];
+let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [], werbung = [], abrechnungen = [];
 let gaeste = [], hinweise = [], waStand = {};
 const eur0 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
@@ -33,6 +33,7 @@ const tourVon = (t) => t.tour || (t.datum <= '2027-06-12' ? 'Eine Reise zum Glü
 export function initTour(client) {
   sb = client;
   initMerch();
+  initAbrechnungen();
   initTafel();
   $('#tour-body').addEventListener('click', (e) => {
     const mehr = e.target.closest('[data-mehr]'); if (mehr) { zeigen = mehr.dataset.mehr === 'alle' ? Infinity : zeigen + SEITE; render(); return; }
@@ -110,7 +111,7 @@ async function zeichneTafel() {
 
 export async function loadTour(quiet) {
   if (!quiet) $('#tour-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
-  const [a, b, c, d, m, w] = await Promise.all([
+  const [a, b, c, d, m, w, , ab] = await Promise.all([
     sb.from('tour_termine').select('*').order('datum'),
     sb.from('tour_vvk').select('*').order('stand'),
     sb.from('tour_import').select('*').order('stand', { ascending: false }).limit(1),
@@ -118,12 +119,14 @@ export async function loadTour(quiet) {
     sb.from('merch_abrechnungen').select('*').order('bis', { ascending: false, nullsFirst: false }),
     werbeTage().catch(() => []),
     ladeGaeste().catch(() => null),
+    sb.from('tour_abrechnungen').select('*').order('bis', { ascending: false, nullsFirst: false }),
   ]);
   const err = a.error || b.error || c.error || d.error;
   if (err) { $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(err.message)}</span></div>`; return; }
-  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data; werbung = w.filter((x) => x.tour !== 'Lebe, Liebe, Lache');
+  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data; werbung = w.filter((x) => x.tour !== 'Lebe, Liebe, Lache'); abrechnungen = ab.error ? [] : ab.data;
   render();
   renderMerch();
+  renderAbrechnungen();
   renderBlock();
   renderGaesteSeite();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
@@ -346,6 +349,111 @@ function initMerch() {
     const { error } = await sb.from('merch_abrechnungen').delete().eq('id', d.dataset.del);
     if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
     merch = merch.filter((x) => x.id !== d.dataset.del); renderMerch(); toast('Abrechnung gelöscht');
+  });
+}
+
+/* ---------- Finale Abrechnungen des Veranstalters ---------- */
+// Je Show gibt es 5.000 € Abschlag, etwa 6 Wochen nach dem letzten Termin eines Blocks kommt die finale Abrechnung.
+const ABSCHLAG = 5000, WARTEN = 42;
+const geld = (v, fett) => { const n = Number(v); const t = `${fett ? '<b>' : ''}${eur2.format(n)}${fett ? '</b>' : ''}`; return n < 0 ? `<span class="abr-neg">${t}</span>` : t; };
+
+function erwarteteAbrechnungen() {
+  const letzte = abrechnungen.map((x) => x.bis).filter(Boolean).sort().at(-1) || '0000-00-00';
+  const offen = termine.filter((t) => t.datum > letzte && (t.kapazitaet || 0) > 0).sort((x, y) => (x.datum < y.datum ? -1 : 1));
+  const bloecke = [];
+  for (const t of offen) {
+    const b = bloecke.at(-1);
+    if (b && diffDays(b.bis, t.datum) <= BLOCK_PAUSE) { b.termine.push(t); b.bis = t.datum; } else bloecke.push({ von: t.datum, bis: t.datum, termine: [t] });
+  }
+  for (const b of bloecke) b.erwartet = addDays(b.bis, WARTEN);
+  return bloecke;
+}
+
+function renderAbrechnungen() {
+  const box = $('#tour-abr'); if (!box) return;
+  const heute = today();
+  const erw = erwarteteAbrechnungen();
+  const naechste = erw[0];
+  $('#abr-sum').textContent = naechste ? `Nächste erwartet um den ${dmy(naechste.erwartet)}` : '';
+  const zeigen = erw.slice(0, 4);
+  const erwHtml = erw.length ? `<div class="abr-erw">
+      <h3>Als Nächstes erwartet</h3>
+      <ol>${zeigen.map((b) => {
+        const gespielt = b.bis < heute, tage = diffDays(heute, b.erwartet);
+        return `<li class="${gespielt ? 'gespielt' : ''}">
+          <span class="abr-wann"><b>${dmy(b.erwartet)}</b><small>${tage <= 0 ? 'überfällig' : tage === 1 ? 'morgen' : `in ${tage} Tagen`}</small></span>
+          <span class="abr-was">${b.termine.map((t) => esc(t.stadt) + flagge(t.stadt)).join(', ')}<small>${kurz(b.von)}–${dmy(b.bis)} · ${b.termine.length} ${b.termine.length === 1 ? 'Show' : 'Shows'} · ${gespielt ? 'gespielt' : b.von <= heute ? 'läuft' : 'kommt noch'} · Abschläge ${eur0.format(b.termine.length * ABSCHLAG)}</small></span>
+        </li>`;
+      }).join('')}</ol>
+      ${erw.length > zeigen.length ? `<p class="merch-ok">Danach noch ${erw.length - zeigen.length} weitere Blöcke mit ${erw.slice(4).reduce((s, b) => s + b.termine.length, 0)} Shows.</p>` : ''}
+      <p class="tour-hinweis">Geschätzt: 6 Wochen nach dem letzten Termin eines Blocks (mehr als ${BLOCK_PAUSE} Tage Pause = neuer Block).</p>
+    </div>` : '';
+  const karten = abrechnungen.map((x) => {
+    const posten = (Array.isArray(x.posten) ? x.posten : []).slice().sort((p, q) => (p.datum < q.datum ? -1 : 1));
+    const best = posten.reduce((m, p) => (!m || p.anteil > m.anteil ? p : m), null), schwach = posten.filter((p) => p.gewinn < 0);
+    return `<article class="abr-k">
+      <div class="abr-kopf"><div><b>${esc(x.titel)}</b><div class="t-sub">${x.von ? `${dmy(x.von)}–${dmy(x.bis || x.von)}` : ''}${x.shows ? ` · ${x.shows} Shows` : ''}${x.erhalten_am ? ` · erhalten am ${dmy(x.erhalten_am)}` : ''}</div></div>
+        <button type="button" class="btn ghost merch-del" data-abr-del="${x.id}">Löschen</button></div>
+      <dl class="abr-zahlen">
+        <div><dt>Einnahmen</dt><dd>${geld(x.einnahmen)}</dd></div>
+        <div><dt>Gewinn</dt><dd>${geld(x.gewinn)}</dd></div>
+        <div><dt>Anteil Biyon 60 %</dt><dd>${geld(x.anteil, true)}</dd></div>
+        <div><dt>Abschläge</dt><dd>${geld(x.abschlag)}</dd></div>
+        <div><dt>Quellensteuer</dt><dd>${geld(x.quellensteuer)}</dd></div>
+        <div><dt>Restgage</dt><dd>${geld(x.restgage, true)}</dd></div>
+      </dl>
+      ${Number(x.restgage) < 0 ? `<p class="abr-info">Die Abschläge waren ${eur2.format(-Number(x.restgage))} höher als der Anteil nach Quellensteuer.</p>` : ''}
+      ${best ? `<p class="abr-info">Stärkste Show: ${esc(best.ort)} mit ${eur2.format(best.anteil)} Anteil.${schwach.length ? ` Mit Verlust: ${schwach.map((p) => esc(p.ort)).join(', ')}.` : ''}</p>` : ''}
+      ${x.notiz ? `<p class="abr-info">${esc(x.notiz)}</p>` : ''}
+      ${posten.length ? `<details class="abr-det"><summary>Alle ${posten.length} Shows ansehen</summary><div class="tbl-wrap"><table class="t abr-t">
+        <thead><tr><th>Datum</th><th>Ort</th><th class="num">Einnahmen</th><th class="num">Kosten</th><th class="num">Gewinn</th><th class="num">Anteil 60 %</th><th class="num">Abschlag</th><th class="num">Quellensteuer</th><th class="num">Restgage</th></tr></thead>
+        <tbody>${posten.map((p) => `<tr><td>${dmy(p.datum)}</td><td>${esc(p.ort)}${flagge(p.ort)}</td><td class="num">${geld(p.einnahmen)}</td><td class="num">${geld(p.kosten)}</td><td class="num">${geld(p.gewinn)}</td><td class="num">${geld(p.anteil, true)}</td><td class="num">${geld(p.abschlag)}</td><td class="num">${geld(p.quellensteuer)}</td><td class="num">${geld(p.restgage)}</td></tr>`).join('')}</tbody>
+      </table></div></details>` : ''}
+    </article>`;
+  }).join('');
+  const formHtml = `<details class="abr-neu"><summary>Neue Abrechnung eintragen</summary>
+    <form class="merch-felder abr-form">
+      <label>Titel<input class="input" name="titel" required maxlength="80" placeholder="z. B. Dezember 2026"></label>
+      <label>Erste Show<input class="input" name="von" type="date" required value="${naechste?.von || ''}"></label>
+      <label>Letzte Show<input class="input" name="bis" type="date" required value="${naechste && naechste.bis < heute ? naechste.bis : ''}"></label>
+      <label>Shows<input class="input num" name="shows" inputmode="numeric" placeholder="${naechste ? naechste.termine.length : ''}"></label>
+      <label>Einnahmen<input class="input num" name="einnahmen" inputmode="decimal" placeholder="0,00 €"></label>
+      <label>Kosten<input class="input num" name="kosten" inputmode="decimal" placeholder="0,00 €"></label>
+      <label>Anteil Biyon 60 %<input class="input num" name="anteil" inputmode="decimal" placeholder="0,00 €" required></label>
+      <label>Abschläge<input class="input num" name="abschlag" inputmode="decimal" placeholder="5.000 € je Show"></label>
+      <label>Quellensteuer<input class="input num" name="quellensteuer" inputmode="decimal" placeholder="0,00 €"></label>
+      <label>Restgage<input class="input num" name="restgage" inputmode="decimal" placeholder="wird berechnet"></label>
+      <label>Erhalten am<input class="input" name="erhalten" type="date" value="${heute}"></label>
+      <button class="btn" type="submit">Speichern</button>
+    </form></details>`;
+  box.innerHTML = erwHtml + karten + formHtml;
+}
+
+function initAbrechnungen() {
+  const box = $('#tour-abr'); if (!box) return;
+  box.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, z = (n) => (f[n].value.trim() ? betragLesen(f[n].value) : null);
+    const shows = Number(f.shows.value || f.shows.placeholder) || null;
+    const werte = { einnahmen: z('einnahmen'), kosten: z('kosten'), anteil: z('anteil'), abschlag: z('abschlag'), quellensteuer: z('quellensteuer'), restgage: z('restgage') };
+    const kaputt = Object.entries(werte).find(([, v]) => v != null && !Number.isFinite(v));
+    if (kaputt) { toast(`${kaputt[0][0].toUpperCase() + kaputt[0].slice(1)} ist kein gültiger Betrag`); f[kaputt[0]].focus(); return; }
+    if (werte.anteil == null) { toast('Bitte den Anteil von Biyon eintragen'); f.anteil.focus(); return; }
+    if (werte.abschlag == null && shows) werte.abschlag = shows * ABSCHLAG;
+    if (werte.restgage == null) werte.restgage = Math.round((werte.anteil - (werte.abschlag || 0) - (werte.quellensteuer || 0)) * 100) / 100;
+    const gewinn = werte.einnahmen != null && werte.kosten != null ? Math.round((werte.einnahmen - werte.kosten) * 100) / 100 : null;
+    f.querySelector('button').disabled = true;
+    const { data, error } = await sb.from('tour_abrechnungen').insert({ titel: f.titel.value.trim(), von: f.von.value, bis: f.bis.value, shows, gewinn, erhalten_am: f.erhalten.value || null, ...werte }).select().single();
+    if (error) { f.querySelector('button').disabled = false; toast('Speichern fehlgeschlagen: ' + error.message); return; }
+    abrechnungen = [data, ...abrechnungen].sort((x, y) => ((x.bis || '') < (y.bis || '') ? 1 : -1));
+    renderAbrechnungen(); toast(`Abrechnung ${data.titel} gespeichert`);
+  });
+  box.addEventListener('click', async (e) => {
+    const d = e.target.closest('[data-abr-del]'); if (!d) return;
+    if (!d.classList.contains('sicher')) { d.classList.add('sicher'); d.textContent = 'Wirklich löschen?'; setTimeout(() => { if (d.isConnected) { d.classList.remove('sicher'); d.textContent = 'Löschen'; } }, 4000); return; }
+    const { error } = await sb.from('tour_abrechnungen').delete().eq('id', d.dataset.abrDel);
+    if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
+    abrechnungen = abrechnungen.filter((x) => x.id !== d.dataset.abrDel); renderAbrechnungen(); toast('Abrechnung gelöscht');
   });
 }
 
