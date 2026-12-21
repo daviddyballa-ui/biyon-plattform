@@ -51,7 +51,36 @@
 .kanal > .page-head h1 { margin-right: 0; }
 .kanal > .page-head .sub { color: var(--muted); font-size: 13px; }
 .kanal .panel + .panel, .kanal [data-sub] > .panel + .panel { margin-top: var(--s3); }
-.kn-sk { height: 44px; margin-bottom: 8px; }
+/* Storys im Hochformat */
+#view-stories .post-img { aspect-ratio: 9 / 16; }
+#view-stories .post-img .ph { align-content: center; gap: 8px; }
+.kn-posts button.post { padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.kn-posts button.post:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.kn-posts .post-b { gap: 2px; }
+.kn-posts .post-b > .post-t { margin-bottom: 4px; }
+.kn-wann { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kn-zeit { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.kn-posts .post-b .t-sub { font-size: 12.5px; color: var(--muted); }
+.kn-posts .post-b > .btn { padding-inline: 8px; white-space: nowrap; margin-top: auto; width: 100%; justify-content: center; translate: 0 2px; }
+.kn-posts .post-b > .t-sub + .btn { margin-top: 10px; }
+.kn-fremd:hover { transform: none; }
+.kn-fremd:active { transform: none; }
+.kn-termin form { display: grid; gap: 8px; }
+.kn-termin label { display: grid; gap: 3px; font-size: 12.5px; color: var(--ink-2); }
+.kn-termin .input { width: 100%; min-width: 0; }
+.kn-termin p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.kn-termin .btn { width: 100%; justify-content: center; }
+/* Ladeansicht in der Form der Seite */
+.kn-lade { pointer-events: none; }
+.kn-lade i { display: block; height: 11px; width: 82%; border-radius: 6px; }
+.kn-lade i.kurz { width: 48%; }
+.kn-lade i.gross { height: 26px; width: 62%; margin: 10px 0 12px; border-radius: 8px; }
+.kn-lade .post-b { gap: 9px; padding-block: 14px 16px; }
+.kn-lade .kn-text { gap: 8px; }
+.kn-lade .kn-text i { width: 220px; max-width: 70%; }
+.kn-lade .kn-text i.kurz { width: 130px; max-width: 45%; }
+.kn-lade-bild { height: 230px; border-radius: 14px; }
+@media (prefers-reduced-motion: reduce) { .kn-lade .sk, .kn-lade-bild { animation: none; } }
 .kn-note { align-items: center; margin-bottom: var(--s3); flex-wrap: wrap; }
 .kn-note span { flex: 1 1 260px; }
 .kn-note svg { margin: 0; }
@@ -119,3 +148,4 @@
 }
 @media (max-width: 480px) { .st-felder { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .side-pfeil { transition: none; } }
+.kn-posts:has(.kn-termin) { align-items: start; }

@@ -67,9 +67,20 @@ async function youtube(action) {
 }
 
 /* ---------- Seite laden ---------- */
+/** Platzhalter in der Form der späteren Seite, damit beim Laden nichts springt. */
+function ladeAnsicht(k) {
+  const karten = (n) => `<div class="panel-b"><div class="posts kn-posts">${'<div class="post kn-lade"><div class="post-img sk"></div><div class="post-b"><i class="sk"></i><i class="sk kurz"></i></div></div>'.repeat(n)}</div></div>`;
+  const zeilen = (n) => `<div class="kn-liste">${'<div class="kn-zeile kn-lade"><span class="kn-bild sk"></span><span class="kn-text"><i class="sk"></i><i class="sk kurz"></i></span></div>'.repeat(n)}</div>`;
+  const teil = (titel, inhalt) => `<section class="panel"><div class="panel-h"><h2>${titel}</h2></div>${inhalt}</section>`;
+  const inhalt = k === 'youtube' ? `<div class="kpis vier">${'<div class="kpi kn-lade"><i class="sk kurz"></i><i class="sk gross"></i><i class="sk"></i></div>'.repeat(4)}</div>${teil('Aufrufe pro Tag', '<div class="panel-b"><div class="sk kn-lade-bild"></div></div>')}`
+    : k === 'stories' ? teil('Geplant', karten(2)) + teil('Zuletzt gepostet', karten(5))
+    : teil('Geplant', zeilen(3)) + (k === 'instagram' ? teil('Zuletzt gepostet', karten(5)) : '');
+  return `<div aria-busy="true"><span class="sr">Wird geladen</span><div aria-hidden="true">${inhalt}</div></div>`;
+}
+
 export async function loadKanal(k, quiet) {
   const box = $(`#kb-${k}`);
-  if (!quiet && !(k === 'threads' && $('#th-woche'))) box.innerHTML = `<section class="panel"><div class="panel-b">${'<div class="sk kn-sk">.</div>'.repeat(4)}</div></section>`;
+  if (!quiet && !(k === 'threads' && $('#th-woche'))) box.innerHTML = ladeAnsicht(k);
   if (k === 'youtube') {
     await ladeYoutube();
     box.innerHTML = '<div id="yt-zahlen"></div>'; zeichneYoutube();
@@ -88,11 +99,11 @@ export async function loadKanal(k, quiet) {
   const fehler = meine.filter((r) => FEHLER.has(r.status)).reverse(), fertig = meine.filter((r) => r.status === 'published').reverse();
   const eigene = new Set(posts.data.map((r) => r.storrito_id).filter(Boolean));
   const direkt = (fremd?.data || []).filter((x) => !eigene.has(x.id)).sort((x, y) => String(x.geplant_fuer || '9').localeCompare(String(y.geplant_fuer || '9')));
+  const alle = k === 'stories' ? [...plan, ...direkt.map((x) => ({ ...x, fremd: true }))].sort((x, y) => String(x.geplant_fuer || '9').localeCompare(String(y.geplant_fuer || '9'))) : plan;
   const planung = `<div id="kn-hinweis-${k}"></div>
     ${fehler.length ? gruppe('Fehlgeschlagen', fehler, k) : ''}
-    <section class="panel"><div class="panel-h"><h2>Geplant</h2><span class="sub">${plan.length ? `${plan.length} ${plan.length === 1 ? 'Eintrag' : 'Einträge'}` : ''}</span></div>
-      ${plan.length ? liste(plan, k) : `<div class="empty">${k === 'stories' ? 'Noch keine Story geplant.' : `Für ${KANAELE[k].name} ist noch nichts geplant.`}</div>`}</section>
-    ${direkt.length ? direktBeiStorrito(direkt) : ''}
+    <section class="panel"><div class="panel-h"><h2>Geplant</h2><span class="sub">${alle.length ? `${alle.length} ${k === 'stories' ? (alle.length === 1 ? 'Story' : 'Storys') : alle.length === 1 ? 'Eintrag' : 'Einträge'}` : ''}</span>${direkt.length ? `<span class="spacer"></span><a class="btn ghost" href="${esc(storritoLink(direkt))}" target="_blank" rel="noopener">Storrito öffnen</a>` : ''}</div>
+      ${alle.length ? (k === 'stories' ? storyKarten(alle) : liste(alle, k)) : `<div class="empty">${k === 'stories' ? 'Noch keine Story geplant.' : `Für ${KANAELE[k].name} ist noch nichts geplant.`}</div>`}</section>
     ${entwurf.length ? gruppe('Entwürfe', entwurf, k) : ''}
     ${zuletzt(k, extra?.data, fertig)}`;
   if (k === 'threads') {
@@ -104,22 +115,28 @@ export async function loadKanal(k, quiet) {
   verbindung(k);
 }
 
-const gruppe = (titel, rows, k) => `<section class="panel"><div class="panel-h"><h2>${titel}</h2></div>${liste(rows, k)}</section>`;
+const gruppe = (titel, rows, k) => `<section class="panel"><div class="panel-h"><h2>${titel}</h2></div>${k === 'stories' ? storyKarten(rows) : liste(rows, k)}</section>`;
 
 /** Storys, die jemand direkt in Storrito geplant hat. Storrito meldet den Termin nicht mit, deshalb lässt er sich hier eintragen. */
 const storritoLink = (l) => { try { const u = new URL(l.find((x) => x.vorschau_url)?.vorschau_url); return u.protocol === 'https:' && u.hostname.endsWith('.storrito.com') ? u.origin + '/' : 'https://storrito.com/'; } catch { return 'https://storrito.com/'; } };
-const direktBeiStorrito = (l) => `<section class="panel"><div class="panel-h"><h2>Direkt in Storrito geplant</h2><span class="sub">Verschieben und löschen geht nur dort</span><span class="spacer"></span><a class="btn ghost" href="${esc(storritoLink(l))}" target="_blank" rel="noopener">Storrito öffnen</a></div>
-  <ul class="kn-liste">${l.map((x) => { const d = x.geplant_fuer ? berlinDay(x.geplant_fuer) : ''; return `<li><div class="kn-zeile"><span class="kn-bild">${x.vorschau_url ? `<img src="${esc(x.vorschau_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : icon('story')}</span><span class="kn-text"><b>Story</b><span class="t-sub">${d ? `${TAGE[weekday(d)].slice(0, 2)}, ${dmy(d)}, ${berlinTime(x.geplant_fuer)} Uhr` : 'Storrito meldet den Termin nicht mit'}</span></span>
-    <button type="button" class="btn ghost" data-st-termin="${esc(x.id)}" data-tag="${d}" data-zeit="${d ? berlinTime(x.geplant_fuer) : ''}">${d ? 'Termin ändern' : 'Termin eintragen'}</button></div></li>`; }).join('')}</ul></section>`;
+/** Storys groß im Hochformat. Eigene öffnen beim Klick das Planen-Fenster, direkt in Storrito geplante (fremd) bekommen hier nur ihren Termin. */
+const storyKarten = (l) => `<div class="panel-b"><div class="posts kn-posts">${l.map((x) => {
+  const d = x.geplant_fuer ? berlinDay(x.geplant_fuer) : '', zeit = d ? berlinTime(x.geplant_fuer) : '';
+  const bild = `<div class="post-img">${x.vorschau_url ? previewHtml({ media_url: x.vorschau_url, media_type: 'IMAGE' }) : `<div class="ph">${icon('story')}<span>Vorschau folgt</span></div>`}</div>`;
+  const kopf = `<b class="kn-wann">${d ? `${TAGE[weekday(d)].slice(0, 2)}, ${dmy(d)}` : 'Ohne Termin'}</b>${d ? `<span class="kn-zeit">${zeit} Uhr</span>` : ''}`;
+  if (x.fremd) return `<div class="post kn-fremd">${bild}<div class="post-b">${kopf}<span class="t-sub">Direkt in Storrito geplant</span>
+    <button type="button" class="btn ghost" data-st-termin="${esc(x.id)}" data-tag="${d}" data-zeit="${zeit}">${d ? 'Termin ändern' : 'Termin eintragen'}</button></div></div>`;
+  return `<button type="button" class="post" data-gp="${esc(x.id)}">${bild}<div class="post-b">${kopf}${x.caption ? `<span class="t-sub">${esc(x.caption.split('\n')[0])}</span>` : ''}${x.fehler ? `<span class="t-sub kn-fehler">${esc(x.fehler)}</span>` : ''}</div></button>`;
+}).join('')}</div></div>`;
 
 function terminForm(b) {
-  const li = b.closest('li');
-  li.className = 'bl-form kn-termin';
-  li.innerHTML = `<form data-id="${esc(b.dataset.stTermin)}"><label><span>Tag</span><input class="input num" type="date" name="tag" required value="${esc(b.dataset.tag || addDays(today(), 1))}"></label>
+  const box = b.closest('.post-b');
+  box.classList.add('kn-termin');
+  box.innerHTML = `<form data-id="${esc(b.dataset.stTermin)}"><label><span>Tag</span><input class="input num" type="date" name="tag" required value="${esc(b.dataset.tag || addDays(today(), 1))}"></label>
     <label><span>Uhrzeit</span><input class="input num" type="time" name="zeit" required value="${esc(b.dataset.zeit)}"></label>
-    <button type="submit" class="btn primary">Speichern</button><button type="button" class="btn ghost" data-st-zu>Abbrechen</button>
-    <p>Der Termin gilt nur für die Anzeige hier und im Redaktionsplan. In Storrito ändert sich nichts.</p></form>`;
-  li.querySelector(b.dataset.zeit ? '[name=tag]' : '[name=zeit]').focus();
+    <p>Gilt nur für die Anzeige hier und im Redaktionsplan, nicht in Storrito.</p>
+    <button type="submit" class="btn primary">Speichern</button><button type="button" class="btn ghost" data-st-zu>Abbrechen</button></form>`;
+  box.querySelector(b.dataset.zeit ? '[name=tag]' : '[name=zeit]').focus();
 }
 async function terminSpeichern(e) {
   const f = e.target.closest('.kn-termin form'); if (!f) return;
