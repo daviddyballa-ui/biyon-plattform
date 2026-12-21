@@ -4,7 +4,8 @@ import { mountBoard } from './projekte.js';
 import { tafelBild, TAFEL } from './tafel.js';
 
 let sb;
-let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [];
+let termine = [], vvk = [], importe = [], tourProjekt = null, merch = [], werbung = [];
+const eur0 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
 const LS = 'biyon.tour';
 const S = Object.assign({ filter: 'kommend', sort: 'datum', tour: 'alle' }, JSON.parse(localStorage.getItem(LS) || '{}'));
@@ -96,21 +97,34 @@ async function zeichneTafel() {
 
 export async function loadTour(quiet) {
   if (!quiet) $('#tour-body').innerHTML = '<div class="kpis">' + Array.from({ length: 4 }, () => '<div class="kpi"><div class="kpi-v"><span class="sk">000</span></div></div>').join('') + '</div>';
-  const [a, b, c, d, m] = await Promise.all([
+  const [a, b, c, d, m, w] = await Promise.all([
     sb.from('tour_termine').select('*').order('datum'),
     sb.from('tour_vvk').select('*').order('stand'),
     sb.from('tour_import').select('*').order('stand', { ascending: false }).limit(1),
     sb.from('projekte').select('*').eq('bereich', 'tour').limit(1),
     sb.from('merch_abrechnungen').select('*').order('bis', { ascending: false, nullsFirst: false }),
+    werbeTage().catch(() => []),
   ]);
   const err = a.error || b.error || c.error || d.error;
   if (err) { $('#tour-body').innerHTML = `<div class="note">${icon('info')}<span>${esc(err.message)}</span></div>`; return; }
-  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data;
+  termine = a.data; vvk = b.data; importe = c.data; tourProjekt = d.data[0] || null; merch = m.error ? [] : m.data; werbung = w.filter((x) => x.tour !== 'Lebe, Liebe, Lache');
   render();
   renderMerch();
   renderBlock();
   if (tourProjekt && !$('#tour-board').dataset.pid) { $('#tour-board').dataset.pid = tourProjekt.id; mountBoard($('#tour-board'), tourProjekt.id); }
 }
+
+/** Meta-Werbeausgaben pro Tag für Tour-Kampagnen (Eventim, Städte, Gewinnspiele), über werbung-sync. */
+async function werbeTage() {
+  const out = [];
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await sb.from('werbung_tage').select('datum,kampagne,tour,stadt,ausgaben').eq('bereich', 'tour').gte('datum', '2024-11-01').order('datum').range(i, i + 999);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+const werbSumme = (von, bis, tour) => werbung.filter((w) => w.datum > von && w.datum <= bis && (tour === 'alle' || w.tour === tour)).reduce((s, w) => s + Number(w.ausgaben), 0);
 
 /** Kennzahlen je Termin: Stand, Wochenverkäufe, Tempo und Prognose bis zum Showtag. */
 function analyse(t, stand) {
@@ -171,6 +185,7 @@ function render() {
       <div class="kpi"><div class="kpi-l"><span>Letzte Woche</span></div><div class="kpi-v up">+${nf.format(woche)}</div><div class="kpi-d">Ø ${kommend.length ? nf.format(Math.round(woche / kommend.length)) : 0} pro Termin</div></div>
       <div class="kpi"><div class="kpi-l"><span>Wird nicht voll</span></div><div class="kpi-v down">${rot.length}</div><div class="kpi-d">Prognose unter ${ROT} %${offenRot ? ` · ${offenRot} ohne Maßnahme` : ''}</div></div>
       <div class="kpi"><div class="kpi-l"><span>Knapp</span></div><div class="kpi-v warn">${gelb.length}</div><div class="kpi-d">Prognose ${ROT} bis ${GELB} %</div></div>
+      ${werbKpi(stand, woche)}
     </div>
     <div class="board-bar">
       <div class="seg" role="group" aria-label="Termine">${[['kommend', 'Kommende'], ['kritisch', 'Wird nicht voll'], ['vorbei', 'Vorbei'], ['alle', 'Alle']].map(([k, l]) => `<button type="button" data-tf="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join('')}</div>
@@ -181,6 +196,7 @@ function render() {
       <thead><tr><th>Termin</th><th class="num">Plätze</th><th class="num">Verkauft</th><th>Auslastung jetzt</th><th class="num">Letzte Woche</th><th class="num">Ø 4 Wochen</th><th class="num">Nötig pro Woche</th><th>Prognose</th><th>Maßnahme</th></tr></thead>
       <tbody>${mitTourKoepfen(list) || '<tr><td colspan="9" class="empty">Keine Termine in dieser Auswahl.</td></tr>'}</tbody>
     </table></div>${rest ? `<div class="tour-mehr"><span>${nf.format(list.length)} von ${nf.format(gesamt)} Terminen</span><button type="button" class="btn ghost" data-mehr="15">${rest > SEITE ? `${SEITE} weitere anzeigen` : `Die letzten ${rest} anzeigen`}</button>${rest > SEITE ? '<button type="button" class="btn ghost" data-mehr="alle">Alle anzeigen</button>' : ''}</div>` : ''}</div>
+    ${werbPanel(stand)}
     <p class="tour-hinweis">Prognose: verkaufte Karten plus Ø der letzten 4 Wochen mal Wochen bis zur Show, höchstens die verfügbaren Plätze. Rot unter ${ROT} %, gelb bis ${GELB} %. „Plätze“ sind die verfügbaren Plätze aus der Liste (in Klammern), die Kapazität steht darunter.</p>`;
 }
 
@@ -207,6 +223,7 @@ function zeile({ t, a }) {
     </tr>
     <tr class="tour-detail" data-id="${t.id}" hidden><td colspan="9">
       <div class="t-detail"><div><div class="t-dh">Verkäufe pro Woche</div>${verlauf}</div>
+      ${gewinnspielKosten(t.stadt) ? `<div class="t-werb">Gewinnspiel-Werbung für ${esc(t.stadt)}: <b>${eur2.format(gewinnspielKosten(t.stadt))}</b></div>` : ''}
       <label class="t-notiz">Notiz<textarea class="input" rows="3" data-f="notiz" placeholder="z. B. Saal verkleinert auf 600, Verlosung über Radio">${esc(t.notiz || '')}</textarea></label></div>
     </td></tr>`;
 }
@@ -366,4 +383,44 @@ async function renderBlock() {
   $('#block-body').innerHTML = r.fehler
     ? `<div class="note">${icon('info')}<span>Fahrzeiten konnten nicht berechnet werden: ${esc(r.fehler)}</span></div>`
     : `<ol class="bl-liste">${zeilen.join('')}</ol><p class="tour-hinweis">Insgesamt etwa <b>${dauer(sumMin)}</b> Fahrt und ${nf.format(Math.round(sumKm))} km. Grobe Werte für das Auto ohne Verkehr und Pausen, von Stadtmitte zu Stadtmitte.</p>`;
+}
+
+/* ---------- Werbekosten ---------- */
+function vorStand(stand) {
+  const staende = [...new Set(vvk.map((r) => r.stand))].sort();
+  const i = staende.indexOf(stand);
+  return i > 0 ? staende[i - 1] : stand ? addDays(stand, -7) : null;
+}
+function werbKpi(stand, woche) {
+  if (!werbung.length || !stand) return '';
+  const vor = vorStand(stand);
+  const w = werbSumme(vor, stand, S.tour);
+  const gesamt = werbSumme('0000', '9999', S.tour);
+  return `<div class="kpi"><div class="kpi-l"><span>Werbekosten letzte Woche</span></div><div class="kpi-v">${eur0.format(w)}</div>
+    <div class="kpi-d">${w && woche ? `≈ ${eur2.format(w / woche)} pro verkaufter Karte · ` : ''}seit Nov. 2024 ${eur0.format(gesamt)}</div></div>`;
+}
+function werbPanel(stand) {
+  if (!werbung.length) return '';
+  const heute = today();
+  const vor = stand ? vorStand(stand) : addDays(heute, -7);
+  const je = new Map();
+  for (const w of werbung) {
+    if (S.tour !== 'alle' && w.tour !== S.tour) continue;
+    const x = je.get(w.kampagne) || { woche: 0, tage30: 0, gesamt: 0, letzter: w.datum };
+    const a = Number(w.ausgaben);
+    x.gesamt += a; if (w.datum > vor && w.datum <= (stand || heute)) x.woche += a; if (w.datum > addDays(heute, -30)) x.tage30 += a;
+    if (w.datum > x.letzter) x.letzter = w.datum;
+    je.set(w.kampagne, x);
+  }
+  const liste = [...je].sort((a, b) => b[1].tage30 - a[1].tage30 || (b[1].letzter > a[1].letzter ? 1 : -1));
+  const aktiv = liste.filter(([, x]) => x.tage30 > 0), alt = liste.filter(([, x]) => !x.tage30);
+  const zeile = ([n, x]) => `<tr><td>${esc(n)}</td><td class="num">${x.woche ? eur2.format(x.woche) : '–'}</td><td class="num">${x.tage30 ? eur2.format(x.tage30) : '–'}</td><td class="num">${eur2.format(x.gesamt)}</td></tr>`;
+  return `<details class="panel tour-werbung"${aktiv.length ? ' open' : ''}><summary class="panel-h"><h2>Werbekampagnen</h2><span class="sub">${aktiv.length} in den letzten 30 Tagen aktiv · ${eur0.format(aktiv.reduce((s, [, x]) => s + x.tage30, 0))}</span></summary>
+    <div class="tbl-wrap"><table class="t"><thead><tr><th>Kampagne (Meta)</th><th class="num">Letzte Woche</th><th class="num">Letzte 30 Tage</th><th class="num">Seit Nov. 2024</th></tr></thead>
+    <tbody>${aktiv.map(zeile).join('')}${alt.length ? `<tr class="tour-kopf"><td colspan="4"><b>Ältere Kampagnen</b></td></tr>${alt.map(zeile).join('')}` : ''}</tbody></table></div></details>`;
+}
+/** Werbekosten von Gewinnspiel-Kampagnen für eine Stadt. */
+function gewinnspielKosten(stadt) {
+  const basis = String(stadt).toLowerCase().replace(/\s+(am|an der|in der|im)\s.*$/, '');
+  return werbung.filter((w) => w.stadt && w.stadt.toLowerCase().replace(/\s+(am|an der|in der|im)\s.*$/, '') === basis).reduce((s, w) => s + Number(w.ausgaben), 0);
 }
