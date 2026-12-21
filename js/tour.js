@@ -44,6 +44,12 @@ export function initTour(client) {
     const row = e.target.closest('tr[data-id]');
     if (row && !e.target.closest('select, input, textarea, button, a, details')) { row.classList.toggle('open'); const d = row.nextElementSibling; if (d?.classList.contains('tour-detail')) d.hidden = !d.hidden; }
   });
+  // Gästelisten-Seite: Auswahl, Knöpfe und Bearbeiten
+  $('#tour-gaeste').addEventListener('click', (e) => {
+    const ga = e.target.closest('[data-ga]'); if (ga) { gaesteAktion(ga); return; }
+    const gl = e.target.closest('[data-gast-termin]'); if (gl) { gastTermin = gl.dataset.gastTermin; renderGaesteSeite(); }
+  });
+  $('#tour-gaeste').addEventListener('change', (e) => { if (e.target.dataset.g) gastAendern(e.target); });
   $('#tour-body').addEventListener('change', async (e) => {
     const t = e.target;
     if (t.dataset.g) { gastAendern(t); return; }
@@ -449,6 +455,7 @@ async function ladeGaeste() {
 }
 const gaesteVon = (id) => gaeste.filter((g) => g.termin_id === id);
 const personen = (liste) => liste.reduce((s, g) => s + 1 + (g.begleitung || 0), 0);
+const anzahlText = (liste) => { const p = personen(liste); return `${nf.format(liste.length)} ${liste.length === 1 ? 'Eintrag' : 'Einträge'}, ${nf.format(p)} ${p === 1 ? 'Person' : 'Personen'}`; };
 const zeitKurz = (iso) => new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 function macStatus() {
   const m = waStand['gaesteliste-mac'];
@@ -466,10 +473,10 @@ function gaesteInhalt(t) {
     <td class="num"><input class="input g-zahl" type="number" min="0" max="20" data-g="begleitung" value="${g.begleitung}" aria-label="Begleitpersonen von ${esc(g.name)}"></td>
     <td class="g-quelle">${g.quelle === 'whatsapp' ? `WhatsApp ${g.gesendet_am ? dmy(g.gesendet_am.slice(0, 10)).slice(0, 6) : ''}${g.bearbeitet ? ' · bearbeitet' : ''}` : 'von Hand'}</td>
     <td><button type="button" class="btn ghost g-weg" data-ga="weg" aria-label="${esc(g.name)} entfernen">✕</button></td></tr>`;
-  return `<div class="g-kopf"><div class="t-dh">Gästeliste${liste.length ? ` · ${nf.format(liste.length)} Einträge, ${nf.format(personen(liste))} Personen` : ''}</div>
+  return `<div class="g-kopf"><div class="t-dh">Gästeliste${liste.length ? ` · ${anzahlText(liste)}` : ''}</div>
       <span class="spacer"></span>
-      ${liste.length ? '<button type="button" class="btn ghost" data-ga="kopieren">Liste kopieren</button>' : ''}
-      <button type="button" class="btn" data-ga="aktualisieren">Aus WhatsApp aktualisieren</button></div>
+      <button type="button" class="btn" data-ga="aktualisieren">Aus WhatsApp aktualisieren</button>
+      ${liste.length ? `<button type="button" class="btn primary" data-ga="kopieren" data-tid="${t.id}">${icon('copy')}Liste kopieren</button>` : ''}</div>
     <div class="g-status ${st.ok ? '' : 'warn'}" data-gstatus>${esc(st.text)}</div>
     ${liste.length ? `<table class="g-t"><thead><tr><th>Name</th><th class="num">Begleitung</th><th>Quelle</th><th></th></tr></thead><tbody>${liste.map(zeile).join('')}</tbody></table>` : '<p class="muted g-leer">Noch keine Gäste für diesen Termin.</p>'}
     <form class="g-neu" data-ga-form>
@@ -503,11 +510,7 @@ async function gaesteAktion(btn) {
     const { error } = await q; if (error) { toast('Löschen fehlgeschlagen: ' + error.message); return; }
     gaeste = gaeste.filter((x) => x.id !== gid); gaesteNeuZeichnen(tid); return;
   }
-  if (art === 'kopieren') {
-    const t = termine.find((x) => x.id === tid), liste = gaesteVon(tid);
-    const text = `Gästeliste ${t.stadt}, ${dmy(t.datum)}\n${liste.map((g) => g.name + (g.begleitung ? ` +${g.begleitung}` : '')).join('\n')}\n\n${liste.length} Einträge, ${personen(liste)} Personen`;
-    await navigator.clipboard.writeText(text); toast('Gästeliste kopiert'); return;
-  }
+  if (art === 'kopieren') { await gaesteKopieren(btn.dataset.tid || tid); return; }
   if (art === 'hinweis-erledigt') {
     const id = btn.dataset.wa;
     const { error } = await sb.from('tour_gaeste_hinweise').update({ erledigt: true }).eq('wa_id', id);
@@ -569,12 +572,25 @@ function renderGaesteSeite() {
   if (!kommend.length) { box.innerHTML = '<div class="empty">Keine kommenden Termine.</div>'; return; }
   if (!gastTermin || !termine.some((t) => t.id === gastTermin)) gastTermin = (kommend.find((t) => gaesteVon(t.id).length) || kommend[0]).id;
   const t = termine.find((x) => x.id === gastTermin);
-  const liste = kommend.slice(0, 40).map((x) => { const n = personen(gaesteVon(x.id)); return `<li><button type="button" data-gast-termin="${x.id}"${x.id === gastTermin ? ' aria-current="true"' : ''}>
-      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n || '–'}</span></button></li>`; }).join('');
+  const liste = kommend.slice(0, 40).map((x) => { const n = personen(gaesteVon(x.id)); return `<li><button type="button" class="g-wahl" data-gast-termin="${x.id}"${x.id === gastTermin ? ' aria-current="true"' : ''}>
+      <span><b>${esc(x.stadt)}</b>${flagge(x.stadt)}<span class="t-sub">${TAGE[weekday(x.datum)].slice(0, 2)}, ${dmy(x.datum)}</span></span><span class="g-n${n ? '' : ' leer'}">${n || '–'}</span></button>${n ? `<button type="button" class="btn ghost icon g-kopie" data-ga="kopieren" data-tid="${x.id}" title="Gästeliste ${esc(x.stadt)} kopieren" aria-label="Gästeliste ${esc(x.stadt)} kopieren">${icon('copy')}</button>` : '<span class="g-kopie"></span>'}</li>`; }).join('');
   box.innerHTML = `${hinweisPanel(true)}
     <div class="g-seite">
       <section class="panel g-termine" aria-label="Termine"><div class="panel-h"><h2>Kommende Termine</h2><span class="sub">Personen</span></div><ul>${liste}</ul></section>
       <section class="panel"><div class="panel-h"><h2>${esc(t.stadt)}${flagge(t.stadt)}</h2><span class="sub">${TAGE[weekday(t.datum)]}, ${dmy(t.datum)}</span></div>
         <div class="panel-b t-gaeste" data-gaeste="${t.id}">${gaesteInhalt(t)}</div></section>
     </div>`;
+}
+
+/** Gästeliste eines Termins als Text in die Zwischenablage (für WhatsApp, Mail oder die Abendkasse). */
+async function gaesteKopieren(tid) {
+  const t = termine.find((x) => x.id === tid), liste = gaesteVon(tid);
+  if (!t || !liste.length) return;
+  const text = `Gästeliste ${t.stadt}, ${TAGE[weekday(t.datum)]} ${dmy(t.datum)}\n\n${liste.map((g) => g.name + (g.begleitung ? ` +${g.begleitung}` : '')).join('\n')}\n\n${anzahlText(liste)}`;
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast(`Gästeliste ${t.stadt} kopiert: ${personen(liste)} Personen`);
 }
