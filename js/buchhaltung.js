@@ -236,11 +236,12 @@ async function klick(e) {
   const d = b.dataset;
   if (b.id === 'bh-hoch') { $('#bh-datei').click(); return; }
   if (b.id === 'bh-foto') { $('#bh-kamera').click(); return; }
+  if (b.id === 'bh-karte') { karteWaehlen(b); return; }
   if (b.id === 'bh-sync') { abgleichen(b); return; }
   if (b.id === 'bh-export') { exportMenue(b); return; }
   if (d.firma) { ui.firma = d.firma; merke(); render(); return; }
   if (d.ansicht) { ui.ansicht = d.ansicht; merke(); render(); return; }
-  if (d.bh === 'auszug') { $('#bh-auszug').click(); return; }
+  if (d.bh === 'auszug') { karteWaehlen(b); return; }
   if (d.bh === 'quellen-neu') { quellen = null; render(); return; }
   if (d.monat) { ui.monat = monatPlus(ui.monat, Number(d.monat)); merke(); render(); return; }
   if (d.liste) { ui.liste = d.liste; merke(); render(); return; }
@@ -828,9 +829,9 @@ function quellenAnsicht() {
   return `
     <section class="panel"><div class="panel-h"><h2>Verbindungen</h2><span class="spacer"></span><button type="button" class="btn ghost sm" data-bh="quellen-neu">Neu prüfen</button></div>
       <ul class="bh-quellen">${QUELLEN.map(zeile).join('')}</ul></section>
-    <section class="panel"><div class="panel-h"><h2>Kreditkarte (American Express)</h2><span class="sub">kommt als PDF-Abrechnung</span><span class="spacer"></span>
+    <section class="panel"><div class="panel-h"><h2>Kreditkarten</h2><span class="sub">Amex, Sparkasse und andere als PDF-Abrechnung</span><span class="spacer"></span>
       <button type="button" class="btn sm" data-bh="auszug">${icon('beleg')}Abrechnung hochladen</button></div>
-      <p class="bh-fuss bh-pad">Für ${esc(FIRMA[ui.firma])}. Claude liest jede Buchung der Abrechnung als eigene Kartenbewegung, danach fehlen dort Belege wie beim Konto. Die Zahlung an die Karte wird mit der Abbuchung auf der Sparkasse verknüpft.</p>
+      <p class="bh-fuss bh-pad">Für ${esc(FIRMA[ui.firma])}. Claude liest jede Buchung der Abrechnung als eigene Kartenbewegung, danach fehlen dort Belege wie beim Konto. Die Sammelabbuchung der Karte auf der Sparkasse wird automatisch als Umbuchung erkannt, damit nichts doppelt zählt.</p>
       ${auszuege.length ? `<ul class="bh-l">${auszuege.map((x) => {
         const eigene = daten.bew.filter((b) => b.auszug_id === x.id), n = eigene.length;
         const bis = eigene.map((b) => b.gebucht_am).sort().pop() || (x.erstellt_am || '').slice(0, 10);
@@ -838,19 +839,28 @@ function quellenAnsicht() {
       }).join('')}</ul>` : ''}
     </section>`;
 }
+// Erst die Firma wählen, dann die Datei: eine Abrechnung soll nie aus Versehen bei der falschen Firma landen
+let auszugFirma = null;
+function karteWaehlen(anker) {
+  popover(anker, `<div class="bh-pop"><h4>Kreditkarten-Abrechnung für …</h4>
+    ${FIRMEN.map(([k, l]) => `<button type="button" class="opt bh-ex" data-v="${k}"><span>${l}<small>PDF der Abrechnung, z. B. Sparkasse oder Amex</small></span></button>`).join('')}</div>`, (v) => {
+    if (!v) return;
+    closePop(); auszugFirma = v; $('#bh-auszug').click();
+  });
+}
 async function auszugHochladen(f) {
   const typ = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : '');
   if (typ !== 'application/pdf') { toast('Bitte die Abrechnung als PDF wählen.'); return; }
   if (f.size > 20 * 1024 * 1024) { toast('Die Datei ist größer als 20 MB.'); return; }
   const hash = await sha256(await f.arrayBuffer());
   if (daten.alle.some((b) => b.sha256 === hash)) { toast('Diese Abrechnung ist schon da.'); return; }
-  const firma = ui.firma;
+  const firma = auszugFirma || ui.firma; auszugFirma = null;
   const zeile = await belegSpeichern(f, typ, hash, null, { firma, ist_auszug: true });
   if (!zeile) return;
   daten.alle.unshift(zeile); daten.auszuege.unshift({ ...zeile, status: 'liest' }); render();
-  toast('Abrechnung hochgeladen, Buchungen werden gelesen …');
+  toast(`Abrechnung für ${FIRMA[firma]} hochgeladen, Buchungen werden gelesen …`);
   const { data, error } = await sb.functions.invoke('buchhaltung', { body: { action: 'kontoauszug', id: zeile.id, firma } });
   await loadBuchhaltung(true);
   if (error || !data?.ok) { toast('Abrechnung ließ sich nicht lesen: ' + (data?.reason || error?.message || 'unbekannt')); return; }
-  toast(`${data.buchungen} Buchungen gelesen${data.neu !== data.buchungen ? `, ${data.neu} davon neu` : ''}`);
+  toast(`${data.karte ? data.karte + ': ' : ''}${data.buchungen} Buchungen gelesen${data.neu !== data.buchungen ? `, ${data.neu} davon neu` : ''}`);
 }
