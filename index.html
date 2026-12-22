@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/kanaele.css?v=54">
   <link rel="stylesheet" href="css/redaktion.css?v=59">
   <link rel="stylesheet" href="css/automationen.css?v=6">
-  <link rel="stylesheet" href="css/buchhaltung.css?v=3">
+  <link rel="stylesheet" href="css/buchhaltung.css?v=6">
   <link rel="stylesheet" href="css/sprache.css?v=4">
 </head>
 <body>
@@ -50,6 +50,7 @@
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M15 4v4h4M8 12h8M8 16h5"/></symbol>
     <symbol id="i-euro" viewBox="0 0 24 24"><path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/></symbol>
     <symbol id="i-beleg" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 011-1h10"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
@@ -349,10 +350,15 @@
     <main class="page" id="view-buchhaltung" data-view="buchhaltung" hidden>
       <div class="page-head"><h1>Buchhaltung</h1><span class="sub" id="bh-stand"></span><span class="spacer"></span>
         <button type="button" class="btn" id="bh-sync">Jetzt abgleichen</button>
+        <button type="button" class="btn" id="bh-export" aria-haspopup="dialog">Für Steuerberaterin</button>
+        <button type="button" class="btn" id="bh-foto"><svg class="i" aria-hidden="true"><use href="#i-cam"/></svg>Foto aufnehmen</button>
         <button type="button" class="btn primary" id="bh-hoch"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Belege hochladen</button>
-        <input type="file" id="bh-datei" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div>
+        <input type="file" id="bh-datei" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden>
+        <input type="file" id="bh-kamera" accept="image/*" capture="environment" hidden>
+        <input type="file" id="bh-auszug" accept="application/pdf" hidden></div>
       <div id="bh-main" aria-live="polite"></div>
       <dialog id="bh-dlg" class="bh-dlg" aria-label="Beleg"></dialog>
+      <dialog id="bh-scan" class="bh-dlg bh-scan-dlg" aria-label="Foto als Scan"></dialog>
     </main>
 
     <!-- Notizen -->

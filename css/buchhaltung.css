@@ -112,3 +112,72 @@ dialog.bh-dlg[open] { display: flex; flex-direction: column; }
   .bh-vorschau iframe { min-height: 380px; }
   #view-buchhaltung .page-head { flex-wrap: wrap; }
 }
+.bh-ex span { display: flex; flex-direction: column; }
+.bh-ex small { color: var(--muted); font-size: 12px; }
+
+/* Foto als Scan */
+dialog.bh-scan-dlg { width: min(640px, calc(100% - 24px)); }
+.bh-scan-b { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 18px 14px; min-height: 0; overflow: auto; }
+.bh-scan-bild { width: 100%; min-height: 320px; max-height: 62vh; display: flex; justify-content: center; align-items: flex-start; background: var(--fill, rgba(0,0,0,.04)); border-radius: 12px; overflow: auto; }
+.bh-scan-bild img { max-width: 100%; height: auto; display: block; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+.bh-scan-bild .empty { margin: auto; padding: 24px; text-align: center; }
+@media (min-width: 768px) { #bh-foto { display: none; } }
+@media (max-width: 767px) { .bh-scan-dlg .bh-dlg-fuss { flex-wrap: wrap; } .bh-scan-dlg .bh-dlg-fuss .spacer { display: none; } .bh-scan-dlg .bh-dlg-fuss .btn { flex: 1 1 auto; } }
+
+.bh-alarm { box-shadow: var(--shadow), inset 0 0 0 1px rgba(200, 120, 30, .35); }
+.bh-alarm .panel-h h2 { color: #9a5a12; }
+.bh-regeln { margin-top: 16px; padding: 0; }
+.bh-regeln summary { display: flex; align-items: center; gap: 8px; padding: 14px 16px; cursor: pointer; list-style: none; font-size: 14px; }
+.bh-regeln summary::-webkit-details-marker { display: none; }
+.bh-regeln summary .cnt { color: var(--muted); font-size: 12px; }
+.bh-regel { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.bh-regel span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bh-regel small { color: var(--muted); }
+
+/* Ansichten: Abgleich, Zahlen, Verbindungen */
+.bh-ansicht { margin-bottom: 14px; }
+.bh-pill.gruen { background: rgba(47, 122, 75, .12); color: #2f7a4b; }
+.bh-konto .bh-pill + .bh-pill { margin-left: 4px; }
+.bh-zahlen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.bh-zahlen .panel, #bh-main > section.panel { overflow: hidden; }
+#bh-main > section.panel { margin-bottom: 16px; }
+#bh-main > section.panel .panel-h { flex-wrap: wrap; }
+#bh-main > section.panel .panel-h h2 { font-size: 15px; }
+#bh-main > section.panel .panel-h .sub { color: var(--muted); font-size: 12.5px; }
+.bh-tab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bh-tab th, .bh-tab td { padding: 9px 16px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.bh-tab thead th { font-size: 12px; font-weight: 500; color: var(--muted); border-top: 0; padding-top: 0; }
+.bh-tab tbody th { text-align: left; font-weight: 500; color: var(--ink-2); }
+.bh-tab td.minus { color: var(--ink); }
+.bh-tab td.plus { color: #2f7a4b; }
+.bh-tab tr.summe th, .bh-tab tr.summe td { font-weight: 700; color: var(--ink); }
+.bh-fuss { font-size: 12.5px; color: var(--muted); margin: 0; padding: 8px 16px 14px; }
+.bh-pad { padding-top: 0; }
+.bh-balkenliste { list-style: none; margin: 0; padding: 4px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.bh-balkenliste li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 96px; align-items: center; gap: 12px; font-size: 13.5px; }
+.bh-balkenliste span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bh-balkenliste > li > i { display: block; height: 8px; border-radius: 8px; background: var(--fill, rgba(0,0,0,.06)); overflow: hidden; }
+.bh-balkenliste > li > i > i { display: block; height: 100%; border-radius: inherit; background: var(--wine); opacity: .75; }
+.bh-balkenliste b { text-align: right; font-weight: 600; }
+.bh-quellen { list-style: none; margin: 0; padding: 0; }
+.bh-quelle { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.bh-quelle > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bh-quelle b { font-size: 14px; }
+.bh-quelle small { font-size: 12.5px; color: var(--muted); }
+.bh-quelle > .bh-pill { flex: none; margin-top: 1px; }
+.bh-lauf { color: var(--ink-2) !important; }
+.bh-wie { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+.bh-wie summary { cursor: pointer; color: var(--wine); font-weight: 600; width: fit-content; }
+.bh-wie ol { margin: 8px 0 6px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.45; }
+.bh-secrets { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.bh-secrets code { font-size: 12px; background: var(--fill, rgba(0,0,0,.05)); border-radius: 6px; padding: 2px 7px; user-select: all; }
+.bh-wie .bh-fuss { padding: 4px 0 0; }
+@media (max-width: 767px) {
+  .bh-zahlen { grid-template-columns: 1fr; }
+  .bh-ansicht { width: 100%; }
+  .bh-ansicht button { flex: 1 0 auto; justify-content: center; }
+  .bh-tab th, .bh-tab td { padding: 9px 12px; }
+  .bh-balkenliste li { grid-template-columns: minmax(0, 1fr) 88px; }
+  .bh-balkenliste > li > i { grid-column: 1 / -1; grid-row: 2; }
+  .bh-quelle { flex-direction: column-reverse; gap: 6px; }
+}
