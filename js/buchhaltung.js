@@ -452,7 +452,7 @@ async function fotoZeigen(datei) {
     <div class="bh-scan-b"><div class="seg" role="group" aria-label="Ansicht">${[['grau', 'Scan'], ['farbe', 'Scan in Farbe'], ['original', 'Original']].map(([k, l]) => `<button type="button" data-scan="${k}" aria-pressed="${k === 'grau'}">${l}</button>`).join('')}</div>
       <div class="bh-scan-bild"><div class="empty">Bereite Scan auf …</div></div>
       <p class="bh-klein">Das Original wird unverändert mitgespeichert. Gelesen und exportiert wird die gewählte Scan-Fassung.</p></div>
-    <div class="bh-dlg-fuss"><button type="button" class="btn ghost" data-scan="neu">Neu aufnehmen</button><span class="spacer"></span><button type="button" class="btn" data-scan="weiter">Speichern und nächstes</button><button type="button" class="btn primary" data-scan="speichern">Speichern</button></div>
+    <div class="bh-dlg-fuss"><button type="button" class="btn ghost" data-scan="neu"><span class="lang">Neu aufnehmen</span><span class="kurz">Neu</span></button><span class="spacer"></span><button type="button" class="btn" data-scan="weiter"><span class="lang">Speichern und nächstes</span><span class="kurz">Noch eins</span></button><button type="button" class="btn primary" data-scan="speichern">Speichern</button></div>
   </div>`;
   if (!dlg.open) dlg.showModal();
   await scanErzeugen('grau');
@@ -461,7 +461,7 @@ async function scanErzeugen(art) {
   const ziel = $('#bh-scan .bh-scan-bild'); if (!ziel || !foto) return;
   foto.ansicht = art;
   $$('#bh-scan .seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.scan === art)));
-  if (art === 'original') { ziel.innerHTML = `<img src="${foto.url}" alt="Originalfoto">`; return; }
+  if (art === 'original') { ziel.innerHTML = `<img src="${foto.url}" alt="Originalfoto">`; format(ziel); return; }
   if (!foto.scans[art]) {
     ziel.innerHTML = '<div class="empty">Bereite Scan auf …</div>';
     try {
@@ -472,7 +472,13 @@ async function scanErzeugen(art) {
       foto.ansicht = 'original'; return;
     }
   }
-  if (foto.ansicht === art) ziel.innerHTML = `<img src="${foto.scans[art].url}" alt="Beleg als Scan">`;
+  if (foto.ansicht === art) { ziel.innerHTML = `<img src="${foto.scans[art].url}" alt="Beleg als Scan">`; format(ziel); }
+}
+// Bildfläche bekommt das Seitenverhältnis des Fotos, so ist das Fenster nie größer als nötig
+function format(ziel) {
+  const img = ziel.querySelector('img'); if (!img) return;
+  const setzen = () => { if (img.naturalWidth) ziel.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`; };
+  if (img.complete) setzen(); else img.addEventListener('load', setzen, { once: true });
 }
 async function scanKlick(e) {
   const b = e.target.closest('[data-scan]'); if (!b || !foto) return;
@@ -527,7 +533,7 @@ async function oeffneBeleg(id) {
         <p class="bh-klein">${irgendwoUnsicher ? 'Gelb markiert: unsicher gelesen, bitte prüfen. ' : ''}Original: ${esc(b.datei_name || '')}</p>
       </div>
     </div>
-    <div class="bh-dlg-fuss"><button type="button" class="btn ghost" data-dlg="neu">Neu auslesen</button><span class="spacer"></span><button type="button" class="btn" data-dlg="zu">Abbrechen</button><button type="button" class="btn primary" data-dlg="speichern">Speichern</button></div>
+    <div class="bh-dlg-fuss"><button type="button" class="btn ghost" data-dlg="neu">Neu auslesen</button><span class="spacer"></span><button type="button" class="btn bh-nur-gross" data-dlg="zu">Abbrechen</button><button type="button" class="btn primary" data-dlg="speichern">Speichern</button></div>
   </form>`;
   dlg.showModal();
   const zeigen = b.scan_pfad || b.datei_pfad;
@@ -734,7 +740,7 @@ function zahlenAnsicht() {
         <table class="bh-tab"><thead><tr><th></th><th>${esc(monatName(ui.monat))}</th><th>${esc(q.name)}</th></tr></thead><tbody>
           <tr><th>Umsatzsteuer</th>${zelle(um.u)}${zelle(uq.u)}</tr>
           <tr><th>Vorsteuer</th>${zelle(-um.v)}${zelle(-uq.v)}</tr>
-          <tr class="summe"><th>${um.z < 0 ? 'Erstattung' : 'Zahllast'}</th>${zelle(um.z)}${zelle(uq.z)}</tr></tbody></table>
+          <tr class="summe"><th>Ans Finanzamt</th>${[um, uq].map((x) => x.z < 0 ? `<td class="num plus">${eur.format(-x.z)} <small class="bh-erst">zurück</small></td>` : zelle(x.z)).join('')}</tr></tbody></table>
         ${um.ohne || uq.ohne ? `<p class="bh-fuss">${uq.ohne} ${uq.ohne === 1 ? 'Beleg' : 'Belege'} im Quartal ohne Steuerbetrag oder in Fremdwährung, nicht mitgerechnet.</p>` : ''}
         ${!uq.n ? '<p class="bh-fuss">Noch keine gelesenen Belege in diesem Quartal.</p>' : ''}</section>
     </div>

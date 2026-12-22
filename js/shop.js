@@ -1,4 +1,4 @@
-// Seite „Shop“: die beiden Shopify-Shops getrennt (je ein Unterreiter). Tageszahlen aus shop_tage,
+// Seite „Shop“: oben beide Shops zusammen, darunter je Shop ein Unterreiter mit den Details. Tageszahlen aus shop_tage,
 // verkaufte Produkte aus shop_produkt_tage (beides von der Edge Function shopify-sync, ohne Kundendaten).
 // Laufende Meta-Anzeigen mit ROI über die DB-Funktion shop_werbung (Edge Function shop-werbung).
 import { today, addDays, diffDays, dmy, dm, nf, esc, icon, $ } from './util.js';
@@ -48,6 +48,7 @@ export async function loadShop() {
     const sync = Object.fromEntries((s.data || []).map((x) => [x.quelle.replace('shopify-', ''), x]));
     diagramme.clear();
     $('#shop-body').innerHTML = `${kurzHtml(z.data || [], heute, sync)}
+      <div class="s-details"><h2 class="s-details-h">Einzelner Shop im Detail</h2><div data-subnav-ort></div></div>
       <div class="board-bar"><div class="seg" role="group" aria-label="Zeitraum">${PRESETS.map(([k, l]) => `<button type="button" data-sp="${k}" aria-pressed="${S.preset === k}">${l}</button>`).join('')}</div></div>
       ${SHOPS.map(([k, name, domain]) => shopHtml(k, name, domain, (t.data || []).filter((r) => r.shop === k), (p.data || []).filter((r) => r.shop === k), sync[k], von, bis, tage, { zeilen: (w.data || []).filter((r) => r.shop === k), fehler: w.error?.message, sync: sync['shop-werbung'], alt: sync['shop-werbung-alt'] })).join('')}`;
     for (const [k, o] of diagramme) saeulenDiagramm($(`#shop-chart-${k}`), o);
@@ -65,7 +66,7 @@ function kurzHtml(zeilen, heute, sync) {
     return `<td class="num"><b>${eur.format(l.reduce((a, r) => a + Number(r.gesamt), 0))}</b><small>${nf.format(n)} <span class="lang">${n === 1 ? 'Bestellung' : 'Bestellungen'}</span><span class="kurz">Best.</span></small></td>`;
   };
   const staende = da.map(([k]) => sync[k]?.letzter_lauf).filter(Boolean).sort();
-  return `<section class="panel s-kurz"><div class="panel-h"><h2>Bestellungen und Umsatz</h2><span class="sub">${staende.length ? `Stand ${new Date(staende[0]).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' })}, stündlich neu` : ''}</span></div>
+  return `<section class="panel s-kurz"><div class="panel-h"><h2>Beide Shops auf einen Blick</h2><span class="sub">${staende.length ? `Stand ${new Date(staende[0]).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short', timeStyle: 'short' })}, stündlich neu` : ''}</span></div>
     <table class="t"><thead><tr><th><span class="sr">Zeitraum</span></th>${da.map(([, name]) => `<th class="num">${name}</th>`).join('')}${da.length > 1 ? '<th class="num">Zusammen</th>' : ''}</tr></thead>
     <tbody>${zeitraum.map(([l, von, bis]) => `<tr><th scope="row">${l}</th>${da.map(([k]) => zelle(von, bis, k)).join('')}${da.length > 1 ? zelle(von, bis) : ''}</tr>`).join('')}</tbody></table></section>`;
 }

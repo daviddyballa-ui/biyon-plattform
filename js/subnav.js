@@ -1,6 +1,7 @@
 // Untermenü für lange Seiten: Bereiche mit data-sub="Name" werden zu Reitern direkt unter der Überschrift.
 // Gezeigt wird immer nur ein Bereich. Die Auswahl steht in der Adresse (#tour/gaestelisten) und wird je Seite gemerkt.
 // Elemente ohne data-sub (Überschrift, Zeitraumwahl) bleiben immer sichtbar. data-sub-pos legt die Reihenfolge fest.
+// Steht auf der Seite ein Platzhalter [data-subnav-ort], kommen die Reiter dorthin statt unter die Überschrift.
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const merk = (v) => 'biyon.sub.' + v;
 const beobachtet = new WeakSet();
@@ -29,7 +30,9 @@ export function subnav(view) {
     if (!reiter.some((r) => r.l === l)) reiter.push({ l, s: slug(l), pos: Number(el.dataset.subPos ?? 50) + reiter.length / 100 });
   }
   reiter.sort((a, b) => a.pos - b.pos);
-  let bar = view.querySelector(':scope > .subnav');
+  const ort = view.querySelector('[data-subnav-ort]');
+  let bar = ort ? ort.querySelector(':scope > .subnav') : view.querySelector(':scope > .subnav');
+  if (ort) view.querySelector(':scope > .subnav')?.remove();
   if (reiter.length < 2) { bar?.remove(); teile.forEach((el) => el.classList.remove('sub-aus')); return; }
   const gewuenscht = aktuellerSub(name);
   const aktiv = (reiter.find((r) => r.s === gewuenscht) || reiter[0]).s;
@@ -39,7 +42,7 @@ export function subnav(view) {
     bar.className = 'subnav';
     bar.setAttribute('aria-label', 'Bereiche dieser Seite');
     const kopf = view.querySelector(':scope > .page-head');
-    if (kopf) kopf.after(bar); else view.prepend(bar);
+    if (ort) ort.append(bar); else if (kopf) kopf.after(bar); else view.prepend(bar);
     signatur.delete(view);
   }
   if (signatur.get(view) !== sig) {
@@ -58,7 +61,7 @@ function passend(bar) {
   bar.classList.remove('eng');
   if (handy.matches && bar.clientWidth) bar.classList.toggle('eng', [...bar.querySelectorAll('a')].some((a) => a.scrollWidth > a.clientWidth + 1) || bar.scrollWidth > bar.clientWidth + 1);
 }
-addEventListener('resize', () => document.querySelectorAll('.page:not([hidden]) > .subnav').forEach(passend));
+addEventListener('resize', () => document.querySelectorAll('.page:not([hidden]) .subnav').forEach(passend));
 
 /** Beim Klick auf einen Reiter: merken, anzeigen, nach oben. */
 export function subWaehlen(view, s) {

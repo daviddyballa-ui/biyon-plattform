@@ -1267,3 +1267,20 @@ a.btn, a.btn:hover { text-decoration: none; }
   .wm-auf li { font-size: 13.5px; }
   .wm-termine li { font-size: 13px; }
 }
+
+/* Shop: Reiter für die Einzelansicht stehen unter dem gemeinsamen Überblick */
+.s-details { scroll-margin-top: 84px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0 12px; }
+.s-details-h { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.s-details .subnav { position: static; margin: 0; padding-bottom: 0; border-bottom: 0; }
+@media (max-width: 760px) { .s-details { flex-direction: column; align-items: stretch; } }
+
+/* Touch: kleine Bedienelemente bekommen eine größere Tippfläche, ohne dass sich das Layout verschiebt */
+@media (pointer: coarse) {
+  .cb { width: 20px; height: 20px; }
+  .cb:checked::after { width: 10px; height: 5px; }
+  :is(.card-more, .tagdel, #wp-week .wp-griff, .nl-open, .x.geplant) { position: relative; }
+  :is(.card-more, .tagdel, #wp-week .wp-griff)::after { content: ""; position: absolute; inset: -10px; }
+  .nl-open::after { content: ""; position: absolute; inset: -12px -4px; }
+}
+/* Leere Untertitel nehmen keinen Platz weg (sonst rutscht der erste Knopf am Handy nach rechts) */
+.page-head > .sub:empty { display: none; }

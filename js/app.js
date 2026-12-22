@@ -181,7 +181,14 @@ function route() {
   $('#kein-bereich').hidden = !!v;
   if (!v) return;
   // Nur der Unterpunkt hat sich geändert: Seite nicht neu laden
-  if (v === aktuelleSeite && loaded.has(v)) { if (sub) subWaehlen(v, sub); window.scrollTo(0, 0); return; }
+  if (v === aktuelleSeite && loaded.has(v)) {
+    if (sub) subWaehlen(v, sub);
+    // Stehen die Reiter weiter unten (z. B. Shop unter dem Überblick), bleibt die Seite an dieser Stelle
+    const ort = document.querySelector(`[data-view="${v}"] [data-subnav-ort]`);
+    if (!ort) window.scrollTo(0, 0);
+    else if (ort.getBoundingClientRect().top < 0) ort.scrollIntoView({ block: 'start' });
+    return;
+  }
   aktuelleSeite = v;
   if (sub) localStorage.setItem('biyon.sub.' + v, sub);
   $$('[data-view]').forEach((el) => { el.hidden = el.dataset.view !== v; });
