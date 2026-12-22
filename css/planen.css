@@ -78,13 +78,15 @@ img.gp-pv { background: var(--bg-2); }
 .gp-cap { position: relative; }
 .gp-cap textarea { width: 100%; height: auto; min-height: 104px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
 .gp-count { margin-left: auto; text-align: right; font-size: 11.5px; color: var(--muted); }
-.gp-cap-fuss { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 4px; }
+.gp-cap-fuss { display: flex; align-items: center; gap: 8px; min-height: 18px; margin-top: 2px; }
 .gp-cap-fuss #gp-ki:empty { display: none; }
 .gp-count.nah { color: #9a6a1f; }
 .gp-count.over { color: var(--down); font-weight: 600; }
 
 /* Zeitpunkt */
-.gp-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.gp-wann { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.gp-wann > .gp-hint { flex-basis: 100%; margin: 0; }
+.gp-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-when .input { width: 150px; }
 .gp-when input[type="time"] { width: 110px; }
 .gp-when .gp-hint { margin: 0; }

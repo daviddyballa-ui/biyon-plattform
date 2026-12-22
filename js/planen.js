@@ -693,7 +693,7 @@ function zeichneExtra() {
       <span class="gp-hint">Der Text oben wird zur Beschreibung.</span></div></div>` : ''}
     ${mitThreads() && !s.row ? `<div class="gp-row gp-top"><label class="gp-l" for="gp-th-text">Threads</label><div class="gp-cap">
       ${nurThreads() ? '' : `<textarea class="input gp-kurz" id="gp-th-text" rows="3" maxlength="${MAX_THREADS}" placeholder="Eigener Text für Threads. Leer lassen, dann gilt der Text oben.">${esc(s.threadsText)}</textarea><div class="gp-count num" id="gp-th-n">${s.threadsText.length} / ${MAX_THREADS}</div>`}
-      <span class="gp-hint">Threads bekommt nur den Text, ohne Bild oder Video. Nach dem Planen lässt er sich noch verschieben oder löschen.</span></div></div>` : ''}`;
+      <span class="gp-hint">Threads bekommt nur den Text, ohne Bild oder Video. Nach dem Planen lässt er sich noch verschieben oder löschen.</span></div></div>` : ''}`.trim(); // leer = ausgeblendet, sonst entsteht eine Lücke
 }
 
 function zeichnePlattformen() {
@@ -795,6 +795,7 @@ function zeichneZaehler() {
 
 function zeichneWann() {
   const box = $('#gp-wann', dlg); if (!box || !s) return;
+  box.className = 'gp-wann';
   box.innerHTML = `
     <div class="seg" role="group" aria-labelledby="gp-wann-l">
       <button type="button" data-wann="zeit" aria-pressed="${!s.sofort}">Zeitpunkt</button>

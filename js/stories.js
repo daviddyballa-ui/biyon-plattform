@@ -146,6 +146,7 @@ function zeichneListe() {
 function zeichneVoll() { const b = $('#st-voll', dlg); if (b && s) b.innerHTML = s.voll ? `<div class="note gp-note err" style="margin-top:10px">${icon('info')}<span>So viele Sticker passen nicht untereinander. Bitte einen entfernen oder den Text kleiner machen.</span></div>` : ''; }
 function zeichneWann() {
   const b = $('#st-wann', dlg); if (!b || !s) return;
+  b.className = 'gp-wann';
   b.innerHTML = `<div class="seg" role="group" aria-labelledby="st-wann-l"><button type="button" data-wann="zeit" aria-pressed="${!s.sofort}">Zeitpunkt</button><button type="button" data-wann="sofort" aria-pressed="${s.sofort}">Sofort posten</button></div>
     ${s.sofort ? '<p class="gp-hint">Geht direkt nach dem Klick auf „Jetzt posten“ raus.</p>' : `<div class="gp-when"><label class="sr" for="st-datum">Datum</label><input type="date" class="input num" id="st-datum" value="${esc(s.datum)}" min="${today()}"><label class="sr" for="st-zeit">Uhrzeit</label><input type="time" class="input num" id="st-zeit" value="${esc(s.zeit)}" step="300"><span class="gp-hint">Uhrzeit in Deutschland</span></div>`}`;
 }
