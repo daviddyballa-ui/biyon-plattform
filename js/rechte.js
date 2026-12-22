@@ -22,6 +22,7 @@ export const BEREICHE = [
     ['retreats', 'Retreats', 'mit Namen der Interessenten und Umsatz', true],
     ['shop', 'Shop', 'Bestellungen und Umsatz', true],
     ['posten', 'Offene Posten', 'Rechnungen und Kontoeingänge', true],
+    ['buchhaltung', 'Buchhaltung', 'Belege und Kontobewegungen beider Firmen, Abgleich', true],
   ]],
 ];
 
