@@ -1,0 +1,78 @@
+/* Handy-Schicht, wird als letztes geladen.
+   Regeln nach mobile-native: Fehler der Plattform-Ebene (Höhe, Scrollen, Tippen), nicht Gestaltung. */
+
+/* ---------- Tippen ---------- */
+/* Kein grauer Blitz beim Tippen; jeder Knopf hat eigenes :active */
+html { -webkit-tap-highlight-color: transparent; }
+/* Kein 300-ms-Warten auf Doppeltipp */
+a, button, summary, label, select, [role="button"], .btn { touch-action: manipulation; }
+/* Langes Drücken markiert keine Knopf-Beschriftung */
+button, [role="button"], .btn, .seg button, .side .tabs a, .subnav a { -webkit-user-select: none; user-select: none; }
+
+/* ---------- Höhe: 100vh ist auf dem iPhone höher als der sichtbare Bereich ---------- */
+@supports (height: 100dvh) {
+  body { min-height: 100dvh; }
+  .login { min-height: 100dvh; }
+  .mail-dlg, .gp-dlg { max-height: calc(100dvh - 32px); }
+  .gp-form { max-height: calc(100dvh - 34px); }
+  .notiz-layout .proj-side { max-height: calc(100dvh - 48px); }
+  .notiz-paper { min-height: calc(100dvh - 120px); }
+}
+
+/* ---------- Fenster (Dialoge) ---------- */
+/* Seite dahinter bleibt stehen, solange ein Fenster oder die Navigation offen ist */
+html:has(dialog[open]:modal) { overflow: hidden; }
+@media (max-width: 1179px) { html:has(.side[data-auf]) { overflow: hidden; } }
+/* Scrollen im Fenster läuft nicht auf die Seite dahinter über */
+dialog, .gp-body, .mail-b, .bh-dlg-b, .fe-dlg .bd, .cmdk-liste { overscroll-behavior: contain; }
+
+@media (max-width: 560px) {
+  /* Jedes Fenster passt in den sichtbaren Bereich und scrollt in sich */
+  dialog:not(.cmdk) { width: calc(100% - 16px); max-width: none; max-height: calc(100dvh - 16px); margin: auto; }
+  .tafel-dlg, .ia-dlg { overflow-y: auto; }
+  .gp-form { max-height: calc(100dvh - 18px); }
+  .mail-frame { height: 50dvh; min-height: 260px; }
+  /* Planungsfenster: Schließen geht über das X, so passen die zwei Knöpfe in eine Reihe */
+  .gp-f [data-act="abbrechen"], .gp-f > .spacer { display: none; }
+  .gp-f > .btn { flex: 1; justify-content: center; }
+}
+
+/* ---------- Touch-Geräte ---------- */
+@media (pointer: coarse) {
+  /* iPhone zoomt in Felder unter 16px hinein und nicht wieder heraus */
+  input, textarea, select, .input, .select { font-size: 16px; }
+  /* Festes Hintergrundbild ruckelt beim Scrollen */
+  body { background-attachment: scroll; }
+}
+
+/* ---------- Lange Bereiche kürzer machen ---------- */
+.kuerzen-mehr { display: none; }
+@media (max-width: 760px) {
+  /* Übersicht: Beiträge und Planung als Reihe zum Wischen statt vier großer Kacheln untereinander */
+  .v-reihe {
+    position: relative; /* sonst ragen versteckte Beschriftungen (.sr) aus der Reihe und machen die Seite breit */
+    display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin-inline: -4px; padding: 0 4px 4px; scroll-padding-inline: 4px;
+  }
+  .v-reihe::-webkit-scrollbar { display: none; }
+  .v-reihe > li { flex: 0 0 42%; min-width: 0; scroll-snap-align: start; }
+
+  /* Threads: die Wochentage nebeneinander zum Wischen, der nächste Tag schaut hervor */
+  .th-woche {
+    position: relative;
+    display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    scroll-padding-inline: 12px;
+  }
+  .th-woche::-webkit-scrollbar { display: none; }
+  .th-woche > .th-tag { flex: 0 0 86%; scroll-snap-align: start; }
+
+  /* Redaktionsplan: Datum bleibt beim seitlichen Schieben links stehen */
+  .rp td.d, .rp th:first-child { position: sticky; left: 0; box-shadow: 1px 0 0 var(--line-2); }
+  .rp td.d { z-index: 2; background: var(--panel, #fff); padding-inline: 8px; width: auto; }
+  .rp th:first-child { z-index: 3; }
+  .rp tr.today td.d { background: #fbf1f3; }
+
+  /* Gekürzte Listen (js/kuerzen.js) */
+  [data-gekuerzt] > :nth-child(n + 9) { display: none; }
+  .kuerzen-mehr { display: block; width: calc(100% - 32px); margin: 8px 16px 14px; }
+}

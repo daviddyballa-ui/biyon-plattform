@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <!-- Nur eigener Code darf laufen, Daten gehen nur an die eigene Datenbank und die Upload-Speicher. Fremde Bausteine liegen in js/vendor. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://mlbkyecjrsmefubnkbxt.supabase.co wss://mlbkyecjrsmefubnkbxt.supabase.co https://storrito.t3.storage.dev https://scheduled-temp-images.s3.eu-central-1.amazonaws.com; worker-src 'self'; frame-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f9f0e7">
   <title>Biyon Plattform</title>
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/automationen.css?v=6">
   <link rel="stylesheet" href="css/buchhaltung.css?v=12">
   <link rel="stylesheet" href="css/sprache.css?v=4">
+  <link rel="stylesheet" href="css/mobil.css?v=1">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -477,5 +478,6 @@
   </dialog>
 
   <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/kuerzen.js"></script>
 </body>
 </html>
