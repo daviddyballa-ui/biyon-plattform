@@ -12,7 +12,7 @@
 .ia-nav { flex: none; width: 196px; padding-top: 8px; display: flex; flex-direction: column; gap: 2px; }
 .ia-nav button { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 500 14px/20px var(--font); cursor: pointer; text-align: left; }
 .ia-nav button .i { width: 16px; height: 16px; color: var(--mut); }
-.ia-nav button:hover { background: var(--fill); }
+@media (hover: hover) and (pointer: fine) { .ia-nav button:hover { background: var(--fill); } }
 /* wie die Hauptnavigation links: aktiver Eintrag als helle Fläche */
 .ia-nav button[aria-current="page"] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
 .ia-nav button[aria-current="page"] .i { color: var(--ink); }
@@ -21,7 +21,7 @@
 .ia-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 42px; margin: 0 0 20px; flex-wrap: wrap; }
 .ia-h h2 { font-size: 22px; line-height: 32px; font-weight: 700; letter-spacing: -.01em; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ia-h h2 button { border: 0; background: none; padding: 0; font: inherit; color: var(--mut); cursor: pointer; }
-.ia-h h2 button:hover { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .ia-h h2 button:hover { color: var(--ink); } }
 .ia-h .rechts { display: flex; gap: 8px; align-items: center; }
 
 /* LIVE oben: wie viele Automationen gerade laufen */
@@ -53,7 +53,8 @@
 .ia-cols, .ia-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 36px 64px 64px 120px 32px; column-gap: 20px; align-items: center; }
 .ia-cols { font-size: 12px; line-height: 16px; color: var(--mut); padding: 0 24px 10px; }
 .ia-cols button { border: 0; background: none; padding: 0; font: inherit; color: var(--mut); cursor: pointer; text-align: left; }
-.ia-cols button:hover, .ia-cols button.on { color: var(--ink); }
+.ia-cols button.on { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .ia-cols button:hover { color: var(--ink); } }
 .ia-cols .r { text-align: right; justify-self: end; }
 .ia-cols > :nth-child(2), .ia-row > .nmc, .ia-row > .trg { margin-left: -8px; }
 .ia-row { row-gap: 12px; border-radius: 14px; padding: 20px 24px; margin-bottom: 12px; background: var(--panel); box-shadow: var(--surface-shadow, var(--shadow)); }
@@ -63,7 +64,7 @@
 .ia-row[data-id] .trg, .ia-row[data-id] .sub { cursor: pointer; }
 .ia-row .nm { display: flex; align-items: center; min-width: 0; border: 0; background: none; padding: 0; font: 600 16px/20px var(--font); color: var(--ink); cursor: pointer; text-align: left; }
 .ia-row .nm span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ia-row .nm:hover span:last-child { color: var(--pri); }
+@media (hover: hover) and (pointer: fine) { .ia-row .nm:hover span:last-child { color: var(--pri); } }
 .ia-row .trg { font-size: 12.5px; line-height: 20px; color: var(--mut); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ia-row .trg small { font-size: inherit; }
 .ia-row .trg i { font-style: italic; }
@@ -84,7 +85,7 @@ dialog.ia-dlg::backdrop { background: rgba(0,0,0,.45); }
 .ia-dlg .hd h2 { font-size: 18px; margin: 0; }
 .ia-tpl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 20px; }
 .ia-tpl button { display: block; width: 100%; height: 100%; margin: 0; text-align: left; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 14px; font: 600 14px var(--font); cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
-.ia-tpl button:hover { background: var(--hover); border-color: var(--line-2); }
+@media (hover: hover) and (pointer: fine) { .ia-tpl button:hover { background: var(--hover); border-color: var(--line-2); } }
 .ia-tpl small { display: block; color: var(--mut); font-weight: 400; font-size: 12px; line-height: 16px; margin-top: 6px; }
 .ia-tpl .em { font-size: 22px; display: block; margin-bottom: 8px; }
 .ia-dlg .bd { padding: 16px 20px 20px; }
@@ -149,7 +150,7 @@ dialog.ia-dlg::backdrop { background: rgba(0,0,0,.45); }
 .ia-tbl td { padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
 .ia-tbl .r { text-align: right; }
 .ia-tbl td button { display: block; border: 0; background: none; padding: 0; font: 600 13.5px var(--font); color: var(--ink); cursor: pointer; text-align: left; }
-.ia-tbl td button:hover { color: var(--pri); }
+@media (hover: hover) and (pointer: fine) { .ia-tbl td button:hover { color: var(--pri); } }
 .ia-tbl td small { color: var(--mut); font-size: 12px; }
 
 @media (max-width: 1100px) {
@@ -163,7 +164,7 @@ dialog.ia-dlg::backdrop { background: rgba(0,0,0,.45); }
   .ia-nav { width: 100%; flex-direction: row; gap: 2px; padding: 4px; margin: 0 0 16px; border-radius: 18px; overflow-x: auto; scrollbar-width: none; background: rgba(120, 90, 60, .085); box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .07); }
   .ia-nav button { flex: 1 0 auto; justify-content: center; height: auto; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
   .ia-nav button .i { display: none; }
-  .ia-nav button:hover { background: rgba(255, 253, 249, .6); }
+  @media (hover: hover) and (pointer: fine) { .ia-nav button:hover { background: rgba(255, 253, 249, .6); } }
   .ia-nav button[aria-current="page"] { background: var(--glass-strong); color: var(--foreground); font-weight: 600; box-shadow: var(--glass-edge), 0 2px 8px -3px rgba(60, 40, 20, .18); }
   .ia-h h2 { font-size: 19px; line-height: 28px; }
   .ia-f .srch { grid-column: 1 / -1; }
@@ -202,7 +203,8 @@ body:has(.fe) .as-fab { display: none; }
 .fe-top .st-b { margin: 0 0 0 4px; }
 .fe-top .sep { display: grid; color: var(--pri); }
 .fe-top .nm { flex: 0 1 auto; min-width: 60px; max-width: 40vw; width: auto; margin: 0; border: 1px solid transparent; border-radius: 8px; background: none; font: 500 14px var(--font); color: var(--ink); padding: 6px 4px; text-overflow: ellipsis; }
-.fe-top .nm:hover, .fe-top .nm:focus { border-color: var(--line-2); background: var(--panel); outline: none; }
+.fe-top .nm:focus { border-color: var(--line-2); background: var(--panel); outline: none; }
+@media (hover: hover) and (pointer: fine) { .fe-top .nm:hover { border-color: var(--line-2); background: var(--panel); outline: none; } }
 .fe-top .pen { display: grid; color: var(--mut); margin: 0 6px 0 -4px; cursor: text; }
 .fe-top .sp { flex: 1; }
 .fe-top .saved { color: var(--mut); font-size: 12px; white-space: nowrap; }
@@ -221,7 +223,7 @@ body:has(.fe) .as-fab { display: none; }
 .fe-km .kmv { display: block; max-width: 100%; margin: 8px 0 20px; }
 .fe-km .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fe-km .tile { position: relative; display: block; width: 100%; min-height: 96px; margin: 0; padding: 12px 14px; text-align: left; background: var(--fill, var(--bg-2)); color: var(--ink); border: 0; border-radius: var(--radius, 16px); font: 400 14px var(--font); cursor: pointer; transition: background-color .15s ease; }
-.fe-km .tile:hover { background: var(--fill-hover, var(--line)); }
+@media (hover: hover) and (pointer: fine) { .fe-km .tile:hover { background: var(--fill-hover, var(--line)); } }
 .fe-km .lb { display: block; color: var(--mut); font-size: 14px; line-height: 20px; }
 .fe-km .v { display: block; font-size: 24px; line-height: 36px; font-weight: 700; margin-top: 10px; font-variant-numeric: tabular-nums; padding-right: 20px; }
 .fe-km .v small { font-size: 14px; font-weight: 400; margin-left: 6px; }
@@ -305,7 +307,7 @@ dialog.fe-dlg::backdrop { background: rgba(0,0,0,.45); }
 .pt { position: absolute; right: -21px; top: 50%; margin-top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--elev); border: 2px solid var(--mut); cursor: crosshair; z-index: 1; }
 .pt::after { content: ""; position: absolute; inset: -9px; }
 .pt.on { background: var(--mut); }
-.pt:hover { border-color: var(--pri); background: var(--pri); }
+@media (hover: hover) and (pointer: fine) { .pt:hover { border-color: var(--pri); background: var(--pri); } }
 .bt .pt { right: -31px; }
 .qr .pt { right: -27px; }
 .ft .pt { position: relative; right: -9px; top: auto; margin: 0; }

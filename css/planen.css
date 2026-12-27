@@ -6,9 +6,9 @@
   font: inherit; font-size: 12px; text-align: left; color: var(--ink-2);
   background: #f0f0f1; border: 0; border-radius: 6px; padding: 4px 7px; line-height: 1.35; cursor: pointer;
 }
-.ext .gp-chip:hover { background: #e8e8ea; }
+@media (hover: hover) and (pointer: fine) { .ext .gp-chip:hover { background: #e8e8ea; } }
 .ext .gp-chip.geplant { background: #e9efe6; }
-.ext .gp-chip.geplant:hover { background: #dfe8db; }
+@media (hover: hover) and (pointer: fine) { .ext .gp-chip.geplant:hover { background: #dfe8db; } }
 .ext .gp-chip.entwurf { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); }
 .ext .gp-chip.fehler { background: #f7e2de; color: var(--down); }
 .ext .gp-chip.fehler small { color: var(--down); }
@@ -101,9 +101,9 @@ img.gp-pv { background: var(--bg-2); }
 /* Fuß */
 .gp-f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
 .gp-danger-text { color: var(--down); }
-.gp-danger-text:hover { color: var(--down); background: #fbefec; }
+@media (hover: hover) and (pointer: fine) { .gp-danger-text:hover { color: var(--down); background: #fbefec; } }
 .btn.gp-danger { background: var(--down); border-color: var(--down); color: #fff; }
-.btn.gp-danger:hover { background: #8d3024; color: #fff; }
+@media (hover: hover) and (pointer: fine) { .btn.gp-danger:hover { background: #8d3024; color: #fff; } }
 .gp-confirm { font-size: 12.5px; color: var(--down); }
 
 @media (max-width: 560px) {
@@ -127,7 +127,7 @@ img.gp-pv { background: var(--bg-2); }
   background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px;
   transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease, transform .16s var(--ease-out, ease-out);
 }
-.gp-pfb:hover:not(:disabled) { border-color: var(--muted); }
+@media (hover: hover) and (pointer: fine) { .gp-pfb:hover:not(:disabled) { border-color: var(--muted); } }
 .gp-pfb:active:not(:disabled) { transform: scale(.97); }
 .gp-pfb.an { background: #fff; border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 1px var(--ink), 0 6px 16px -10px rgba(40, 24, 14, .45); }
 .gp-pfb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -170,7 +170,7 @@ img.gp-pv { background: var(--bg-2); }
 .gp-kar-w { position: absolute; right: 6px; bottom: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e0a43a; box-shadow: 0 0 0 2px rgba(255, 255, 255, .8); }
 .gp-kar-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; background: rgba(20, 14, 10, .55); cursor: pointer; }
 .gp-kar-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
-.gp-kar-x:hover { background: rgba(20, 14, 10, .8); }
+@media (hover: hover) and (pointer: fine) { .gp-kar-x:hover { background: rgba(20, 14, 10, .8); } }
 .gp-kar-x:disabled { opacity: .4; cursor: default; }
 
 /* Caption-Vorschlag */

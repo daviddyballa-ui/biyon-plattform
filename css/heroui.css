@@ -65,19 +65,19 @@ body { background: var(--background); color: var(--foreground); letter-spacing: 
   font-size: 13.5px; font-weight: 500;
   transition: background-color 100ms var(--ease-out), color 100ms ease, box-shadow 100ms ease, transform 160ms var(--ease-out);
 }
-.btn:hover { background: var(--default-hover); border-color: transparent; color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--default-hover); border-color: transparent; color: var(--foreground); } }
 .btn:active { background: var(--default-hover); }
 .btn.primary { background: var(--accent); color: #fff; }
-.btn.primary:hover { background: var(--accent-hover); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .btn.primary:hover { background: var(--accent-hover); color: #fff; } }
 .btn.ghost { background: transparent; }
-.btn.ghost:hover { background: var(--default); }
+@media (hover: hover) and (pointer: fine) { .btn.ghost:hover { background: var(--default); } }
 .btn.icon { width: 36px; padding: 0; }
 .btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
 .btn.sm.icon { width: 32px; padding: 0; }
 .btn.danger, .btn.gp-danger { background: var(--danger); color: #fff; }
-.btn.danger:hover, .btn.gp-danger:hover { background: color-mix(in oklab, var(--danger) 90%, #000 10%); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .btn.danger:hover, .btn.gp-danger:hover { background: color-mix(in oklab, var(--danger) 90%, #000 10%); color: #fff; } }
 .btn.ghost-danger { background: transparent; color: var(--down); }
-.btn.ghost-danger:hover { background: var(--danger-soft); }
+@media (hover: hover) and (pointer: fine) { .btn.ghost-danger:hover { background: var(--danger-soft); } }
 
 /* ---------- Felder: weiß, ohne Rand, feiner Ring ---------- */
 .input, .select {
@@ -102,13 +102,13 @@ body { background: var(--background); color: var(--foreground); letter-spacing: 
 /* ---------- Segmente: HeroUI-Tabs mit Spur und weißer Auswahl ---------- */
 .seg { border: 0; background: var(--fill); border-radius: 20px; padding: 3px; gap: 0; }
 .seg button { height: 30px; padding: 0 14px; border-radius: 999px; color: var(--muted); font-size: 13px; }
-.seg button:hover { background: transparent; color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .seg button:hover { background: transparent; color: var(--foreground); } }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
 
 /* Unterbereiche: gleiche Sprache wie die Segmente */
 .subnav { border-bottom: 0; gap: 2px; background: var(--background); }
 .subnav a { padding: 7px 14px; color: var(--muted); }
-.subnav a:hover { background: var(--fill); color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .subnav a:hover { background: var(--fill); color: var(--foreground); } }
 .subnav a[aria-current] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
 
 /* ---------- Karten ---------- */
@@ -126,12 +126,12 @@ table.t th { background: var(--surface-secondary); border-bottom: 0; padding: 9p
 table.t th:first-child { border-radius: 12px 0 0 12px; }
 table.t th:last-child { border-radius: 0 12px 12px 0; }
 table.t td { padding: 10px 12px; border-bottom-color: color-mix(in oklab, var(--separator) 70%, transparent); }
-table.t tbody tr:hover td { background: color-mix(in oklab, var(--default) 50%, transparent); }
+@media (hover: hover) and (pointer: fine) { table.t tbody tr:hover td { background: color-mix(in oklab, var(--default) 50%, transparent); } }
 
 /* ---------- Schwebendes: Popover, Dialoge, Meldungen, Suche ---------- */
 .pop { border: 0; border-radius: 20px; box-shadow: var(--overlay-shadow); padding: 8px; }
 .pop .opt { border-radius: 12px; padding: 7px 8px; }
-.pop .opt:hover { background: var(--fill); }
+@media (hover: hover) and (pointer: fine) { .pop .opt:hover { background: var(--fill); } }
 dialog:not(.cmdk) { border: 0; border-radius: var(--radius-card); box-shadow: var(--overlay-shadow); }
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .toast { border: 0; border-radius: 16px; box-shadow: var(--overlay-shadow); }
@@ -140,9 +140,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 /* ---------- Seitenleiste ---------- */
 .side { background: var(--background); border-right: 0; }
 .side-search { border: 0; border-radius: var(--radius-field); background: var(--surface); box-shadow: var(--field-shadow); }
-.side-search:hover { color: var(--ink-2); }
+@media (hover: hover) and (pointer: fine) { .side-search:hover { color: var(--ink-2); } }
 .side .tabs a { border-radius: 12px; }
-.side .tabs a:hover { background: var(--fill); }
+@media (hover: hover) and (pointer: fine) { .side .tabs a:hover { background: var(--fill); } }
 .side .tabs a[aria-current="page"] { background: var(--surface); color: var(--foreground); box-shadow: var(--surface-shadow); }
 .side .tabs a[aria-current="page"] svg { color: var(--accent); }
 .side-fuss { border-top-color: var(--separator); }
@@ -214,12 +214,12 @@ dialog::backdrop { background: rgba(40, 24, 14, .28); -webkit-backdrop-filter: b
 
 /* Hauptbutton: ruhige Fläche in warmem Schwarzbraun, ohne Verlauf und Glanz. Weinrot bleibt für Links und Markierungen. */
 .btn.primary { background: var(--knopf); color: #fffdf9; box-shadow: 0 1px 2px rgba(40, 24, 14, .16); }
-.btn.primary:hover { background: var(--knopf-hover); color: #fffdf9; }
+@media (hover: hover) and (pointer: fine) { .btn.primary:hover { background: var(--knopf-hover); color: #fffdf9; } }
 .btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger) {
   background: rgba(255, 253, 249, .7);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 0 0 1px rgba(120, 90, 60, .1), 0 1px 2px rgba(60, 40, 20, .05);
 }
-.btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger):hover { background: rgba(255, 255, 255, .95); }
+@media (hover: hover) and (pointer: fine) { .btn:not(.primary):not(.ghost):not(.danger):not(.gp-danger):not(.ghost-danger):hover { background: rgba(255, 255, 255, .95); } }
 .input, .select { background-color: rgba(255, 253, 249, .85); }
 .toggle input:checked { background: var(--knopf); }
 
@@ -338,7 +338,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 
 /* Text-Buttons im Ghost-Stil sollen als Button erkennbar sein; reine Symbol-Buttons bleiben dezent */
 .btn.ghost:not(.icon) { background: rgba(120, 90, 60, .07); box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .08); }
-.btn.ghost:not(.icon):hover { background: rgba(120, 90, 60, .12); }
+@media (hover: hover) and (pointer: fine) { .btn.ghost:not(.icon):hover { background: rgba(120, 90, 60, .12); } }
 
 /* Diagramme: Durchschnitt und markierte Tage */
 .chart .avg { stroke: var(--ink-2); stroke-opacity: .45; stroke-dasharray: 4 4; }
@@ -358,7 +358,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 .g-t tfoot td { padding-top: 10px; border-top: 1px dashed var(--line); }
 .g-t tfoot tr td:first-child .input { border-style: dashed; }
 .g-add { white-space: nowrap; background: var(--wine-soft, rgba(168, 67, 106, .1)); color: var(--wine); box-shadow: inset 0 0 0 1px rgba(86, 17, 42, .14); font-weight: 600; margin-left: 10px; }
-.g-add:hover { background: rgba(168, 67, 106, .16); }
+@media (hover: hover) and (pointer: fine) { .g-add:hover { background: rgba(168, 67, 106, .16); } }
 .g-add .i { width: 15px; height: 15px; }
 .g-anzahl { font-size: 12px; font-weight: 600; color: var(--muted); background: rgba(120, 90, 60, .08); border-radius: 99px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
 .g-termine .panel-h { border-bottom: 1px solid var(--line); }
@@ -374,9 +374,9 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 /* Fortschrittsbalken in Listen (Produkte, Folgen, Themen) in der neuen Diagrammfarbe */
 .s-p-spur i, .p-balken i, .k7-spur i { background: linear-gradient(90deg, #c36d8f, #a8436a) !important; opacity: 1 !important; border-radius: 99px !important; }
 .btn.g-add { background: rgba(120, 90, 60, .1); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(120, 90, 60, .14); }
-.btn.g-add:hover { background: rgba(120, 90, 60, .17); }
+@media (hover: hover) and (pointer: fine) { .btn.g-add:hover { background: rgba(120, 90, 60, .17); } }
 .btn.ghost.g-weg { background: transparent; box-shadow: none; color: var(--muted); }
-.btn.ghost.g-weg:hover { background: rgba(179, 38, 30, .08); color: #b3261e; }
+@media (hover: hover) and (pointer: fine) { .btn.ghost.g-weg:hover { background: rgba(179, 38, 30, .08); color: #b3261e; } }
 
 /* Seitenspalten (Offene Posten, Projekte, Notizen) oben bündig mit der Überschrift; ohne Kopfleiste kein 72px-Abstand mehr */
 .proj-side, .notiz-layout .proj-side { top: 24px; }
@@ -403,7 +403,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
   box-shadow: inset 3px 0 0 color-mix(in oklab, var(--bg) 80%, #3a2a20 20%);
   border-radius: 10px;
 }
-.item.has-bg:hover { filter: none; background: var(--hov); }
+@media (hover: hover) and (pointer: fine) { .item.has-bg:hover { filter: none; background: var(--hov); } }
 .item.has-bg.done { background: color-mix(in oklab, var(--bg) 16%, #fffdf9); }
 .lg {
   background: color-mix(in oklab, var(--bg, #e7e1d8) 30%, #fffdf9);
@@ -425,7 +425,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 0 0 1px color-mix(in oklab, var(--bg) 50%, transparent), 0 1px 2px rgba(60, 40, 20, .05);
   padding-top: 7px; padding-bottom: 7px; border-radius: 12px;
 }
-.item.has-bg:hover { background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 62%, #fff) 0%, color-mix(in oklab, var(--bg) 24%, #fffdf9) 100%); }
+@media (hover: hover) and (pointer: fine) { .item.has-bg:hover { background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 62%, #fff) 0%, color-mix(in oklab, var(--bg) 24%, #fffdf9) 100%); } }
 .item.has-bg.done { background: linear-gradient(135deg, color-mix(in oklab, var(--bg) 24%, #fff), color-mix(in oklab, var(--bg) 8%, #fffdf9)); }
 .item.sub { margin-left: 22px; }
 .items + .add, .add { margin-top: 6px; padding: 6px 9px; }
@@ -487,7 +487,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 .g-termine li { display: block; }
 .g-termine .g-wahl { border-radius: 12px; padding: 10px 12px; transition: background-color 120ms ease; }
 .g-termine .g-wahl + .g-wahl, .g-termine li + li { margin-top: 2px; }
-.g-termine .g-wahl:hover { background: rgba(120, 90, 60, .06); }
+@media (hover: hover) and (pointer: fine) { .g-termine .g-wahl:hover { background: rgba(120, 90, 60, .06); } }
 .g-termine .g-wahl[aria-current] { background: linear-gradient(135deg, rgba(168, 67, 106, .13), rgba(168, 67, 106, .05)); box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .16); }
 .g-termine .g-wahl[aria-current] b { color: #7a1f45; }
 
@@ -500,7 +500,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 .gruppennav-t { display: none; }
 .subnav a, .gruppennav a, .seg button { color: var(--ink-2); font-weight: 500; }
 .gruppennav a { padding: 7px 14px; border-radius: 999px; font-size: 13px; text-decoration: none; }
-.subnav a:hover, .gruppennav a:hover, .seg button:hover { background: rgba(255, 253, 249, .6); color: var(--foreground); }
+@media (hover: hover) and (pointer: fine) { .subnav a:hover, .gruppennav a:hover, .seg button:hover { background: rgba(255, 253, 249, .6); color: var(--foreground); } }
 .gruppennav a[aria-current], .subnav a[aria-current], .seg button[aria-pressed="true"] {
   background: var(--glass-strong); color: var(--foreground); font-weight: 600;
   box-shadow: var(--glass-edge), 0 2px 8px -3px rgba(60, 40, 20, .18);
@@ -528,7 +528,7 @@ table.t th:first-child, table.t th:last-child { border-radius: 0; }
 
 /* Ausgewählter Eintrag in allen Seitenlisten (Notizen, Projekte, Offene Posten) wie in der Gästeliste */
 .proj-item { border-radius: 12px; padding: 8px 10px; transition: background-color 120ms ease; }
-.proj-item:hover { background: rgba(120, 90, 60, .06); }
+@media (hover: hover) and (pointer: fine) { .proj-item:hover { background: rgba(120, 90, 60, .06); } }
 .proj-item[aria-current="true"] { background: linear-gradient(135deg, rgba(168, 67, 106, .13), rgba(168, 67, 106, .05)); box-shadow: inset 0 0 0 1px rgba(168, 67, 106, .16); color: #7a1f45; }
 .notiz-item { padding: 9px 10px; }
 
@@ -771,7 +771,7 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
   display: grid; place-items: center; color: var(--faint); cursor: grab; touch-action: none;
 }
 #wp-week .wp-griff svg { width: 15px; height: 15px; }
-#wp-week .wp-griff:hover { background: rgba(120, 90, 60, .1); color: var(--ink-2); }
+@media (hover: hover) and (pointer: fine) { #wp-week .wp-griff:hover { background: rgba(120, 90, 60, .1); color: var(--ink-2); } }
 #wp-week .wp-griff:active { cursor: grabbing; }
 #wp-week .wp-griff:focus-visible { opacity: 1; outline: 2px solid var(--wine); outline-offset: 1px; }
 #wp-week .item.drop-before::before, #wp-week .item.drop-after::after { left: calc(6px + var(--de, 0) * 18px); }
@@ -779,7 +779,7 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Hinzufügen: nur ein leiser Text mit Plus, kein Rahmen, kein Fokusring */
 #wp-week .wp-add { margin: 4px 0 0 16px; margin-left: calc(16px + var(--e, 0) * 18px); padding: 5px 8px; gap: 8px; border-radius: 10px; color: var(--faint); transition: background 120ms ease; }
-#wp-week .wp-add:hover { background: rgba(120, 90, 60, .05); }
+@media (hover: hover) and (pointer: fine) { #wp-week .wp-add:hover { background: rgba(120, 90, 60, .05); } }
 #wp-week .wp-add:focus-within { background: rgba(120, 90, 60, .05); }
 #wp-week .wp-add svg { width: 14px; height: 14px; flex: none; }
 #wp-week .wp-add input { padding: 0; font-size: 13.5px; color: var(--ink); }
@@ -792,7 +792,7 @@ table.t th { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #wp-week .termin-weg { position: absolute; right: 3px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; border: 0; padding: 0; border-radius: 5px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; }
 #wp-week .termin-weg svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 2; fill: none; }
 #wp-week .termin:hover .termin-weg, #wp-week .termin-weg:focus-visible { opacity: 1; }
-#wp-week .termin-weg:hover { background: rgba(120, 90, 60, .12); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { #wp-week .termin-weg:hover { background: rgba(120, 90, 60, .12); color: var(--ink); } }
 @media (hover: none) { #wp-week .termin-weg { opacity: .6; } }
 
 /* =====================================================================
@@ -811,7 +811,8 @@ body:has(.as-fab) .page { padding-bottom: 104px; }
 .bb-prog .bar, .wp-progress .bar, .t-bar { background: rgba(120, 90, 60, .13); }
 
 /* Angepinnte Notiz: dunkle Fläche gewinnt gegen den Ghost-Stil (sonst weißes Symbol auf hellem Grund) */
-.btn.ghost.notiz-pin[aria-pressed="true"], .btn.ghost.notiz-pin[aria-pressed="true"]:hover { background: var(--knopf); color: #fffdf9; box-shadow: none; }
+.btn.ghost.notiz-pin[aria-pressed="true"] { background: var(--knopf); color: #fffdf9; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .btn.ghost.notiz-pin[aria-pressed="true"]:hover { background: var(--knopf); color: #fffdf9; box-shadow: none; } }
 
 @media (max-width: 760px) {
   /* Wochenplan: farbige Aufgaben enden rechts bündig mit den Terminen darüber (am Rechner zählt dort jeder Pixel Textbreite) */

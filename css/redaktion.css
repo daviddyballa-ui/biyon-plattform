@@ -24,11 +24,12 @@
   background: rgba(255, 253, 249, .96); box-shadow: 0 0 0 1px rgba(120, 90, 60, .12), 0 6px 16px rgba(40, 25, 10, .12);
   opacity: 0; pointer-events: none; transition: opacity 140ms ease-out;
 }
-.rp td.cell-wrap:hover, .rp td.cell-wrap:focus-within { z-index: 3; }
+.rp td.cell-wrap:focus-within { z-index: 3; }
+@media (hover: hover) and (pointer: fine) { .rp td.cell-wrap:hover { z-index: 3; } }
 .rp td.cell-wrap:focus-within > .zt { opacity: 1; pointer-events: auto; }
 @media (hover: hover) and (pointer: fine) { .rp:not(.zieht) td.cell-wrap:hover > .zt { opacity: 1; pointer-events: auto; } }
 .zt button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; padding: 0; border-radius: 99px; background: none; color: var(--ink-2); cursor: pointer; }
-.zt button:hover { background: rgba(120, 90, 60, .1); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .zt button:hover { background: rgba(120, 90, 60, .1); color: var(--ink); } }
 .zt [data-zieh] { cursor: grab; }
 @media (pointer: coarse) { .zt button { width: 36px; height: 36px; } }
 
@@ -110,7 +111,8 @@
 .pop:has(.planwahl) { width: min(320px, calc(100vw - 32px)); max-width: none; }
 .planwahl { display: grid; gap: 2px; }
 .planwahl button { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.planwahl button:hover, .planwahl button:focus-visible { background: var(--fill); }
+.planwahl button:focus-visible { background: var(--fill); }
+@media (hover: hover) and (pointer: fine) { .planwahl button:hover { background: var(--fill); } }
 .planwahl button > span:first-child { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in oklab, var(--wine) 9%, transparent); color: var(--wine); }
 .planwahl b { display: block; font-weight: 600; font-size: 13.5px; }
 .planwahl small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }

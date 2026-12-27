@@ -18,8 +18,8 @@
 .notiz-leer { color: var(--muted); font-size: 13px; padding: 12px 9px; }
 
 .notiz-new { width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font-size: 13.5px; color: var(--ink-2); border-radius: 6px; padding: 7px 8px; margin-top: 6px; border-top: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 0; flex: none; }
-.notiz-new:hover { background: var(--bg-2); color: var(--ink); }
-.notiz-new:hover svg { color: var(--wine); }
+@media (hover: hover) and (pointer: fine) { .notiz-new:hover { background: var(--bg-2); color: var(--ink); } }
+@media (hover: hover) and (pointer: fine) { .notiz-new:hover svg { color: var(--wine); } }
 
 .notiz-main { min-width: 0; }
 .notiz-bar { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; min-height: 32px; margin-bottom: var(--s2); }

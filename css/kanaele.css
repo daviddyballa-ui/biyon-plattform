@@ -31,7 +31,7 @@
   display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; font-size: 13.5px; font-weight: 500;
   color: var(--muted); text-decoration: none; border-radius: 0; background: none; box-shadow: none;
 }
-.page > .subnav a:hover { background: none; color: var(--ink); box-shadow: inset 0 -2px 0 var(--line-2); }
+@media (hover: hover) and (pointer: fine) { .page > .subnav a:hover { background: none; color: var(--ink); box-shadow: inset 0 -2px 0 var(--line-2); } }
 .page > .subnav a[aria-current] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--wine); }
 .page > .subnav a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
@@ -74,7 +74,7 @@
 .kn-posts .post-b .t-sub { font-size: 12.5px; color: var(--muted); }
 .kn-posts .post-b > .btn { padding-inline: 8px; white-space: nowrap; margin-top: auto; width: 100%; justify-content: center; translate: 0 2px; }
 .kn-posts .post-b > .t-sub + .btn { margin-top: 10px; }
-.kn-fremd:hover { transform: none; }
+@media (hover: hover) and (pointer: fine) { .kn-fremd:hover { transform: none; } }
 .kn-fremd:active { transform: none; }
 .kn-termin form { display: grid; gap: 8px; }
 .kn-termin label { display: grid; gap: 3px; font-size: 12.5px; color: var(--ink-2); }

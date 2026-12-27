@@ -76,3 +76,6 @@ dialog, .gp-body, .mail-b, .bh-dlg-b, .fe-dlg .bd, .cmdk-liste { overscroll-beha
   [data-gekuerzt] > :nth-child(n + 9) { display: none; }
   .kuerzen-mehr { display: block; width: calc(100% - 32px); margin: 8px 16px 14px; }
 }
+
+/* Checklisten: Löschen-Knopf erscheint am Rechner beim Darüberfahren, auf Touch ist er immer leicht sichtbar */
+@media (hover: none) { .ck-list button { opacity: .6; } }
