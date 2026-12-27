@@ -42,6 +42,7 @@ export function initBuchhaltung(client) {
   const view = $('#view-buchhaltung');
   if (!view) return;
   view.addEventListener('click', klick);
+  view.addEventListener('submit', (e) => { const f = e.target.closest('.bh-zugang'); if (!f) return; e.preventDefault(); zugangSpeichern(f, f.elements.wert.value); });
   view.addEventListener('change', (e) => {
     if (e.target.id === 'bh-datei') { hochladen([...e.target.files]); e.target.value = ''; }
     if (e.target.id === 'bh-kamera') { const f = e.target.files?.[0]; e.target.value = ''; if (f) fotoZeigen(f); }
@@ -243,6 +244,7 @@ async function klick(e) {
   if (d.ansicht) { ui.ansicht = d.ansicht; merke(); render(); return; }
   if (d.bh === 'auszug') { karteWaehlen(b); return; }
   if (d.bh === 'quellen-neu') { quellen = null; render(); return; }
+  if (d.bh === 'zugang-weg') { const f = b.closest('.bh-zugang'); if (f && confirm('Den sevdesk-Schlüssel entfernen? Danach werden keine Rechnungen mehr abgeholt.')) zugangSpeichern(f, ''); return; }
   if (d.monat) { ui.monat = monatPlus(ui.monat, Number(d.monat)); merke(); render(); return; }
   if (d.liste) { ui.liste = d.liste; merke(); render(); return; }
   if (d.richtung) { ui.richtung = d.richtung; render(); return; }
@@ -789,7 +791,8 @@ function abosPanel(f) {
 }
 
 /* ---------- Verbindungen: was angeschlossen ist und wie der Rest angeschlossen wird ---------- */
-// Schlüssel trägt David selbst in Supabase ein (Edge Functions → Secrets), nie hier und nie im Chat.
+// Schlüssel trägt David selbst ein: in Supabase (Edge Functions → Secrets) oder, wo ein Feld da ist, direkt hier.
+// Das Feld schreibt über bh_zugang_setzen verschlüsselt in den Vault; lesen kann ihn danach nur die Edge Function.
 const QUELLEN = [
   { k: 'sparkasse', lauf: 'buchhaltung', name: 'Sparkasse', was: 'Abbuchungen und Eingänge beider Geschäftskonten, stündlich über Kontoflux' },
   { k: 'paypal_biyon', lauf: 'bh-paypal-biyon', name: 'PayPal Biyon', was: 'Zahlungen, Eingänge und Gebühren des PayPal-Kontos von Biyon',
@@ -799,16 +802,31 @@ const QUELLEN = [
   { k: 'getmyinvoices', lauf: 'bh-getmyinvoices', name: 'GetMyInvoices', was: 'Rechnungen aus Portalen und Postfächern, auch aus Biyons Gmail',
     secrets: ['GETMYINVOICES_API_KEY', 'GETMYINVOICES_KONTO'], wie: 'gmi' },
   { k: 'sevdesk_biyon', lauf: 'bh-sevdesk-biyon', name: 'sevdesk Biyon', was: 'Ausgangsrechnungen von Biyon als PDF, als Einnahmen-Belege',
-    secrets: ['SEVDESK_TOKEN_BIYON'], wie: 'sevdesk' },
+    feld: 'SEVDESK_TOKEN_BIYON', firma: 'biyon' },
   { k: 'sevdesk_inderleicht', lauf: 'bh-sevdesk-inderleicht', name: 'sevdesk Inderleicht', was: 'Ausgangsrechnungen der GmbH als PDF, als Einnahmen-Belege',
-    secrets: ['SEVDESK_TOKEN_INDERLEICHT'], wie: 'sevdesk' },
+    feld: 'SEVDESK_TOKEN_INDERLEICHT', firma: 'inderleicht' },
   { k: 'claude', name: 'Belege lesen', was: 'Claude liest Aussteller, Datum, Beträge und Firma aus jedem Beleg' },
 ];
 const WIE = {
   paypal: `<ol><li>Auf developer.paypal.com mit dem PayPal-Geschäftskonto anmelden.</li><li>Unter „Apps &amp; Credentials“ oben auf <b>Live</b> stellen und eine App anlegen.</li><li>In der App bei den Funktionen „Transaction Search“ einschalten. Danach kann es einige Stunden dauern, bis PayPal die Daten freigibt.</li><li>Client-ID und Secret in Supabase unter Edge Functions → Secrets eintragen:</li></ol>`,
   gmi: `<ol><li>In GetMyInvoices unter Einstellungen → API-Zugang einen Schlüssel erzeugen. Je nach Paket ist die Schnittstelle erst ab einem höheren Tarif dabei.</li><li>Die Kontonummer steht in GetMyInvoices oben rechts (nur die Zahl).</li><li>Biyons Gmail direkt in GetMyInvoices als Postfach verbinden, dann kommen diese Rechnungen automatisch mit.</li><li>Beides in Supabase unter Edge Functions → Secrets eintragen:</li></ol>`,
-  sevdesk: `<ol><li>In sevdesk unter Einstellungen → Benutzer den API-Token kopieren.</li><li>In Supabase unter Edge Functions → Secrets eintragen:</li></ol>`,
 };
+// Schlüssel speichern (leer = entfernen), danach bei sevdesk prüfen und gleich die ersten Rechnungen abholen
+async function zugangSpeichern(form, wert) {
+  const name = form.dataset.zugang, firma = form.dataset.firma;
+  wert = String(wert || '').trim();
+  const knoepfe = [...form.querySelectorAll('button')];
+  knoepfe.forEach((x) => { x.disabled = true; });
+  const { error } = await sb.rpc('bh_zugang_setzen', { p_name: name, p_wert: wert });
+  if (form.elements.wert) form.elements.wert.value = '';
+  if (error) { knoepfe.forEach((x) => { x.disabled = false; }); toast(error.message || 'Speichern hat nicht geklappt.'); return; }
+  if (!wert) { toast('Schlüssel entfernt.'); quellen = null; render(); return; }
+  toast('Gespeichert, prüfe bei sevdesk …');
+  const { data, error: e2 } = await sb.functions.invoke('buchhaltung', { body: { action: 'sevdesk_testen', firma } });
+  if (e2 || !data?.ok) toast(data?.reason || e2?.message || 'sevdesk ließ sich nicht prüfen.');
+  else { toast(`sevdesk ist verbunden${data.belege ? `, ${data.belege} ${data.belege === 1 ? 'Rechnung' : 'Rechnungen'} abgeholt` : ''}.`); if (data.belege) await loadBuchhaltung(true); }
+  quellen = null; render();
+}
 async function quellenLaden() {
   quellen = { laedt: true };
   const [{ data, error }, st] = await Promise.all([
@@ -829,7 +847,13 @@ function quellenAnsicht() {
     const status = !an ? '<span class="bh-pill">Noch nicht verbunden</span>' : fehler ? '<span class="bh-pill rot">Fehler</span>' : '<span class="bh-pill gruen">Verbunden</span>';
     const info = an && lauf ? `<small class="bh-lauf">${esc(zeit(lauf.letzter_lauf))}: ${esc(lauf.info || '')}</small>` : '';
     const anleitung = !an && q.wie ? `<details class="bh-wie"><summary>So verbinden</summary>${WIE[q.wie]}<p class="bh-secrets">${q.secrets.map((x) => `<code>${x}</code>`).join(' ')}</p><p class="bh-fuss">Schlüssel nie hier und nie im Chat eintragen. Nach dem Eintragen holt der nächste stündliche Lauf alles ab Oktober.</p></details>` : '';
-    return `<li class="bh-quelle"><div><b>${esc(q.name)}</b><small>${esc(q.was)}</small>${info}${anleitung}</div>${status}</li>`;
+    const formular = q.feld ? `<form class="bh-zugang" data-zugang="${q.feld}" data-firma="${q.firma}" autocomplete="off">
+        <label class="sr" for="bh-z-${q.k}">API-Token für ${esc(q.name)}</label>
+        <input class="input" id="bh-z-${q.k}" name="wert" type="password" autocomplete="off" spellcheck="false" placeholder="API-Token aus sevdesk einfügen">
+        <button type="submit" class="btn primary sm">${an ? 'Ersetzen' : 'Verbinden'}</button>${an ? '<button type="button" class="btn ghost sm" data-bh="zugang-weg">Entfernen</button>' : ''}</form>
+      <p class="bh-fuss">In sevdesk unter Einstellungen → Benutzer → API-Token kopieren und hier einfügen. Er wird verschlüsselt gespeichert und ist danach für niemanden mehr sichtbar, auch nicht hier.</p>` : '';
+    const feld = !q.feld ? '' : an ? `<details class="bh-wie"><summary>Schlüssel ändern</summary>${formular}</details>` : formular;
+    return `<li class="bh-quelle"><div><b>${esc(q.name)}</b><small>${esc(q.was)}</small>${info}${anleitung}${feld}</div>${status}</li>`;
   };
   const auszuege = daten.auszuege.filter((x) => x.firma === ui.firma);
   return `

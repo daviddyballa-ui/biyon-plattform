@@ -202,3 +202,7 @@ dialog.bh-scan-dlg { width: min(560px, calc(100% - 24px)); max-height: calc(100d
 }
 .bh-erst { font-size: 11.5px; font-weight: 500; color: var(--muted); }
 @media (max-width: 767px) { .bh-dlg-fuss .bh-nur-gross { display: none; } .bh-dlg-fuss .btn { white-space: nowrap; } }
+/* sevdesk-Schlüssel direkt eintragen */
+.bh-zugang { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.bh-zugang .input { flex: 1 1 220px; min-width: 0; }
+.bh-quelle .bh-fuss { padding: 4px 0 0; font-size: 12px; color: var(--muted); }
