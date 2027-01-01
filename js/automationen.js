@@ -13,9 +13,12 @@ let beitraegeP = null, editor = null, oeffnet = false;
 const beitragName = new Map();
 const ui = { reiter: 'liste', ordner: null, papierkorb: false, q: '', quelle: '', zustand: '', sort: 'geaendert', abwaerts: true, bereich: 30 };
 try { const r = sessionStorage.getItem('biyon.ia.reiter'); if (['start', 'liste', 'basis'].includes(r)) ui.reiter = r; } catch { /* egal */ }
+// Mehrere Instagram-Konten: das gewählte geht bei jedem Aufruf mit, Liste und Übersicht zeigen nur seine Automationen
+let kontoWahl = null;
+try { kontoWahl = localStorage.getItem('biyon.ia.konto'); } catch { /* egal */ }
 
 const rufe = async (action, extra = {}) => {
-  const { data, error } = await sb.functions.invoke('ig-automation', { body: { action, ...extra } });
+  const { data, error } = await sb.functions.invoke('ig-automation', { body: { action, konto: kontoWahl, ...extra } });
   return data || { ok: false, reason: error?.message || 'Keine Verbindung' };
 };
 const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -126,7 +129,7 @@ export function initAutomationen(client) {
   // Rückkehr vom Instagram-Login
   const q = new URLSearchParams(location.search), r = q.get('ig');
   if (r) {
-    toast({ ok: 'Instagram ist verbunden. Automationen können jetzt antworten.', abgebrochen: 'Verbinden abgebrochen.', abgelaufen: 'Der Login hat zu lange gedauert. Bitte noch einmal verbinden.', keinkonto: 'Beim Login wurde kein Instagram-Konto freigegeben. Bitte noch einmal verbinden und Biyons Konto auswählen.' }[r] || 'Verbinden hat nicht geklappt. Bitte noch einmal versuchen.');
+    toast({ ok: 'Instagram ist verbunden. Automationen können jetzt antworten.', abgebrochen: 'Verbinden abgebrochen.', abgelaufen: 'Der Login hat zu lange gedauert. Bitte noch einmal verbinden.', keinkonto: 'Beim Login wurde kein Instagram-Konto freigegeben. Bitte noch einmal verbinden und die Konten auswählen.' }[r] || 'Verbinden hat nicht geklappt. Bitte noch einmal versuchen.');
     q.delete('ig'); history.replaceState(history.state, '', `${location.pathname}${q.size ? `?${q}` : ''}${location.hash}`);
   }
 }
@@ -140,7 +143,10 @@ export async function loadAutomationen() {
     sb.rpc('ig_liste_zahlen'),
     sb.from('ig_ordner').select('name'),
   ]);
-  konto = k; liste = a.data || []; zahlen = z.data || {}; ordnerListe = (o.data || []).map((x) => x.name);
+  konto = k; zahlen = z.data || {}; ordnerListe = (o.data || []).map((x) => x.name);
+  if (k?.id && k.id !== kontoWahl) { kontoWahl = k.id; try { localStorage.setItem('biyon.ia.konto', k.id); } catch { /* egal */ } }
+  // Automationen ohne Konto (vor dem ersten Verbinden angelegt) zeigt jedes Konto, bis sie veröffentlicht sind
+  liste = (a.data || []).filter((x) => !x.konto || !kontoWahl || x.konto === kontoWahl);
   if (ui.reiter === 'start') startLaden();
   if (ui.reiter === 'basis' && !profil) profilLaden();
   zeichne();
@@ -173,7 +179,11 @@ function zeichne() {
 }
 function kontoHtml() {
   const admin = zugang().admin;
-  if (konto?.verbunden) return `<p class="th-konto">${icon('check')}<span>Antwortet als <b>@${esc(konto.name || 'instagram')}</b></span>${admin ? `<button type="button" class="btn ghost icon sm" data-ia="konto-menue" aria-label="Einstellungen für Instagram" aria-haspopup="menu">${icon('dots')}</button>` : ''}</p>`;
+  const konten = konto?.konten || [];
+  const wahl = konten.length > 1
+    ? `<select class="select" id="ia-konto" aria-label="Instagram-Konto wählen">${konten.map((x) => `<option value="${esc(x.id)}"${x.id === kontoWahl ? ' selected' : ''}>@${esc(x.name || x.id)}</option>`).join('')}</select>`
+    : `<b>@${esc(konto?.name || 'instagram')}</b>`;
+  if (konto?.verbunden) return `<p class="th-konto">${icon('check')}<span>Antwortet als</span>${wahl}${admin ? `<button type="button" class="btn ghost icon sm" data-ia="konto-menue" aria-label="Einstellungen für Instagram" aria-haspopup="menu">${icon('dots')}</button>` : ''}</p>`;
   const text = !konto?.eingerichtet
     ? 'Die Meta-App für Instagram ist noch nicht eingetragen. Solange laufen keine Automationen, ManyChat kann weiterlaufen.'
     : 'Instagram ist noch nicht verbunden. Solange laufen keine Automationen.';
@@ -295,8 +305,8 @@ async function startLaden() {
   else { vonTag = addDays(heute, -(n - 1)); frueher = addDays(vonTag, -n); }
   const bis = tagZeit(addDays(heute, 1));
   const [j, v] = await Promise.all([
-    sb.rpc('ig_statistik_start', { von: tagZeit(vonTag), bis }),
-    frueher ? sb.rpc('ig_statistik_start', { von: tagZeit(frueher), bis: tagZeit(vonTag) }) : Promise.resolve({ data: null }),
+    sb.rpc('ig_statistik_start', { von: tagZeit(vonTag), bis, p_konto: kontoWahl }),
+    frueher ? sb.rpc('ig_statistik_start', { von: tagZeit(frueher), bis: tagZeit(vonTag), p_konto: kontoWahl }) : Promise.resolve({ data: null }),
   ]);
   if (n !== ui.bereich) return; // inzwischen anderer Zeitraum gewählt
   start = { jetzt: j.data, vorher: v.data, tage: n, fehler: j.error ? j.error.message : (!j.data ? 'leer' : null) };
@@ -503,17 +513,27 @@ async function einrichtungZeigen(b) {
   einrichtung = r; zeichne();
 }
 function kontoMenue(anker) {
-  popover(anker, menueHtml([punkt('einrichtung', 'Einrichtung in der Meta-App'), punkt('trennen', 'Instagram trennen', true)]), async (v) => {
+  const name = `@${konto?.name || 'instagram'}`;
+  popover(anker, menueHtml([punkt('weiteres', 'Weiteres Konto verbinden'), punkt('einrichtung', 'Einrichtung in der Meta-App'), punkt('trennen', `${name} trennen`, true)]), async (v) => {
     if (!v) return;
     closePop();
     if (v === 'einrichtung') { einrichtungZeigen(); return; }
-    if (!confirm('Instagram trennen? Alle Automationen werden ausgeschaltet.')) return;
+    if (v === 'weiteres') { const r = await rufe('verbinden'); if (r.ok) location.href = r.url; else toast(r.reason); return; }
+    if (!confirm(`${name} trennen? Seine Automationen werden ausgeschaltet.`)) return;
     const r = await rufe('trennen');
-    toast(r.ok ? 'Getrennt. Alle Automationen sind aus.' : r.reason); loadAutomationen();
+    if (r.ok) { kontoWahl = null; try { localStorage.removeItem('biyon.ia.konto'); } catch { /* egal */ } }
+    toast(r.ok ? `${name} getrennt. Seine Automationen sind aus.` : r.reason); loadAutomationen();
   });
 }
 function aenderung(e) {
   const t = e.target;
+  if (t.id === 'ia-konto') {
+    kontoWahl = t.value;
+    try { localStorage.setItem('biyon.ia.konto', kontoWahl); } catch { /* egal */ }
+    profil = null; start = null; beitraegeP = null; beitragName.clear(); ui.ordner = null;
+    loadAutomationen();
+    return;
+  }
   if (t.id === 'ia-quelle') { ui.quelle = t.value; bereichNeu(); return; }
   if (t.id === 'ia-zustand') { ui.zustand = t.value; bereichNeu(); return; }
   if (t.dataset.aktiv) schalten(t);
@@ -549,7 +569,7 @@ function zeilenMenue(anker, a) {
       const { error } = await sb.from('ig_automationen').update({ name: n.slice(0, 80), geaendert_am: jetzt() }).eq('id', a.id);
       if (error) toast('Umbenennen ging nicht.'); else { a.name = n.slice(0, 80); bereichNeu(); }
     } else if (v === 'duplizieren') {
-      const { error } = await sb.from('ig_automationen').insert({ name: `${nameVon(a)} (Kopie)`.slice(0, 80), entwurf: a.entwurf || a.ablauf, aktiv: false, ordner: a.ordner, erstellt_von: zugang().email });
+      const { error } = await sb.from('ig_automationen').insert({ name: `${nameVon(a)} (Kopie)`.slice(0, 80), entwurf: a.entwurf || a.ablauf, aktiv: false, ordner: a.ordner, konto: a.konto || kontoWahl, erstellt_von: zugang().email });
       if (error) toast('Duplizieren ging nicht.'); else { toast('Kopie angelegt, als Entwurf'); loadAutomationen(); }
     } else if (v.startsWith('ordner:')) {
       let ziel = v.slice(7);
@@ -645,7 +665,7 @@ function neuDialog() {
 }
 async function anlegen(k) {
   const v = VORLAGEN[k] || VORLAGEN.blank;
-  const { data, error } = await sb.from('ig_automationen').insert({ name: v.name, entwurf: v.ablauf(), aktiv: false, ordner: ui.ordner, erstellt_von: zugang().email }).select().single();
+  const { data, error } = await sb.from('ig_automationen').insert({ name: v.name, entwurf: v.ablauf(), aktiv: false, ordner: ui.ordner, konto: kontoWahl, erstellt_von: zugang().email }).select().single();
   if (error || !data) { toast('Anlegen ging nicht. Bitte noch einmal versuchen.'); return; }
   liste.unshift(data);
   if (dlg.open) dlg.close();
